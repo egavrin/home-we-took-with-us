@@ -223,4 +223,55 @@ const lake = {
   }
 };
 
-export const routes = { river, forest, lake };
+const sunset = {
+  id: 'sunset',
+  seed: 64729,
+  length: 590,
+  width: 2.64,
+  water: 0,
+  gallery: ['birds', 'bouquet'],
+  arrival: 'sunset-end',
+  coast: { islandX: 89, islandAhead: 71 },
+  sun: [0.423, 0.151],
+  haze: [0.827, 0.609, 0.532],
+  sky: [0.294, 0.376, 0.568],
+  skyMap: 'sea-clouds',
+  fog: 0.00244,
+  grass: [0.615, 0.523, 0.233],
+  timber: 0,
+  mountains: 0,
+  sunlight: 3.31,
+  path(s) {
+    // Two shallow bays. At the point the lane turns out to face the water.
+    const bend = 7.13 * Math.sin(s / 50 + 0.42) - 4.38 * Math.cos(s / 28 + 0.65) + 6.05 * Math.sin(s / 87);
+    return bend + 18.34 * (ramp((s - 528) / 58) - ramp((s - 592) / 58));
+  },
+  road(s) {
+    return 3.62 + 1.31 * Math.cos(s / 72 + 0.53) + 0.71 * Math.cos(s / 31 - 0.33) - 1.04 * Math.sin(s / 45);
+  },
+  bank(s) {
+    return (
+      15.5 +
+      5.31 * Math.cos(s / 43 - 0.34) +
+      2.88 * Math.sin(s / 16) +
+      1.12 * Math.sin(s / 6.42 + 0.71) +
+      0.58 * Math.cos(s / 2.37)
+    );
+  },
+  ground(d, s) {
+    const radius = Math.abs(d);
+    const shoulder = smooth(this.width - 0.1, 5.46, radius);
+    const grass =
+      0.128 * Math.sin(d * 0.732 + s * 0.398) +
+      0.117 * Math.sin(s / 6 - d * 0.58) +
+      0.074 * Math.sin(d * 0.981 + s / 5);
+    const dunes = smooth(4.5, 37, -d) * (4.72 + 1.87 * Math.sin(s / 27 + d / 16) + 1.46 * Math.cos(s / 13 - d / 7));
+    const hills = smooth(32, 129, -d) * (8.59 + 5.9 * Math.sin(s / 67 + d / 34) + 4.76 * Math.sin(s / 30 - d / 14));
+    const y = this.road(s) + shoulder * (grass + 0.022) + dunes + hills;
+    const sand = smooth(Math.max(3.82, this.bank(s) * 0.29), this.bank(s) + 3.1, d);
+    const cape = smooth(this.length + 4, this.length + 26, s + d * 0.36);
+    return (y + 0.925) * (1 - sand) * (1 - cape) - 0.925;
+  }
+};
+
+export const routes = { river, forest, lake, sunset };

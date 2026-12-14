@@ -248,6 +248,45 @@ export function verge({ route, distribute, compact }) {
       if (r() < 0.174 && bank > 6.25) place(bushes[0], bank - 1.98, s, 0.67 + 0.59 * r(), 106, true, true);
     }
   }
+  if (route.coast) {
+    // Break the waterline into alternating sandy coves and low granite shelves.
+    const reefs = [granite(r), granite(r)];
+    for (let s = -28; s < tail + 10; s += 0.96 + 1.31 * r()) {
+      const ledge = 0.61 * Math.sin(s / 14) + 0.31 * Math.sin(s / 5.26) + 0.276;
+      if (ledge < 0.17) continue;
+      const bank = route.bank(s);
+      for (let j = 0; j < 3; j++) {
+        const d = bank - 3.74 + (j + r()) * 4.3 * ledge;
+        const size = (0.36 + 1.32 * r()) * ledge;
+        const y = Math.max(-size * 0.73, route.ground(d, s) - 0.24 * size);
+        distribute(
+          reefs[j % 2],
+          route.path(s) + d,
+          y,
+          -s,
+          point(size, size * (0.58 + r() * 0.67), size * 1.54),
+          r() * tau,
+          235,
+          true,
+          true
+        );
+      }
+    }
+    for (let i = 0; i < (compact ? 4380 : 12100); i++) {
+      const s = -24 + (tail + 39) * r();
+      const d = r() < 0.49 ? -6.31 - 17.46 * r() : 5.85 + r() * (route.bank(s) - 6.85);
+      if (route.ground(d, s) < 0.722) continue;
+      const patch = Math.sin(s * 0.469 + d * 1.74) + Math.cos(s * 0.116 - d * 0.86);
+      const size = 0.91 + 0.279 * patch;
+      if (patch > 0.83 && i % 3 === 1) place(flowers[i % 4 === 1 ? 0 : 2], d, s, size * 0.864, compact ? 42 : 76);
+      else place(blades[patch < -1 ? 2 : 0], d, s, point(2.34, size, 1.98), compact ? 42 : 66);
+    }
+    for (let i = 0; i < 114; i++) {
+      const s = tail - 6 + r() * 11.6,
+        d = 2.44 + r() * 3.94;
+      place(flowers[i % 3 === 1 ? 2 : 0], d, s, 0.376 + 0.57 * r(), compact ? 42 : 76);
+    }
+  }
   if (route.id === 'river') {
     // Tall patches blend into the woodland floor, then break into small islands of reeds.
     for (let i = 0; i < (compact ? 6050 : 13900); i++) {

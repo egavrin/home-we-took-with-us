@@ -6,7 +6,7 @@ import { details } from './world/places.js';
 import { ground } from './world/terrain.js';
 import { instances } from './world/growth.js';
 import { riverside } from './world/trees.js';
-import { pinewood, foothills } from './world/pines.js';
+import { pinewood, foothills, coastline } from './world/pines.js';
 import { verge } from './world/verge.js';
 import { buildBody } from './camper/coachwork.js';
 import { buildCabin } from './camper/cabin.js';
@@ -14,7 +14,7 @@ import { glazing } from './camper/glass.js';
 import { finishes } from './camper/materials.js';
 import { occlusion, shadeCamper } from './camper/shading.js';
 
-const vegetation = { river: riverside, forest: pinewood, lake: foothills };
+const vegetation = { river: riverside, forest: pinewood, lake: foothills, sunset: coastline };
 const loader = new T.TextureLoader();
 const vec = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -46,7 +46,7 @@ export async function pictures(route) {
           maps.alps = new Int16Array(await response.arrayBuffer());
         })
       : null,
-    load('skyMap', route.id === 'river' ? 'scene/afterlight.webp' : 'scene/skyMap.webp'),
+    load('skyMap', 'scene/' + (route.skyMap ?? (route.id === 'river' ? 'afterlight' : 'skyMap')) + '.webp'),
     load('gneiss', 'materials/gneiss.webp'),
     load('bark', route.id === 'river' ? 'scene/bark.webp' : 'materials/pine.webp'),
     load(route.id, 'personal/' + route.id + '.jpg', true),
@@ -131,6 +131,7 @@ export function createTrip(renderer, route, maps, compact = false) {
     density: { value: route.fog },
     timber: { value: route.timber },
     mountains: { value: route.mountains },
+    coast: { value: route.coast ? 1 : 0 },
     waterline: { value: Number.isFinite(route.water) ? route.water : -1000 },
     waterColor: { value: route.mountains ? vec(0.118, 0.327, 0.448) : vec(0.153, 0.32, 0.346) },
     lens: { value: new T.Vector2() },
@@ -145,7 +146,11 @@ export function createTrip(renderer, route, maps, compact = false) {
   uniforms.puddles = { value: route.creek ? reflection.texture : null };
 
   const arch = new T.HemisphereLight(0xfff0da, 0xeed7bc, 1.336);
-  const sun = new T.DirectionalLight(0xffd5a4, route.sunlight);
+  const sun = new T.DirectionalLight(route.coast ? 0xffb779 : 0xffd5a4, route.sunlight);
+  if (route.coast) {
+    arch.color.setHex(0xf6d8d1);
+    arch.groundColor.setHex(0xd9ad95);
+  }
   sun.castShadow = true;
   const resolution = compact ? 1024 : 2048;
   sun.shadow.mapSize.set(resolution, resolution);
@@ -178,7 +183,7 @@ export function createTrip(renderer, route, maps, compact = false) {
   for (let i = 1; i < length.length; i++) {
     length[i] = length[i - 1] + Math.hypot(1, route.path(i) - route.path(i - 1), route.road(i) - route.road(i - 1));
   }
-  buildCabin(vehicle, materials, maps, route);
+  const lamp = buildCabin(vehicle, materials, maps, route);
   shadeCamper(vehicle, maps.bake, uniforms);
 
   const quad = new T.PlaneGeometry(2, 2);
@@ -258,7 +263,9 @@ export function createTrip(renderer, route, maps, compact = false) {
     scenery?.(uniforms.seconds.value);
     const dusk = smooth(5, 171, t);
     uniforms.warmth.value = dusk;
-    sunDir.set(Math.sin(az), Math.tan(elev - 0.056 * dusk), -Math.cos(az)).normalize();
+    const bearing = az + (route.coast ? 0.101 * dusk : 0);
+    const altitude = elev - (route.coast ? 0.141 : 0.056) * dusk;
+    sunDir.set(Math.sin(bearing), Math.tan(altitude), -Math.cos(bearing)).normalize();
     vehicle.position.set(x, route.road(s) - 0.008, -s);
     const grade = ((route.road(s + 1.35) - route.road(s - 1.35)) * Math.cos(yaw)) / 2.7;
     vehicle.rotation.set(Math.atan(grade), -yaw, 0, 'YXZ');
@@ -269,9 +276,15 @@ export function createTrip(renderer, route, maps, compact = false) {
     roll(T.MathUtils.lerp(length[i], length[i + 1], s - i), Math.atan(2.706 * curve));
     sun.target.position.copy(vehicle.position).y += 1.22;
     sun.position.copy(sun.target.position).addScaledVector(sunDir, 8.48);
-    sun.intensity = route.sunlight * (1 - 0.161 * dusk);
+    sun.intensity = route.sunlight * (1 - (route.coast ? 0.716 : 0.161) * dusk);
+    if (route.coast) {
+      arch.intensity = 1.58 - 0.58 * dusk;
+      scene.environmentIntensity = 0.92 - 0.33 * dusk;
+      lamp.intensity = 0.25 + 0.73 * smooth(134, 152, t);
+      sun.color.setRGB(1, 0.493 - 0.21 * dusk, 0.184 - 0.111 * dusk);
+    }
     updateShadow = true;
-    const [a, b, weight] = sequence(t, manual, transition);
+    const [a, b, weight] = sequence(t, manual, transition, route);
     render(a, t, look);
     if (b && weight > 0) {
       const { width, height } = renderer.domElement;

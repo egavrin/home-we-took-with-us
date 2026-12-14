@@ -43,7 +43,7 @@ function balloon(parent, m) {
     for (const z of [-0.611, 0.611]) bar(parent, m.dark, [x, -10.82, z], [x * 0.74, -9.558, z * 0.78], 0.042);
 }
 
-function sailing(parent, m) {
+export function sailing(parent, m) {
   const boat = group(parent, null, [0, -0.17, 0]);
   for (const side of [-1, 1]) {
     surface(boat, m.paint, 20, 5, (u, v) => {

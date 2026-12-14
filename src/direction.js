@@ -19,20 +19,22 @@ const edit = [
 ];
 
 export const firstDissolve = edit[0][0];
+// Visit the lit cabin, then leave the two lights together in the final frame.
+const seaside = [...edit.slice(0, -2), [153, 'room', 2.15], [164, 'bank', 2.34]];
 const manualViews = [null, 'seat', 'follow', 'front', 'room', 'wide'];
 
-export function sequence(t, manual, transition) {
+export function sequence(t, manual, transition, route) {
   if (transition && t < transition.time + 0.68 && t < DURATION) {
     // At most two live views, even if a parent switches during a scheduled dissolve.
     const dominant = (mode) => {
-      const [a, b, w] = sequence(t, mode);
+      const [a, b, w] = sequence(t, mode, null, route);
       return w > 0.5 ? b : a;
     };
     return [dominant(transition.from), dominant(manual), smooth(transition.time, transition.time + 0.68, t)];
   }
   if (manual) return [manualViews[manual]];
   let current = 'opening';
-  for (const [at, next, overlap] of edit) {
+  for (const [at, next, overlap] of route?.coast ? seaside : edit) {
     if (t < at) break;
     if (t < at + overlap) return [current, next, smooth(at, at + overlap, t)];
     current = next;
@@ -58,7 +60,8 @@ export function positionCamera(camera, shot, t, route, van) {
   };
   if (shot === 'seat') {
     const u = smooth(0, 170, t);
-    return place(local(0.053, 1.726, -0.875), local(0.159 + u * 0.065, 1.61, -2.16), 52.5);
+    const bay = route.coast ? 0.185 * (smooth(42, 87, t) - smooth(112, 132, t)) : 0;
+    return place(local(0.053, 1.726, -0.875), local(0.159 + u * 0.065 + bay, 1.61, -2.16), 52.5);
   }
   if (shot === 'room') {
     const u = smooth(162.1, 171.2, t);
@@ -75,6 +78,68 @@ export function positionCamera(camera, shot, t, route, van) {
   }
   if (shot === 'follow') return place(road(-1.92, 2.88, 8.48), road(0.3, 1.13, -0.86), 36);
   if (shot === 'front') return place(road(-2.31, 1.58, -7.27), road(0.13, 1.23, -0.33), 34.55);
+  if (route.coast) {
+    // Keep the sea horizon level even as the lane curves back inland.
+    const offset = (x, y, z) => new Vector3(x, y, z).add(van.position);
+    if (shot === 'opening') {
+      const k = 1 - smooth(-1, 13, t);
+      return place(
+        offset(-1.12 - 2.2 * k, 2.24 + 3.6 * k, 8.6 + 12.35 * k),
+        offset(1.47 + 1.78 * k, 1.76 + 1.87 * k, -1.86),
+        36 + 4.3 * k
+      );
+    }
+    if (shot === 'pass') {
+      const u = smooth(19, 42, t);
+      return place(road(-9.1, 2.42 - 0.85 * u, -19.11 + 24.7 * u), offset(0.34, 1.44, -0.95), 31.7 + 7.01 * u);
+    }
+    if (shot === 'valley') {
+      const u = smooth(34, 57, t);
+      return place(
+        offset(-10.4 - 15.9 * u, 7.97 + 9.18 * u, 22.53 + 15.5 * u),
+        offset(5.18 + 7.6 * u, 4.36 + 4.57 * u, -4.7),
+        37.5 + 2.8 * u
+      );
+    }
+    if (shot === 'tail') {
+      const u = smooth(49.6, 67, t);
+      return place(
+        offset(-0.74 - 2.69 * u, 1.26 + 2.19 * u, 7.55 + 3.72 * u),
+        offset(1.96, 1.54 + 1.19 * u, -1.96),
+        36.1 + 4.3 * u
+      );
+    }
+    if (shot === 'track') {
+      const u = smooth(71, 92, t);
+      return place(
+        offset(-12.2 + 3.81 * u, 2.09 + 0.71 * u, 12.21 - 13.82 * u),
+        offset(0.61, 1.65, -2.7 + 2.39 * u),
+        33.65 + 4.6 * u
+      );
+    }
+    if (shot === 'reverse') {
+      const u = smooth(84, 105, t);
+      return place(
+        road(2.07 + 8.74 * u, 2.36 + 3.94 * u, -10.54 - 3.06 * u),
+        offset(-1.09, 1.55, -0.61),
+        31.48 + 5.61 * u
+      );
+    }
+    if (shot === 'arrival') {
+      const u = smooth(112, 137, t);
+      return place(
+        offset(-14.21 + 9.81 * u, 12.24 - 8.2 * u, 32.7 - 17.9 * u),
+        offset(7.21 - 2.12 * u, 5.91 - 3.78 * u, -3.1),
+        39.9 - 3.47 * u
+      );
+    }
+    const u = smooth(161, 171.2, t);
+    return place(
+      offset(-3.1 + 0.98 * u, 3.52 - 0.83 * u, 12.84 - 2.19 * u),
+      offset(5.01 - 0.78 * u, 1.54, -1.49),
+      36.85
+    );
+  }
   if (shot === 'opening') {
     const u = smooth(-4.7, 14, t),
       k = 1 - u;

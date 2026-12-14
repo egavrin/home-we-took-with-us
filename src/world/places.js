@@ -2,6 +2,7 @@ import * as T from '../../vendor/three.module.min.js';
 import { assemble, bar, block, disk, group, oval, surface, tube } from '../camper/workshop.js';
 import { randomStream } from '../routes.js';
 import { alpine } from './alpine.js';
+import { cape } from './coast.js';
 import { railway } from './viaduct.js';
 import { atmosphere, camperShadow } from './light.js';
 import { crossing, cascade, thaw } from './stream.js';
@@ -26,6 +27,7 @@ uniform float barkAmount;
 varying vec3 world,norm;
 varying vec2 st;
 void main(){
+  if(coast>.5 && world.y<0.) discard;
   vec3 n=normalize(norm);
   float cover=mix(canopy(world,1.34),.84,smoothstep(3.,8.,world.y));
   float lit=dot(n,sunDir)*.5+.5;
@@ -299,6 +301,12 @@ export function details(scene, route, uniforms) {
     homestead(g, materials, route, 394, -36.83, 1.33, 1.806);
     homestead(g, materials, route, 413, -42, 0.81, 0.924);
     advance = alpine(scene, g, materials, r, route);
+  }
+  if (route.coast) {
+    fence(g, materials, r, route, 134, 209, 5.34);
+    fence(g, materials, r, route, 370, 432, -6.48);
+    fence(g, materials, r, route, 510, 562, 5.87);
+    advance = cape(scene, g, materials, r, route);
   }
   assemble(g, 'Landmarks', false);
   for (const piece of g.children) {

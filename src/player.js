@@ -126,7 +126,7 @@ async function start(card) {
   canvas.setAttribute('aria-label', card.textContent.trim() + '. Вид из домика на колёсах.');
   setPhase('loading');
   try {
-    const audio = (trip.audio = soundtrack(route.id, () => {
+    const audio = (trip.audio = soundtrack(route, () => {
       if (active === trip) finish();
     }));
     audio.narrate(pressed('voice'));

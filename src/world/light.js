@@ -13,7 +13,7 @@ export const atmosphere =
   shadowCoordinates +
   /* glsl */ `
 uniform vec3 mist, sunDir;
-uniform float density, warmth, timber;
+uniform float density, warmth, timber, coast;
 uniform sampler2D noise, shadows;
 vec3 medium(vec3 col, vec3 world){
   vec3 ray=world-cameraPosition;
@@ -23,6 +23,16 @@ vec3 medium(vec3 col, vec3 world){
   vec3 air=mist+vec3(.125,.061,.018)*glare+vec3(.034,.009,-.016)*warmth;
   vec3 base=col*mix(vec3(1.),vec3(1.031,.941,.907),warmth);
   base+=vec3(.042,.023,.009)*glare*(.38+.62*min(1.,d*.04));
+  if(coast>.5){
+    float seaAir=pow(max(0.,dot(ray/d,sunDir)),3.);
+    vec3 twilight=mix(vec3(.615,.57,.65),vec3(.484,.402,.56),warmth);
+    vec3 horizon=mix(vec3(1.,.771,.518),vec3(1.,.546,.363),warmth);
+    air=mix(twilight,horizon,seaAir);
+    vec3 dusk=mix(vec3(.915,.79,.78),vec3(.548,.476,.554),warmth);
+    base=col*dusk+vec3(.034,.016,.042)+vec3(.135,.059,.011)*glare;
+    base+=vec3(.053,.018,.006)*seaAir*smoothstep(1.,38.,d);
+    return mix(base,air,min(.993,veil));
+  }
   if(timber>0.){
     vec2 a=shadowUV(cameraPosition);
     vec2 endUV=shadowUV(cameraPosition+ray*min(58./d,1.));
@@ -67,7 +77,35 @@ export const skyShader = /* glsl */ `
 varying vec3 direction;
 uniform sampler2D skyMap;
 uniform vec3 blue, mist, sunDir;
-uniform float warmth, seconds, timber, mountains;
+uniform float warmth, seconds, timber, mountains, coast;
+// In the marine sky the colour of the low clouds changes independently of their motion.
+vec3 evening(vec3 ray, float alt, float d, float sun){
+  float az=atan(ray.x,-ray.z);
+  vec2 uv=vec2(.512+az*.15915494+seconds*.000019,min(.998,.048+alt*1.42));
+  vec3 cloud=texture2D(skyMap,uv).rgb;
+  float luma=dot(cloud,vec3(.46,.43,.11));
+  float halo=pow(sun,4.);
+  float scatter=pow(sun,16.);
+  float ht=1.-exp(-4.3*alt);
+  vec3 low=mix(vec3(1.,.709,.41),vec3(.986,.418,.294),warmth);
+  vec3 high=mix(vec3(.258,.473,.695),vec3(.172,.199,.387),warmth);
+  vec3 light=mix(low,high,ht);
+  light=mix(light,vec3(.586,.544,.652),.36*(1.-halo)*(1.-ht));
+  float cover=smoothstep(-.123,.059,cloud.r-cloud.b+.23*(luma-.68));
+  float silk=smoothstep(.495,.92,luma);
+  vec3 violet=mix(vec3(.498,.468,.551),vec3(.329,.253,.428),warmth);
+  vec3 amber=mix(vec3(1.032,.732,.548),vec3(1.1,.49,.282),warmth);
+  vec3 flank=mix(violet,amber,silk*(.86+.14*halo));
+  flank=mix(flank,high+.24*silk,smoothstep(.22,.62,alt)*.78);
+  light=mix(light,flank,(.41+.47*cover)*smoothstep(.004,.069,alt));
+  light+=vec3(.49,.414,.39)*(luma-.676)*smoothstep(.0,.088,alt);
+  light+=vec3(.173,.061,.012)*halo*(1.-smoothstep(.15,.55,alt));
+  light+=vec3(.099,.051,.003)*scatter;
+  light+=vec3(.36,.193,.026)*exp(-9.8*d)+vec3(.32,.213,.043)*exp(-26.*d);
+  float disc=1.-smoothstep(.0221,.0243,d);
+  light=mix(light,mix(vec3(1.,.914,.569),vec3(1.,1.,.93),smoothstep(.0,.073,ray.y+.019)),disc);
+  return mix(low,light,smoothstep(-.025,.001,ray.y));
+}
 void main(){
   vec3 ray=normalize(direction);
   float up=max(0.,ray.y);
@@ -79,6 +117,10 @@ void main(){
   // The sky survey supplies cloud shapes. The sun and changing colours follow the route.
   float heading=atan(ray.x,-ray.z)-atan(sunDir.x,-sunDir.z);
   float lat=asin(min(1.,up))*.63661977;
+  if(coast>.5){
+    gl_FragColor=vec4(evening(ray,lat,d,sun),1.);
+    return;
+  }
   if(mountains+timber<.01){
     vec2 uv=vec2(.601+heading*.15915494+seconds*.000025,min(.993,.062+lat*.807));
     vec3 silk=texture2D(skyMap,uv).rgb;
@@ -154,7 +196,8 @@ float sunBlocked(vec3 pos){
     float d=unpackRGBAToDepth(texture2D(camperMap,q.xy+disc*radius));
     mask+=step(d,z);
   }
-  return mask*.125;
+  float softness=coast*smoothstep(3.,17.,length(xy))*(.64+.36*warmth);
+  return mask*.125*(1.-softness)*(1.-.41*coast*warmth);
 }
 `;
 
@@ -214,6 +257,11 @@ void main(){
   turf=mix(turf,vec3(.685,.663,.271)*(.678+.68*soil.g),glade*1.41);
   float beach=1.-smoothstep(.17,.67,world.y-waterline);
   turf=mix(turf,rock*vec3(.86,.87,.778),beach);
+  if(coast>.5){
+    float strand=1.-smoothstep(.21,1.21,world.y-waterline+.35*(detail.r-.5));
+    turf=mix(turf,sand*vec3(1.41,1.282,1.23),strand*.863);
+    lane*=vec3(1.15,1.038,.976);
+  }
   float cover=canopy(world,1.73);
   float spots=smoothstep(.03,.81,cover+.36*(detail.r-.5)+.24*(broad.g-.5)+.12*(detail.g-.5));
   spots=mix(spots,.994,glade*1.47);
@@ -256,7 +304,7 @@ void main(){
     float wide=.63+.221*front;
     float beam=1.-smoothstep(.12,wide,abs(abs(car.x)-.712));
     float glow=beam*smoothstep(.12,1.57,front)*(1.-smoothstep(2.1,10.,front));
-    color+=vec3(.114,.077,.034)*glow*(.21+.79*(1.-spots))*(.4+stones.r);
+    color+=vec3(.114,.077,.034)*glow*(.21+.79*(1.-spots)+1.4*coast*warmth)*(.4+stones.r);
   }
   color*=mix(.57,1.,smoothstep(.0,.47,world.y-waterline));
   gl_FragColor=vec4(medium(color,world),1.);
@@ -274,7 +322,7 @@ void main(){
 export const waterShader = /* glsl */ `
 uniform sampler2D reflected,noise;
 uniform vec3 sunDir,waterColor;
-uniform float seconds,warmth;
+uniform float seconds,warmth,coast;
 varying vec3 world;
 varying vec4 clip;
 void main(){
@@ -293,6 +341,31 @@ void main(){
   vec3 color=mix(mirror,waterColor,.247+.354*smoothstep(.025,.43,h));
   color+=vec3(1.,.78,.6)*(n*.052+m*.093);
   float sun=length(normalize(ray.xz)-normalize(sunDir.xz));
+  if(coast>.5){
+    // Ripples stretch across the light path. Distant crests blend into a continuous band.
+    float distance=length(q);
+    vec2 sea=vec2(dot(world.xz,vec2(.89,.46)),dot(world.xz,vec2(.46,-.89)));
+    float ripple=texture2D(noise,sea*vec2(.019,.087)+pan*1.29).b-.5;
+    float chop=ripple+.52*m+.24*n;
+    float line=smoothstep(.004,.088,h);
+    vec3 sky=texture2D(reflected,clamp(st+vec2(.013*(m+n),wave+chop*(.015+.086*line)),vec2(.002),vec2(.998))).rgb;
+    vec3 deep=mix(vec3(.268,.443,.532),vec3(.189,.198,.346),warmth);
+    vec3 tint=mix(vec3(.617,.57,.613),vec3(.5,.336,.469),warmth);
+    float glitter=smoothstep(.009,.289,chop+.11*sin(sea.y*2.7+seconds*.9));
+    vec3 seaColor=mix(sky,deep,.36+.34*line)+vec3(.11,.132,.153)*chop;
+    seaColor=mix(seaColor,tint,.53*(1.-smoothstep(.0,.027,h)));
+    float width=.025+.235*h;
+    float lateral=sun/(width+.064*abs(chop));
+    float track=exp(-lateral*lateral);
+    float warm=exp(-sun*4.3);
+    float nearby=1.-smoothstep(70.,356.,distance);
+    float glare=mix(.28+.62*glitter,.026+1.24*glitter,nearby);
+    seaColor+=vec3(.228,.052,.007)*warm;
+    seaColor+=vec3(1.12,.695,.255)*track*(glare+.095);
+    seaColor+=vec3(.5,.176,.029)*exp(-sun*12.)*(.25+.75*glitter);
+    gl_FragColor=vec4(seaColor,1.);
+    return;
+  }
   float beam=exp(-19.*sun);
   float sparkle=smoothstep(.127,.35,n+.64*m+.18*u);
   color+=vec3(.99,.652,.29)*beam*(.17+.97*sparkle)*(.72+.28*smoothstep(.0,.161,h));

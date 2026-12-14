@@ -1,7 +1,7 @@
 import { DURATION, PARKED } from './routes.js';
 
 // One audio clock controls both the camera and the score. Suspending it freezes both.
-export function soundtrack(id, onEnd) {
+export function soundtrack({ id, arrival = 'end' }, onEnd) {
   const ctx = new AudioContext({ sampleRate: 32000 });
   const output = ctx.createGain(),
     voice = ctx.createGain();
@@ -57,7 +57,12 @@ export function soundtrack(id, onEnd) {
     narrate,
     async prepare() {
       const local = (name) => decode('personal/' + name).catch(() => null);
-      const [music, start, end] = await Promise.all([decode('audio/music'), local(id), local('end'), ctx.resume()]);
+      const [music, start, end] = await Promise.all([
+        decode('audio/music'),
+        local(id),
+        local(arrival),
+        ctx.resume()
+      ]);
       if (closed) return;
       return function startTrip() {
         epoch = ctx.currentTime + 0.075;

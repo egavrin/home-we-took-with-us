@@ -51,6 +51,8 @@ varying vec3 world,norm;
 varying vec2 coords;
 varying vec4 dye;
 void main(){
+  // The reflection camera is below the water. Submerged rocks must stay out of its view.
+  if(coast>.5 && world.y<0.) discard;
   vec3 n=normalize(norm);
   float d=length(world-cameraPosition);
   vec3 ray=normalize(world-cameraPosition);

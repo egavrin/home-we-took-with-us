@@ -2,15 +2,15 @@
 
 ## Story, scenes and sound
 
-This original interactive short uses one modeled camper, three landscapes and a piano score. The project includes the route definitions, assembly code for the camper and soft toys, light and water shaders, vegetation generators and local picture slots. The vehicle takes its silhouette, paint, round lamps, spare wheel and roof basket from a reference photograph. The photographs of the van and toys are absent from this distribution. The camper shadow file contains surface coordinates and baked ray visibility. It contains no color images.
+This original interactive short uses one modeled camper, four landscapes and a piano score. The project includes the route definitions, assembly code for the camper and soft toys, light and water shaders, vegetation generators and local picture slots. The vehicle takes its silhouette, paint, round lamps, spare wheel and roof basket from a reference photograph. The photographs of the van and toys are absent from this distribution. The camper shadow file contains surface coordinates and baked ray visibility. It contains no color images.
 
 The seven sample prints are original miniature illustrations made for this demo. All views and previews here use those illustrations.
 
-The illustrated selector, icon of the camper, twilight backdrop and canopy surface were created for this project with [OpenAI ImageGen](https://openai.com/policies/terms-of-use/). The scene uses true three-dimensional meshes for the camper, its contents, plants, road, hills and mountains. The printed artwork uses textures in actual frames. The sky shader lights cloud textures from two sky surveys. Water uses a reflected camera view.
+The illustrated selector, icon of the camper, twilight backdrop and canopy surface were created for this project with [OpenAI ImageGen](https://openai.com/policies/terms-of-use/). The scene uses true three-dimensional meshes for the camper, its contents, plants, road, hills and mountains. The printed artwork uses textures in actual frames. The sky shader lights cloud textures from three sky surveys. Water uses a reflected camera view.
 
 The score is an original 180-second arrangement for piano and a synthesized sustained accompaniment. The performance uses [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, distributed under [Creative Commons Attribution 3.0 Unported](https://creativecommons.org/licenses/by/3.0/). The sampled notes from the [Tone.js distribution](https://tonejs.github.io/audio/salamander/) were repitched, enveloped, filtered, mixed and given room reverberation for this recording.
 
-The optional Russian lines use an AI-generated stock voice from [elevenlabs.io](https://elevenlabs.io/), Sarah, with Eleven Multilingual v2. The lines were generated from the bundled script. There is no voice clone or speech service in the player. The clips are normalized, encoded as MP3 and played at reduced gain. See the [ElevenLabs publication guidance](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform) and [terms](https://elevenlabs.io/terms-of-use). The public demo credits elevenlabs.io in the page title. This is a noncommercial project.
+The first three trips use the stock Sarah voice from [elevenlabs.io](https://elevenlabs.io/) with Eleven Multilingual v2. The coastal trip uses a new synthetic narrator created with [ElevenLabs Voice Design](https://elevenlabs.io/docs/api-reference/text-to-voice/design). All optional Russian lines use the bundled script. There is no voice clone or speech service in the player. The clips are normalized, encoded as MP3 and played at reduced gain. See the [ElevenLabs publication guidance](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform) and [terms](https://elevenlabs.io/terms-of-use). The public demo credits elevenlabs.io in the page title. This is a noncommercial project.
 
 ## Code and type
 
@@ -24,6 +24,7 @@ The following sky, diffuse and tangent-space normal maps come from [Poly Haven](
 | Local map | Source | Contributors |
 | --- | --- | --- |
 | afterlight | [Industrial Sunset, Pure Sky](https://polyhaven.com/a/industrial_sunset_puresky), upper hemisphere | Sergej Majboroda, Jarod Guest |
+| sea-clouds | [Evening Road 01, Pure Sky](https://polyhaven.com/a/evening_road_01_puresky), upper hemisphere | Sergej Majboroda, Jarod Guest |
 | skyMap | [Kloofendal 48d Partly Cloudy, Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), upper hemisphere | Greg Zaal, Jarod Guest |
 | pasture | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) | Rob Tuytel |
 | hay | [Withered Grass](https://polyhaven.com/a/withered_grass) | Charlotte Baglioni |

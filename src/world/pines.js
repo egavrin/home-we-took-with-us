@@ -166,6 +166,99 @@ function stand({ route, distribute, compact }) {
   return { r, plant, far };
 }
 
+// The exposed pines bend inland. Their low, uneven crowns leave a gap below the branches.
+function shorePine(r, compact) {
+  const b = new Growth(r);
+  const h = 5.3 + 2.4 * r();
+  const bark = [1.32, 1.03, 0.846];
+  const needle = [0.216, 0.331, 0.216];
+  const spine = (t) => point(-2.31 * t * t, h * t, 0.271 * Math.sin(t * 5));
+  b.stem(
+    [-0.07, 0.06, 0.29, 0.46, 0.69, 0.84, 1].map(spine),
+    [0.46, 0.322, 0.241, 0.208, 0.152, 0.078, 0.012],
+    bark
+  );
+  for (let j = 0; j < 11; j++) {
+    const a = j * 2.397 + 0.53 * r();
+    const t = 0.316 + 0.052 * j;
+    const root = spine(t);
+    const width = (2.76 + 0.77 * r()) * (1.24 - 0.77 * t);
+    const side = radial(width, 0, a);
+    const elbow = root
+      .clone()
+      .addScaledVector(side, 0.53)
+      .add(point(-0.2, 0.683, 0));
+    const tip = root
+      .clone()
+      .add(side)
+      .add(point(-1.36, (1.11 - t) * 2.94 + 0.881 * r(), 0));
+    b.stem([root, elbow, tip], [0.142, 0.101, 0.028], bark, 1, 5);
+    const c = tint(needle, 0.694 + 0.398 * t + 0.201 * r());
+    b.blob(tip, point(1.71, 0.672, 1.28), c, 6, 8, 5, 0.31);
+    for (let k = 0; k < (compact ? 5 : 10); k++) {
+      const tuft = tip.clone().add(radial(0.52 + r() * 0.976, 0.714 * (r() - 0.33), k * 2.39));
+      b.blob(
+        tuft,
+        point(0.727 + r() * 0.58, 0.27 + r() * 0.336, 0.517 + 0.419 * r()),
+        tint(c, 0.826 + 0.483 * r()),
+        6,
+        6,
+        4,
+        0.37
+      );
+    }
+  }
+  return b.finish();
+}
+
+export function coastline({ route, distribute, compact }) {
+  const model = randomStream(route.seed + 146);
+  const pine = [0, 1, 2].map(() => shorePine(model, compact));
+  const ridge = [0, 1, 2].map((k) => farPine(model, k));
+  const r = randomStream(route.seed + 45);
+  function tree(d, s, k) {
+    const high = d < -50;
+    const trees = high ? ridge : pine;
+    distribute(
+      trees[Math.floor(r() * 3)],
+      route.path(s) + d,
+      route.ground(d, s),
+      -s,
+      k,
+      (r() - 0.5) * 1.53,
+      high ? 430 : 246,
+      !high,
+      !high
+    );
+  }
+  for (let j = 0; j < 599; j++) {
+    const s = -86 + (route.length + 96) * r();
+    tree(-51 - r() * 77, s, 0.244 + 0.49 * r());
+  }
+  for (let s = -33; s < route.length; s += 1.8 + 4.93 * r()) {
+    const gap = (s > 68 && s < 213) || (s > 307 && s < 414) || s > 481;
+    tree(-(gap ? 30.3 : 7.7) - 17.6 * r(), s, 0.67 + 0.76 * r());
+  }
+  for (const [d, s, k] of [
+    [-6, 9, 1.26],
+    [9, 26, 0.93],
+    [11, 29, 0.48],
+    [-5, 60, 0.89],
+    [-5.7, 218, 1.11],
+    [6.8, 235, 0.86],
+    [8.9, 239, 0.64],
+    [-6.3, 273, 1.23],
+    [-5.2, 296, 0.75],
+    [-6.2, 435, 1.23],
+    [-7.3, 442, 1.1],
+    [-5.4, 472, 0.8],
+    [-10, 576, 1.38],
+    [-12.6, 581, 0.92],
+    [-8, 598, 1.03]
+  ])
+    tree(d, s, k);
+}
+
 export function pinewood(layout) {
   const { route } = layout;
   const { r, plant } = stand(layout);

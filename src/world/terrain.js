@@ -169,17 +169,22 @@ export function ground(scene, route, uniforms, alps) {
   // Puddles read the forest mirror. Its source layer must exclude its receiver.
   if (route.timber) road.layers.disable(1);
   if (route.opposite) add(distantBank(route), soil);
-  add(
-    mountains(route, alps),
-    new T.ShaderMaterial({
-      uniforms,
-      vertexShader: groundVertex,
-      fragmentShader: ridges,
-      side: T.DoubleSide
-    })
-  );
+  if (!route.coast)
+    add(
+      mountains(route, alps),
+      new T.ShaderMaterial({
+        uniforms,
+        vertexShader: groundVertex,
+        fragmentShader: ridges,
+        side: T.DoubleSide
+      })
+    );
   if (Number.isFinite(route.water)) {
-    const plane = route.creek ? new T.PlaneGeometry(92, 30) : new T.PlaneGeometry(2048, route.length + 1900);
+    const plane = route.creek
+      ? new T.PlaneGeometry(92, 30)
+      : route.coast
+        ? new T.PlaneGeometry(4096, route.length + 4096)
+        : new T.PlaneGeometry(2048, route.length + 1900);
     plane.rotateX(-Math.PI / 2);
     plane.translate(0, route.water, -(route.creek || route.length / 2));
     const river = new T.Mesh(

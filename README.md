@@ -1,22 +1,22 @@
 # Home We Took With Us
 
-**Домик, который взяли с собой** is a quiet, three-minute road story for two people to watch together. Choose a bend in the river, a pine road or an alpine meadow. The same little camper, blanket and soft toys travel with you. Each trip ends in a still room with no sound or automatic restart.
+**Домик, который взяли с собой** is a quiet, three-minute road story for two people to watch together. Choose a river bend, a pine road, an alpine meadow or the coast at sunset. The same little camper, blanket and soft toys travel with you. Each trip ends on a still frame. The music fades to silence, and the trip stays there until you return to the menu.
 
-[Open the playable demo](https://egavrin.github.io/home-we-took-with-us/) · [Watch the 15-second preview](https://egavrin.github.io/home-we-took-with-us/preview.mp4) · [Look inside the camper](stills/river-room.jpg)
+[Open the playable demo](https://egavrin.github.io/home-we-took-with-us/) · [Watch 15 seconds on the coast](https://egavrin.github.io/home-we-took-with-us/sunset-preview.mp4) · [Look inside the camper](stills/river-room.jpg)
 
-![Three.js river drive](stills/river-follow.jpg)
+![The camper follows the last bend toward the lighthouse at sunset](stills/sunset-follow.jpg)
 
-The demo uses seven original sample prints. Load it in a recent browser and tap one of the three pictures. The page loads the selected route from this site. It needs no account or external service. For fully offline use, download and extract this repository and use the local launcher.
+The demo uses seven original sample prints. Load it in a recent browser and tap one of the four pictures. The page loads the selected route from this site. It needs no account or external service. For fully offline use, download and extract this repository and use the local launcher.
 
 ## Watch on a TV
 
-Connect the computer by HDMI or start screen mirroring. Select the TV as the sound output if needed. Press **F** for full screen. Use the arrow keys and **Enter**, or click one of the three picture cards. Music plays by default. Turn on **Рассказчик** before choosing a trip to hear both short Russian lines.
+Connect the computer by HDMI or start screen mirroring. Select the TV as the sound output if needed. Use the arrow keys and **Enter**, or click one of the four picture cards. Press **F** during the trip for full screen. Music plays by default. Turn on **Рассказчик** before choosing a trip to hear both short Russian lines.
 
 Move the pointer or tap the picture to reveal the parent controls. The headphones switch to **Только звук**. They also work before departure. Use them again to see the current view.
 
-| [Along the river](stills/river.jpg) | [Through the pines](stills/forest.jpg) | [Across the meadows](stills/lake.jpg) |
-| --- | --- | --- |
-| ![Willow bank](stills/river-park.jpg) | ![Woodland clearing](stills/forest-park.jpg) | ![Lake shore](stills/lake-park.jpg) |
+| [Along the river](stills/river.jpg) | [Through the pines](stills/forest.jpg) | [Across the meadows](stills/lake.jpg) | [Along the coast](stills/sunset.jpg) |
+| --- | --- | --- | --- |
+| ![Willow bank](stills/river-park.jpg) | ![Woodland clearing](stills/forest-park.jpg) | ![Lake shore](stills/lake-park.jpg) | ![Lighthouse at sunset](stills/sunset-park.jpg) |
 
 ## Run the editable project
 
@@ -35,6 +35,7 @@ The automatic camera starts high and moves in behind the camper. The film altern
 - **Вдоль реки** follows a willow bank. A red train crosses the iron bridge before the camper passes under its stone arch.
 - **Через сосновый лес** goes from late snow and wet gravel to a timber crossing beside a cascade. The road ends in sunlight among wildflowers.
 - **К озеру через луга** passes hay bales, chalets and a balloon. A sailboat crosses the view from the meadow above the lake.
+- **Вдоль заката** follows the coast past windswept pines. A sailboat crosses the reflection of the sun. Gulls glide across the bay. The lighthouse comes on, then the reading light inside the camper. The final view holds both lights above the sea.
 
 ## Parent controls
 
@@ -58,13 +59,13 @@ A hidden video tab pauses the trip. Audio-only playback can continue if the brow
 
 Use a separate local copy outside any public repository. Close and reopen the local player after replacing files. The demo and the preview use the sample prints.
 
-- Replace `assets/personal/river.jpg`, `forest.jpg` or `lake.jpg` with a JPEG for the shelf. Portrait works well by the river and lake. Landscape works well in the forest. The picture keeps its proportions.
+- Replace `assets/personal/river.jpg`, `forest.jpg`, `lake.jpg` or `sunset.jpg` with a JPEG for the shelf. Portrait works well by the river and lake. Landscape works well in the forest and on the coast. The picture keeps its proportions.
 - Replace any of the four landscape JPEGs in `assets/personal/album/` to change the two small prints above the side shelf. The route chooses the pair.
-- The script is in [lines.txt](assets/personal/lines.txt). Record a quiet MP3 for each departure and one for the shared arrival. Save the clips under the names in that file. Keep each clip under 15 seconds. The first line plays at 3 seconds. The arrival line plays at 152 seconds. A missing or unreadable clip leaves music in its place.
+- The script is in [lines.txt](assets/personal/lines.txt). Record a quiet MP3 for each departure. Use `end.mp3` for the first three arrivals. The coastal trip has its own pair, `sunset.mp3` and `sunset-end.mp3`. Keep each clip under 15 seconds. The first line plays at 3 seconds. The arrival line plays at 152 seconds. A missing or unreadable clip leaves music in its place.
 - The player has no upload function. Keep personal replacements, recordings and newly captured media away from public Git history.
 
 ## Inside the project
 
-The Three.js scene renders the journey in real time. [Camera direction](src/direction.js) defines the sequence and the paths of the cameras. Each definition in [routes.js](src/routes.js) sets the road, terrain, light, water and stopping place. Each trip has 15 seconds of departure, 90 seconds of travel, 45 seconds of progressively slower approach and 30 seconds parked. A single audio clock drives the camera and wheel travel. Screen updates stop at the end. The included preview uses frames captured from this renderer. The illustrated route cards are separate from the 3D scenes.
+The Three.js scene renders the journey in real time. [Camera direction](src/direction.js) defines the sequence and the paths of the cameras. Each definition in [routes.js](src/routes.js) sets the road, terrain, light, water and stopping place. Each trip has 15 seconds of departure, 90 seconds of travel, 45 seconds of progressively slower approach and 30 seconds parked. A single audio clock drives the camera and wheel travel. Screen updates stop at the end. The [river preview](preview.mp4) and [sunset preview](sunset-preview.mp4) use frames captured from this renderer. The illustrated route cards are separate from the 3D scenes.
 
 See [credits, source links and licenses](CREDITS.md).
