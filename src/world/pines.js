@@ -169,15 +169,15 @@ function stand({ route, distribute, compact }) {
 // The exposed pines bend inland. Their low, uneven crowns leave a gap below the branches.
 function shorePine(r, compact) {
   const b = new Growth(r);
+  const shade = new Growth(() => 0.5);
   const h = 5.3 + 2.4 * r();
   const bark = [1.32, 1.03, 0.846];
   const needle = [0.216, 0.331, 0.216];
   const spine = (t) => point(-2.31 * t * t, h * t, 0.271 * Math.sin(t * 5));
-  b.stem(
-    [-0.07, 0.06, 0.29, 0.46, 0.69, 0.84, 1].map(spine),
-    [0.46, 0.322, 0.241, 0.208, 0.152, 0.078, 0.012],
-    bark
-  );
+  const trunk = [-0.07, 0.06, 0.29, 0.46, 0.69, 0.84, 1].map(spine);
+  const radii = [0.46, 0.322, 0.241, 0.208, 0.152, 0.078, 0.012];
+  b.stem(trunk, radii, bark);
+  shade.stem(trunk, radii, bark, 1, 4);
   for (let j = 0; j < 11; j++) {
     const a = j * 2.397 + 0.53 * r();
     const t = 0.316 + 0.052 * j;
@@ -195,6 +195,8 @@ function shorePine(r, compact) {
     b.stem([root, elbow, tip], [0.142, 0.101, 0.028], bark, 1, 5);
     const c = tint(needle, 0.694 + 0.398 * t + 0.201 * r());
     b.blob(tip, point(1.71, 0.672, 1.28), c, 6, 8, 5, 0.31);
+    // The soft shadow needs the branch positions and the crown envelope only.
+    shade.blob(tip, point(1.78, 0.836, 1.44), c, 6, 5, 3);
     for (let k = 0; k < (compact ? 5 : 10); k++) {
       const tuft = tip.clone().add(radial(0.52 + r() * 0.976, 0.714 * (r() - 0.33), k * 2.39));
       b.blob(
@@ -208,7 +210,9 @@ function shorePine(r, compact) {
       );
     }
   }
-  return b.finish();
+  const geometry = b.finish();
+  geometry.userData.shadowHull = shade.finish();
+  return geometry;
 }
 
 export function coastline({ route, distribute, compact }) {

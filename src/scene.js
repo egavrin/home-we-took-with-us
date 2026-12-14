@@ -13,6 +13,7 @@ import { buildCabin } from './camper/cabin.js';
 import { glazing } from './camper/glass.js';
 import { finishes } from './camper/materials.js';
 import { occlusion, shadeCamper } from './camper/shading.js';
+import { lastLight } from './camper/last-light.js';
 
 const vegetation = { river: riverside, forest: pinewood, lake: foothills, sunset: coastline };
 const loader = new T.TextureLoader();
@@ -47,6 +48,8 @@ export async function pictures(route) {
         })
       : null,
     load('skyMap', 'scene/' + (route.skyMap ?? (route.id === 'river' ? 'afterlight' : 'skyMap')) + '.webp'),
+    route.coast ? load('irradiance', 'materials/last-light.webp') : null,
+    route.coast ? load('knit', 'materials/knit.webp') : null,
     load('gneiss', 'materials/gneiss.webp'),
     load('bark', route.id === 'river' ? 'scene/bark.webp' : 'materials/pine.webp'),
     load(route.id, 'personal/' + route.id + '.jpg', true),
@@ -123,6 +126,7 @@ export function createTrip(renderer, route, maps, compact = false) {
     roadWidth: { value: route.width },
     sunDir: { value: sunDir },
     shadowDir: { value: sunDir.clone() },
+    treeMatrix: { value: new T.Matrix4() },
     shadows: { value: null },
     contact: { value: null },
     blue: { value: vec(...route.sky) },
@@ -183,7 +187,8 @@ export function createTrip(renderer, route, maps, compact = false) {
   for (let i = 1; i < length.length; i++) {
     length[i] = length[i - 1] + Math.hypot(1, route.path(i) - route.path(i - 1), route.road(i) - route.road(i - 1));
   }
-  const lamp = buildCabin(vehicle, materials, maps, route);
+  const cabin = buildCabin(vehicle, materials, maps, route);
+  const evening = route.coast ? lastLight(vehicle, cabin, maps, materials.light) : null;
   shadeCamper(vehicle, maps.bake, uniforms);
 
   const quad = new T.PlaneGeometry(2, 2);
@@ -280,9 +285,10 @@ export function createTrip(renderer, route, maps, compact = false) {
     if (route.coast) {
       arch.intensity = 1.58 - 0.58 * dusk;
       scene.environmentIntensity = 0.92 - 0.33 * dusk;
-      lamp.intensity = 0.25 + 0.73 * smooth(134, 152, t);
+      evening(t, sunDir, dusk);
       sun.color.setRGB(1, 0.493 - 0.21 * dusk, 0.184 - 0.111 * dusk);
     }
+    shadow.update?.();
     updateShadow = true;
     const [a, b, weight] = sequence(t, manual, transition, route);
     render(a, t, look);

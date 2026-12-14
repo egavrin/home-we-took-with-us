@@ -108,7 +108,15 @@ export function finishes(maps) {
   const { oak, check, fleece, leather } = maps;
   fleece.repeat.set(2.5, 2.5);
   for (const t of [oak, check]) t.colorSpace = T.SRGBColorSpace;
-  const wood = (color, rough = 0.49) => paint(color, rough, 0, { map: oak, side: T.DoubleSide });
+  const wood = (color, rough = 0.49) => {
+    const material = paint(color, rough, 0, { map: oak, side: T.DoubleSide });
+    if (maps.irradiance) {
+      material.bumpMap = oak;
+      material.bumpScale = 0.0014;
+      material.roughness *= 0.86;
+    }
+    return material;
+  };
   const cloth = (color, map = null, amount = 0.61) => {
     const material = paint(color, 0.94, 0, {
       map,
@@ -116,6 +124,11 @@ export function finishes(maps) {
       normalMap: fleece,
       normalScale: new T.Vector2(amount, amount)
     });
+    if (!map && maps.knit) {
+      material.map = maps.knit;
+      // The neutral fleece has a mean reflectance of 0.30. Preserve the yarn dye.
+      material.color.multiplyScalar(3.31);
+    }
     material.onBeforeCompile = (shader) => {
       shader.vertexShader =
         'varying vec3 yarn;\n' +

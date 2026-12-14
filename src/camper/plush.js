@@ -33,14 +33,18 @@ function eye(g, p, x, y, z, r) {
   oval(g, p.glint, [x - r * 0.3, y + r * 0.43, z + r * 0.56], [r * 0.24, r * 0.23, r * 0.14], null, 8);
 }
 
-function heart(g, material, at, r, rotation) {
+export function heartOutline(r) {
   const shape = new Shape();
   shape.moveTo(0, -r);
   for (const s of [-1, 1]) {
     if (s === -1) shape.bezierCurveTo(-1.6 * r, 0.07 * r, -0.85 * r, 1.45 * r, 0, r * 0.486);
     else shape.bezierCurveTo(0.85 * r, 1.45 * r, 1.6 * r, 0.07 * r, 0, -r);
   }
-  panel(g, material, shape, at, r * 0.13, r * 0.045, rotation);
+  return shape;
+}
+
+function heart(g, material, at, r, rotation) {
+  panel(g, material, heartOutline(r), at, r * 0.13, r * 0.045, rotation);
 }
 
 function doll(parent, at, scale, yaw) {

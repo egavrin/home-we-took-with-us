@@ -111,18 +111,31 @@ function gulls(scene, m) {
 
 export function cape(scene, g, m, r, route) {
   const light = lighthouse(g, m, r, route);
-  // Two distant headlands in the cross-shore views. Keep the westward horizon open.
+  // The headlands overlap in the haze. Keep a gap on the sun's bearing.
   for (const [x, z, breadth, height] of [
     [341, -82, 112, 14],
     [428, -181, 133, 16],
-    [313, -498, 93, 10]
+    [313, -498, 93, 10],
+    [46, -1258, 212, 20],
+    [207, -1457, 218, 13],
+    [768, -1080, 225, 17]
   ]) {
+    const west = z < -900;
     surface(g, m.roof, 92, 12, (u, v) => {
       const a = u * TAU;
       const radius = v * (1 + 0.05 * Math.sin(13 * a) + 0.043 * Math.sin(7 * a + v * 3.3));
       const d = radius * Math.sin(a);
-      const ridge = 1 + 0.23 * Math.sin(11 * d) + 0.086 * Math.cos(27 * d + x) + 0.054 * Math.cos(83 * d);
-      return [x + 53 * radius * Math.cos(a), height * ridge * (1 - v ** 1.42) - 0.63, z + d * breadth];
+      const profile = west ? radius * Math.cos(a) : d;
+      const ridge =
+        1 +
+        0.23 * Math.sin(11 * profile) +
+        0.086 * Math.cos(27 * profile + x) +
+        0.054 * Math.cos(83 * profile);
+      return [
+        x + (west ? breadth * 0.71 : 53) * radius * Math.cos(a),
+        height * ridge * (1 - v ** 1.42) - 0.63,
+        z + d * breadth
+      ];
     });
   }
   const flock = gulls(scene, m);

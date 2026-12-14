@@ -263,7 +263,10 @@ export function instances(scene, uniforms) {
     ao.magFilter = ao.minFilter = T.LinearFilter;
     ao.needsUpdate = true;
     uniforms.contact.value = ao;
-    for (const [geometry, sections] of layouts)
+    // The light camera replaces this shared material with its depth shader.
+    const caster = uniforms.coast.value ? new T.MeshBasicMaterial() : null;
+    for (const [geometry, sections] of layouts) {
+      const blockers = [];
       for (const { range, shadow, reflect, matrices, chunk, key } of sections.values()) {
         if (!materials.has(range))
           materials.set(
@@ -280,9 +283,26 @@ export function instances(scene, uniforms) {
         cluster.computeBoundingSphere();
         cluster.userData.section = [key * chunk - range, (key + 1) * chunk + range];
         if (reflect) cluster.layers.enable(1);
-        if (shadow) cluster.layers.enable(2);
+        if (shadow && uniforms.coast.value) blockers.push(...matrices);
+        else if (shadow) cluster.layers.enable(2);
         scene.add(cluster);
       }
+      if (!blockers.length) continue;
+      // One shadow-only batch per plant or stone species for the entire coast.
+      // Shore pines have branch hulls. Small shrubs and rocks use their bounds.
+      let hull = geometry.userData.shadowHull;
+      if (!hull) {
+        geometry.computeBoundingBox();
+        const bounds = geometry.boundingBox,
+          c = bounds.getCenter(new T.Vector3());
+        const r = bounds.getSize(new T.Vector3()).multiplyScalar(0.48);
+        hull = new T.IcosahedronGeometry(1, 0).scale(r.x, r.y, r.z).translate(c.x, c.y, c.z);
+      }
+      const silhouettes = new T.InstancedMesh(hull, caster, blockers.length);
+      blockers.forEach((matrix, i) => silhouettes.setMatrixAt(i, matrix));
+      silhouettes.layers.set(2);
+      scene.add(silhouettes);
+    }
   }
   return { distribute, finish };
 }

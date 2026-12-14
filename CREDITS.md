@@ -6,6 +6,8 @@ This original interactive short uses one modeled camper, four landscapes and a p
 
 The seven sample prints are original miniature illustrations made for this demo. All views and previews here use those illustrations.
 
+The coast uses an original three-dimensional glass heart and a baked light map. The bake used the public camper geometry with neutral colors in the frames. It stores light and visibility only. The approach to indirect lighting drew on [Building Afterlight with Astra](https://developers.openai.com/blog/building-afterlight-with-astra). All rendering code for this sequence was written for this project.
+
 The illustrated selector, icon of the camper, twilight backdrop and canopy surface were created for this project with [OpenAI ImageGen](https://openai.com/policies/terms-of-use/). The scene uses true three-dimensional meshes for the camper, its contents, plants, road, hills and mountains. The printed artwork uses textures in actual frames. The sky shader lights cloud textures from three sky surveys. Water uses a reflected camera view.
 
 The score is an original 180-second arrangement for piano and a synthesized sustained accompaniment. The performance uses [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, distributed under [Creative Commons Attribution 3.0 Unported](https://creativecommons.org/licenses/by/3.0/). The sampled notes from the [Tone.js distribution](https://tonejs.github.io/audio/salamander/) were repitched, enveloped, filtered, mixed and given room reverberation for this recording.
@@ -38,7 +40,7 @@ The following sky, diffuse and tangent-space normal maps come from [Poly Haven](
 | oak | [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01) | Jenelle van Heerden |
 | leather | [Brown Leather](https://polyhaven.com/a/brown_leather) | Rob Tuytel |
 | check | [Wool Boucle](https://polyhaven.com/a/wool_boucle) | colormass and Rico Cilliers |
-| fleece | [Knitted Fleece](https://polyhaven.com/a/knitted_fleece) | colormass and Rico Cilliers |
+| fleece and knit | [Knitted Fleece](https://polyhaven.com/a/knitted_fleece) | colormass and Rico Cilliers |
 
 ## Alpine elevation
 

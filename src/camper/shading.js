@@ -1,9 +1,17 @@
 import * as T from '../../vendor/three.module.min.js';
-import { shadowCoordinates } from '../world/light.js';
+import { groundShadow, shadowCoordinates } from '../world/light.js';
 
 // The moving cabin passes through the same tree shadows as the road. Soften the
 // projection to avoid flashes of direct sun between the needles.
 function filterSun(vehicle, uniforms) {
+  // Compile only the shadow path this camper needs.
+  const coastal = uniforms.coast.value;
+  const coordinates = coastal ? shadowCoordinates : groundShadow + 'uniform sampler2D shadows;\n';
+  const filter = coastal
+    ? `vec3 shadeUV=shadowCoordinatesFor(surfacePoint);
+       float shade=.68*treeShade(shadeUV,3.8)+.32*treeShade(shadeUV,2.4);`
+    : `vec2 shadeUV=shadowUV(surfacePoint);
+       float shade=.68*textureLod(shadows,shadeUV,3.8).r+.32*textureLod(shadows,shadeUV,2.4).r;`;
   const finishes = new Set();
   vehicle.traverse((o) => {
     if (o.isMesh && o.material.isMeshStandardMaterial && !o.material.transparent) finishes.add(o.material);
@@ -11,20 +19,19 @@ function filterSun(vehicle, uniforms) {
   for (const mat of finishes) {
     const prepare = mat.onBeforeCompile;
     const cacheKey = mat.customProgramCacheKey();
-    mat.customProgramCacheKey = () => 'canopy:' + cacheKey;
+    mat.customProgramCacheKey = () => (coastal ? 'shore:' : 'canopy:') + cacheKey;
     mat.onBeforeCompile = (shader, renderer) => {
       prepare.call(mat, shader, renderer);
-      for (const field of ['shadows', 'shadowDir', 'end']) shader.uniforms[field] = uniforms[field];
+      for (const field of ['shadows', 'shadowDir', 'end', 'coast', 'treeMatrix'])
+        shader.uniforms[field] = uniforms[field];
       shader.fragmentShader =
-        shadowCoordinates +
-        'uniform sampler2D shadows;\n' +
+        coordinates +
         shader.fragmentShader.replace(
           '#include <lights_fragment_end>',
           `
         #include <lights_fragment_end>
         vec3 surfacePoint=cameraPosition-vViewPosition*mat3(viewMatrix);
-        vec2 shadeUV=shadowUV(surfacePoint);
-        float shade=.68*textureLod(shadows,shadeUV,3.8).r+.32*textureLod(shadows,shadeUV,2.4).r;
+        ${filter}
         reflectedLight.directDiffuse*=1.-.72*shade;
         reflectedLight.directSpecular*=1.-.79*shade;
         `

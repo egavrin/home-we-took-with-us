@@ -336,5 +336,5 @@ export function buildCabin(vehicle, m, maps, route) {
   const bounce = new T.PointLight(0xffd19b, 0.5, 2.41, 1.61);
   bounce.position.set(0.418, 1.89, -0.591);
   vehicle.add(bounce);
-  return lamp;
+  return { lamp, bounce, parts: [cab, room, friends] };
 }

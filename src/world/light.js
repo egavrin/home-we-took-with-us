@@ -1,6 +1,6 @@
 import * as T from '../../vendor/three.module.min.js';
 
-export const shadowCoordinates = /* glsl */ `
+export const groundShadow = /* glsl */ `
 uniform vec3 shadowDir;
 uniform float end;
 vec2 shadowUV(vec3 p){
@@ -9,12 +9,34 @@ vec2 shadowUV(vec3 p){
 }
 `;
 
+export const shadowCoordinates =
+  groundShadow +
+  /* glsl */ `
+uniform float coast;
+uniform mat4 treeMatrix;
+uniform sampler2D shadows;
+vec3 shadowCoordinatesFor(vec3 p){
+  if(coast>.5) return (treeMatrix*vec4(p,1.)).xyz*.5+.5;
+  return vec3(shadowUV(p),.5);
+}
+float treeShade(vec3 uv, float blur){
+  vec2 hit=textureLod(shadows,uv.xy,blur).rg;
+  if(coast<.5) return hit.r;
+  // Coverage and premultiplied blocker depth share a mip so distant trees
+  // behind the receiver cannot cast their shadows towards the light.
+  float occluder=hit.g/max(hit.r,.001);
+  vec3 margin=min(uv,1.-uv);
+  float inside=smoothstep(.0,.09,min(margin.x,margin.y))*smoothstep(.0,.13,margin.z);
+  return hit.r*inside*smoothstep(-.001,.008,uv.z-occluder);
+}
+`;
+
 export const atmosphere =
   shadowCoordinates +
   /* glsl */ `
 uniform vec3 mist, sunDir;
-uniform float density, warmth, timber, coast;
-uniform sampler2D noise, shadows;
+uniform float density, warmth, timber;
+uniform sampler2D noise;
 vec3 medium(vec3 col, vec3 world){
   vec3 ray=world-cameraPosition;
   float d=length(ray);
@@ -25,13 +47,21 @@ vec3 medium(vec3 col, vec3 world){
   base+=vec3(.042,.023,.009)*glare*(.38+.62*min(1.,d*.04));
   if(coast>.5){
     float seaAir=pow(max(0.,dot(ray/d,sunDir)),3.);
-    vec3 twilight=mix(vec3(.615,.57,.65),vec3(.484,.402,.56),warmth);
-    vec3 horizon=mix(vec3(1.,.771,.518),vec3(1.,.546,.363),warmth);
+    vec3 twilight=mix(vec3(.594,.624,.719),vec3(.421,.368,.544),warmth);
+    vec3 horizon=mix(vec3(1.,.767,.546),vec3(.988,.559,.422),warmth);
     air=mix(twilight,horizon,seaAir);
     vec3 dusk=mix(vec3(.915,.79,.78),vec3(.548,.476,.554),warmth);
     base=col*dusk+vec3(.034,.016,.042)+vec3(.135,.059,.011)*glare;
     base+=vec3(.053,.018,.006)*seaAir*smoothstep(1.,38.,d);
-    return mix(base,air,min(.993,veil));
+    // Warm sea mist gathers low along the shore. In the pines it catches
+    // more light in the gaps between crowns than under a branch.
+    float mistLevel=exp(-.099*max(0.,world.y-2.));
+    float drift=(1.-exp(-d*.015))*mistLevel;
+    float light=1.-treeShade(shadowCoordinatesFor(cameraPosition+ray*min(.52,37./d)),3.2);
+    base+=vec3(.072,.041,.013)*seaAir*light*drift;
+    veil+=.26*drift*(1.-veil);
+    air=mix(air,twilight,.32*smoothstep(164.,620.,d));
+    return mix(base,air,min(.984,veil));
   }
   if(timber>0.){
     vec2 a=shadowUV(cameraPosition);
@@ -58,9 +88,9 @@ float spring(vec3 p){
   return 1.-smoothstep(41.,167.,-p.z);
 }
 float canopy(vec3 p,float blur){
-  vec2 uv=shadowUV(p);
+  vec3 uv=shadowCoordinatesFor(p);
   float fade=smoothstep(.0,.072,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
-  return clamp(1.-fade*textureLod(shadows,uv,blur).r,0.,1.);
+  return clamp(1.-fade*treeShade(uv,blur),0.,1.);
 }
 `;
 
@@ -73,11 +103,11 @@ void main(){
   gl_Position=vec4(position.xy,.999998,1.);
 }`;
 
-export const skyShader = /* glsl */ `
-varying vec3 direction;
+// The windscreen and the main camera see the same cloud layer and sun.
+export const marineSky = /* glsl */ `
 uniform sampler2D skyMap;
-uniform vec3 blue, mist, sunDir;
-uniform float warmth, seconds, timber, mountains, coast;
+uniform vec3 sunDir;
+uniform float warmth, seconds;
 // In the marine sky the colour of the low clouds changes independently of their motion.
 vec3 evening(vec3 ray, float alt, float d, float sun){
   float az=atan(ray.x,-ray.z);
@@ -86,9 +116,9 @@ vec3 evening(vec3 ray, float alt, float d, float sun){
   float luma=dot(cloud,vec3(.46,.43,.11));
   float halo=pow(sun,4.);
   float scatter=pow(sun,16.);
-  float ht=1.-exp(-4.3*alt);
-  vec3 low=mix(vec3(1.,.709,.41),vec3(.986,.418,.294),warmth);
-  vec3 high=mix(vec3(.258,.473,.695),vec3(.172,.199,.387),warmth);
+  float ht=1.-exp(-5.3*alt);
+  vec3 low=mix(vec3(1.,.733,.497),vec3(.968,.498,.378),warmth);
+  vec3 high=mix(vec3(.254,.452,.691),vec3(.182,.207,.421),warmth);
   vec3 light=mix(low,high,ht);
   light=mix(light,vec3(.586,.544,.652),.36*(1.-halo)*(1.-ht));
   float cover=smoothstep(-.123,.059,cloud.r-cloud.b+.23*(luma-.68));
@@ -99,13 +129,23 @@ vec3 evening(vec3 ray, float alt, float d, float sun){
   flank=mix(flank,high+.24*silk,smoothstep(.22,.62,alt)*.78);
   light=mix(light,flank,(.41+.47*cover)*smoothstep(.004,.069,alt));
   light+=vec3(.49,.414,.39)*(luma-.676)*smoothstep(.0,.088,alt);
-  light+=vec3(.173,.061,.012)*halo*(1.-smoothstep(.15,.55,alt));
-  light+=vec3(.099,.051,.003)*scatter;
-  light+=vec3(.36,.193,.026)*exp(-9.8*d)+vec3(.32,.213,.043)*exp(-26.*d);
-  float disc=1.-smoothstep(.0221,.0243,d);
+  light+=vec3(.15,.057,.014)*halo*(1.-smoothstep(.03,.31,alt));
+  light+=vec3(.056,.026,.004)*scatter;
+  light=mix(light,vec3(.386,.341,.541)+.16*silk, .39*warmth*smoothstep(.04,.226,alt));
+  light+=vec3(.332,.201,.057)*exp(-9.8*d)+vec3(.38,.233,.061)*exp(-26.*d);
+  light+=vec3(.038,.054,.052)*exp(-49.*alt)*halo;
+  // The below-water mirror gets the glow. The water shader supplies the broken reflection.
+  float disc=step(0.,cameraPosition.y)*(1.-smoothstep(.0221,.0243,d));
   light=mix(light,mix(vec3(1.,.914,.569),vec3(1.,1.,.93),smoothstep(.0,.073,ray.y+.019)),disc);
   return mix(low,light,smoothstep(-.025,.001,ray.y));
-}
+}`;
+
+export const skyShader =
+  marineSky +
+  /* glsl */ `
+varying vec3 direction;
+uniform vec3 blue, mist;
+uniform float timber, mountains, coast;
 void main(){
   vec3 ray=normalize(direction);
   float up=max(0.,ray.y);
@@ -348,21 +388,32 @@ void main(){
     float ripple=texture2D(noise,sea*vec2(.019,.087)+pan*1.29).b-.5;
     float chop=ripple+.52*m+.24*n;
     float line=smoothstep(.004,.088,h);
-    vec3 sky=texture2D(reflected,clamp(st+vec2(.013*(m+n),wave+chop*(.015+.086*line)),vec2(.002),vec2(.998))).rgb;
+    float distant=texture2D(noise,vec2(atan(ray.x,-ray.z)*.18,h*2.7)+pan*.21).g-.47;
+    vec3 sky=texture2D(reflected,clamp(st+vec2(.013*(m+n),wave+chop*(.015+.086*line)+.019*distant),vec2(.002),vec2(.998))).rgb;
     vec3 deep=mix(vec3(.268,.443,.532),vec3(.189,.198,.346),warmth);
     vec3 tint=mix(vec3(.617,.57,.613),vec3(.5,.336,.469),warmth);
-    float glitter=smoothstep(.009,.289,chop+.11*sin(sea.y*2.7+seconds*.9));
-    vec3 seaColor=mix(sky,deep,.36+.34*line)+vec3(.11,.132,.153)*chop;
-    seaColor=mix(seaColor,tint,.53*(1.-smoothstep(.0,.027,h)));
-    float width=.025+.235*h;
-    float lateral=sun/(width+.064*abs(chop));
+    vec2 wind=normalize(sunDir.xz);
+    vec2 swell=vec2(dot(world.xz,vec2(-wind.y,wind.x)),dot(world.xz,wind));
+    vec2 lace=texture2D(noise,sea*vec2(.048,.169)-pan*.82,-.32).rg-.5;
+    float small=sin(3.21*swell.y+lace.x*3.1+seconds*.79+1.9*n);
+    float crest=chop+.39*lace.y+.31*distant+.119*small*(1.-smoothstep(1.,4.,fwidth(swell.y)));
+    float glitter=smoothstep(.034,.371,crest);
+    vec3 seaColor=mix(sky,deep,.31+.37*line)+vec3(.11,.132,.153)*chop;
+    // At a grazing angle the reflected disc breaks up into wavelets.
+    float farSea=1.-smoothstep(.002,.047,h);
+    seaColor=mix(seaColor,tint,.62*farSea);
+    float width=.022+.181*h;
+    float lateral=sun/(width+.046*abs(crest));
     float track=exp(-lateral*lateral);
     float warm=exp(-sun*4.3);
     float nearby=1.-smoothstep(70.,356.,distance);
-    float glare=mix(.28+.62*glitter,.026+1.24*glitter,nearby);
-    seaColor+=vec3(.228,.052,.007)*warm;
-    seaColor+=vec3(1.12,.695,.255)*track*(glare+.095);
-    seaColor+=vec3(.5,.176,.029)*exp(-sun*12.)*(.25+.75*glitter);
+    float glare=mix(.109+.96*glitter,.012+1.35*glitter,nearby);
+    seaColor+=vec3(.181,.059,.011)*warm;
+    seaColor+=vec3(1.09,.711,.336)*track*(glare+.104);
+    seaColor+=vec3(.525,.209,.061)*exp(-sun*12.)*(.27+.85*glitter);
+    seaColor+=vec3(.093,.046,.039)*farSea;
+    float horizon=1.-smoothstep(.001,.012,h);
+    seaColor=mix(seaColor,vec3(.849,.576,.523)+vec3(.194,.129,.039)*warm,.38*horizon);
     gl_FragColor=vec4(seaColor,1.);
     return;
   }
@@ -373,8 +424,65 @@ void main(){
   gl_FragColor=vec4(color,1.);
 }`;
 
-// A sun-space projection bakes the real tree and shrub silhouettes into one soft shadow atlas.
+// The coastal sun drops almost to the sea. Use an orthographic light view
+// around the van so the projection remains stable even at grazing angles.
+function coastalShadows(renderer, scene, uniforms, compact) {
+  const width = compact ? 768 : 1536;
+  const map = new T.WebGLRenderTarget(width, width / 4, {
+    format: T.RGFormat,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter
+  });
+  const camera = new T.OrthographicCamera(-72, 72, 18, -18, 1, 193);
+  camera.layers.set(2);
+  const material = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    vertexShader: `
+      void main() {
+        vec4 p=vec4(position,1.);
+        #ifdef USE_INSTANCING
+          p=instanceMatrix*p;
+        #endif
+        gl_Position=projectionMatrix*modelViewMatrix*p;
+      }`,
+    fragmentShader: 'void main(){ gl_FragColor=vec4(1.,gl_FragCoord.z,0.,1.); }'
+  });
+  const target = new T.Vector3();
+  function update() {
+    target.copy(uniforms.vehicle.value);
+    target.y += 2;
+    camera.position.copy(target).addScaledVector(uniforms.sunDir.value, 97);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    // Keep the grid anchored to world texels during the tracking shots.
+    const step = 144 / width;
+    const snap = (n) => n - Math.round(n / step) * step;
+    camera.translateX(snap(camera.matrixWorldInverse.elements[12]));
+    camera.translateY(snap(camera.matrixWorldInverse.elements[13]));
+    camera.updateMatrixWorld();
+    uniforms.treeMatrix.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    scene.overrideMaterial = material;
+    renderer.setRenderTarget(map);
+    renderer.setClearColor(0, 1);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    scene.overrideMaterial = null;
+  }
+  uniforms.shadows.value = map.texture;
+  update();
+  return {
+    update,
+    dispose() {
+      material.dispose();
+      map.dispose();
+    }
+  };
+}
+
+// The other routes can reuse a single, full-length silhouette atlas.
 export function bakeShadows(renderer, scene, camera, uniforms, compact) {
+  if (uniforms.coast.value) return coastalShadows(renderer, scene, uniforms, compact);
   const max = renderer.capabilities.maxTextureSize;
   const atlas = new T.WebGLRenderTarget(compact ? 768 : 1536, Math.min(compact ? 3072 : 6144, max), {
     format: T.RedFormat,
@@ -388,7 +496,7 @@ export function bakeShadows(renderer, scene, camera, uniforms, compact) {
     depthWrite: false,
     side: T.DoubleSide,
     vertexShader:
-      shadowCoordinates +
+      groundShadow +
       `
       void main(){
         vec3 p=position;
