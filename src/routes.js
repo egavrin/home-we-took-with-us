@@ -1,0 +1,226 @@
+export const DURATION = 180;
+export const PARKED = 150;
+export const clamp = (x) => Math.max(0, Math.min(1, x));
+
+export function smooth(a, b, x) {
+  const p = clamp((x - a) / (b - a));
+  return p * p * (3 - 2 * p);
+}
+
+// The integral of smoothstep keeps velocity and acceleration continuous at every join.
+function ramp(x) {
+  if (x <= 0) return 0;
+  if (x >= 1) return x - 0.5;
+  return x ** 3 * (1 - 0.5 * x);
+}
+
+export function distance(time, route) {
+  const t = Math.min(route.pace?.(time) ?? time, PARKED);
+  const moving = 13 * ramp((t - 2) / 13) - 45 * ramp((t - 105) / 45);
+  return (moving * route.length) / 119;
+}
+
+export function randomStream(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+const river = {
+  id: 'river',
+  seed: 3517,
+  bridge: 276,
+  length: 542,
+  width: 2.55,
+  water: -0.52,
+  gallery: ['birds', 'sunset'],
+  sun: [0.485, 0.213], // azimuth, elevation
+  haze: [0.709, 0.706, 0.657],
+  sky: [0.33, 0.525, 0.694],
+  fog: 0.0032,
+  grass: [0.48, 0.507, 0.212],
+  timber: 0,
+  mountains: 0,
+  sunlight: 3.64,
+  path(s) {
+    return (
+      7.7 * Math.sin(s / 44 + 0.84) -
+      3.7 * Math.sin(s / 25 - 0.16) +
+      4.2 * Math.sin(s / 62 + 0.4) +
+      19 * (ramp((s - this.length + 50) / 46) - ramp((s - this.length - 5) / 46))
+    );
+  },
+  road(s) {
+    return 0.158 + 0.155 * Math.sin(s / 51 + 0.6) + 0.072 * Math.cos(s / 27);
+  },
+  bank(s) {
+    const apron = smooth(this.length - 55, this.length - 8, s);
+    return (
+      7.64 +
+      1.53 * Math.sin(s / 20) +
+      1.08 * Math.sin(s / 9 + 0.6) +
+      0.37 * Math.sin(s / 3.27) +
+      0.19 * Math.cos(s / 1.67) +
+      1.55 * apron -
+      27 * (ramp((s - this.length + 8) / 23) - ramp((s - this.length - 16) / 23))
+    );
+  },
+  ground(d, s) {
+    const level = this.road(s);
+    const shoulder = smooth(this.width - 0.14, this.width + 2.9, Math.abs(d));
+    const inland = smooth(4.2, 38, -d);
+    const lumps =
+      0.158 * Math.sin(s / 7 + 0.48 * d) +
+      0.146 * Math.cos(s * 0.206 - d * 0.6) +
+      0.058 * Math.sin(s * 0.43 + 0.86 * d);
+    const hill = inland * (5.42 + 2.78 * Math.cos(s * 0.026 + d / 22) + 1.43 * Math.sin(d / 5 + s * 0.044));
+    const soil = level + hill + shoulder * (0.1 + lumps) - 0.026 * Math.min(1, d * d * 0.15);
+    const shore = smooth(-3.29, 1.63, d - this.bank(s));
+    return soil * (1 - shore) + (this.water - 0.78) * shore;
+  },
+  opposite(s) {
+    return (
+      148 +
+      42 * Math.sin(s / 142) +
+      19 * Math.sin(s / 63 + 0.9) -
+      205 * smooth(this.length + 57, this.length + 268, s)
+    );
+  },
+  farGround(x, s) {
+    const d = x - this.opposite(s);
+    const top = 5 + 2.52 * Math.sin(s * 0.018 + x * 0.045) + 2.96 * Math.cos(s * 0.047 - x * 0.026);
+    return (
+      this.water -
+      1.6 +
+      smooth(-4, 7, d) * 2.12 +
+      smooth(0, 79, d) * (top + 3) +
+      smooth(18, 158, d) * (9 + 5 * Math.sin(x * 0.038 + s * 0.026))
+    );
+  }
+};
+
+const forest = {
+  id: 'forest',
+  seed: 92064,
+  length: 486,
+  width: 3.17,
+  water: -1.32,
+  creek: 292,
+  pace(t) {
+    // Ease through the meltwater. Rejoin the normal pace before the creek.
+    return t + 3.54 * (smooth(2, 22, t) - 2 * smooth(18, 42, t) + smooth(38, 63, t));
+  },
+  stream(d) {
+    return this.creek + 1.57 * Math.sin(d * 0.236) - 0.73 * Math.sin(d * 0.612) - 0.065 * d;
+  },
+  gallery: ['flower', 'birds'],
+  sun: [0.545, 0.309],
+  haze: [0.733, 0.757, 0.663],
+  sky: [0.36, 0.584, 0.739],
+  fog: 0.00648,
+  grass: [0.365, 0.52, 0.196],
+  timber: 0.56,
+  mountains: 0,
+  sunlight: 3.13,
+  path(s) {
+    return (
+      8.6 * Math.sin(s / 41 + 0.47) +
+      4 * Math.cos(s / 27) +
+      4.8 * Math.sin(s / 63 + 0.93) -
+      3.1 * Math.cos(s / 32 - 0.58)
+    );
+  },
+  road(s) {
+    return 0.69 + 0.38 * Math.cos(s / 48) + 0.266 * Math.sin(s / 31 - 0.37) + 0.217 * Math.cos(s / 98);
+  },
+  clearing(d, s) {
+    const ahead = s - this.length;
+    return 1 - smooth(26, 53, Math.hypot((d - 3 - ahead * 0.193) * 0.972, ahead * 0.87));
+  },
+  ground(d, s) {
+    const radius = Math.abs(d);
+    const edge = smooth(this.width - 0.14, this.width + 4.4, radius);
+    const tuft =
+      0.164 * Math.cos(s / 4 + d * 0.63) +
+      0.093 * Math.sin(s * 0.591 - d * 0.17) +
+      0.25 * Math.sin(d * 0.612 + s * 0.17);
+    const rise = (1 - 0.92 * this.clearing(d, s)) * smooth(4, 36, radius);
+    const ground =
+      this.road(s) +
+      edge * (0.132 + tuft * (1 - 0.64 * this.clearing(d, s))) +
+      rise * (3.74 + 1.93 * Math.sin(s / 24 + d / 13) + 1.28 * Math.cos(s / 14 - d / 6)) +
+      smooth(24, 132, radius) * (9 + 4 * Math.sin(s / 52 + d * 0.024));
+    const wet = 1 - smooth(2.12, 6.65, Math.abs(s - this.stream(d)));
+    const gorge = wet * smooth(-44, -36, d) * (1 - smooth(13, 20, d));
+    return ground + (this.water - 0.86 - ground) * gorge;
+  }
+};
+
+const lake = {
+  id: 'lake',
+  seed: 15068,
+  length: 595,
+  width: 2.69,
+  water: 0,
+  gallery: ['bouquet', 'sunset'],
+  sun: [0.532, 0.226],
+  haze: [0.712, 0.75, 0.797],
+  sky: [0.281, 0.522, 0.749],
+  fog: 0.00152,
+  grass: [0.612, 0.581, 0.292],
+  timber: 0,
+  mountains: 1,
+  sunlight: 3.96,
+  path(s) {
+    return (
+      11.42 * Math.cos(s / 58 + 0.15) -
+      5.6 * Math.sin(s / 39 + 1.464) +
+      6.32 * Math.sin(s / 71) +
+      21 * (ramp((s - this.length + 75) / 64) - ramp((s - this.length - 5) / 64))
+    );
+  },
+  road(s) {
+    return 8.39 + 1.82 * Math.cos(s / 87 - 0.26) + 1.28 * Math.sin(s / 57 - 0.66);
+  },
+  bank(s) {
+    return 78 + 15.2 * Math.sin(s / 63) + 10.6 * Math.cos(s / 29);
+  },
+  ground(d, s) {
+    const radius = Math.abs(d),
+      level = this.road(s);
+    const shoulder = smooth(this.width - 0.15, this.width + 4.35, radius);
+    const tuft =
+      0.141 * Math.cos(d * 0.448 + s * 0.218) +
+      0.157 * Math.sin(d * 0.282 - s * 0.142) +
+      0.058 * Math.cos(d * 0.83 + s * 0.513);
+    const inland = smooth(3, 79, -d) * (13.3 + 6.78 * Math.cos(s / 62 + d / 24) + 4.19 * Math.sin(s / 28 - d / 35));
+    const swale = 0.5 + 0.5 * Math.sin(s / 39 + 0.6);
+    const hill =
+      smooth(3, 24, d) *
+      (1 - smooth(22, 67, d)) *
+      (1 - smooth(this.length - 94, this.length - 23, s)) *
+      (0.49 + 5.33 * swale * swale + 1.41 * Math.cos(d / 13 + s / 33));
+    const meadow = level + inland + hill + shoulder * tuft;
+    const side = smooth(-4, this.bank(s) - 5, this.bank(s) - d);
+    const rise = Math.min(1, Math.max(0, 1 - (s - this.length + d * 0.37 - 5.67) / 56));
+    const apron = rise ** 1.254;
+    return (meadow + 1.6) * Math.min(apron, side) - 1.6;
+  },
+  opposite(s) {
+    return (
+      389 + 49 * Math.sin(s * 0.013) + 27 * Math.cos(s / 46) - 489 * smooth(this.length + 251, this.length + 513, s)
+    );
+  },
+  farGround(x, s) {
+    const d = x - this.opposite(s);
+    return (
+      -2 +
+      smooth(-3, 9, d) * 3 +
+      smooth(0, 122, d) * (13 + 6 * Math.sin(s / 71 - x / 46) + 3.5 * Math.sin(s / 28 + x / 79)) +
+      smooth(78, 267, d) * (13 + 4 * Math.cos(s / 31))
+    );
+  }
+};
+
+export const routes = { river, forest, lake };

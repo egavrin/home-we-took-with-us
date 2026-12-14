@@ -1,0 +1,11 @@
+.DS_Store
+.env
+.env.*
+node_modules/
+__pycache__/
+*.log
+*.mov
+*.wav
+# Keep family replacements in a separate offline copy.
+private/
+recordings/

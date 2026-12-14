@@ -1,0 +1,323 @@
+import * as T from '../vendor/three.module.min.js';
+import { distance, smooth } from './routes.js';
+import { firstDissolve, sequence, positionCamera } from './direction.js';
+import { bakeShadows, skyShader, skyVertex } from './world/light.js';
+import { details } from './world/places.js';
+import { ground } from './world/terrain.js';
+import { instances } from './world/growth.js';
+import { riverside } from './world/trees.js';
+import { pinewood, foothills } from './world/pines.js';
+import { verge } from './world/verge.js';
+import { buildBody } from './camper/coachwork.js';
+import { buildCabin } from './camper/cabin.js';
+import { glazing } from './camper/glass.js';
+import { finishes } from './camper/materials.js';
+import { occlusion, shadeCamper } from './camper/shading.js';
+
+const vegetation = { river: riverside, forest: pinewood, lake: foothills };
+const loader = new T.TextureLoader();
+const vec = (x, y, z) => new T.Vector3(x, y, z);
+
+export async function pictures(route) {
+  const maps = {};
+  async function load(name, file, print = false) {
+    let tex;
+    try {
+      tex = await loader.loadAsync('assets/' + file);
+    } catch (error) {
+      if (!print) throw error;
+      tex = await loader.loadAsync('assets/selector/van.webp');
+    }
+    if (print) tex.colorSpace = T.SRGBColorSpace;
+    else tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.anisotropy = 4;
+    maps[name] = tex;
+  }
+  await Promise.all([
+    ...['ground', 'earth', 'gravel', 'noise', 'pasture', 'hay'].map((name) =>
+      load(name, 'scene/' + name + '.webp')
+    ),
+    ...['oak', 'check', 'moss', 'leather', 'fleece', 'canopy'].map((name) =>
+      load(name, 'materials/' + name + '.webp')
+    ),
+    route.mountains
+      ? fetch('assets/scene/bernese.bin').then(async (response) => {
+          if (!response.ok) throw new Error('Missing mountain relief');
+          maps.alps = new Int16Array(await response.arrayBuffer());
+        })
+      : null,
+    load('skyMap', route.id === 'river' ? 'scene/afterlight.webp' : 'scene/skyMap.webp'),
+    load('gneiss', 'materials/gneiss.webp'),
+    load('bark', route.id === 'river' ? 'scene/bark.webp' : 'materials/pine.webp'),
+    load(route.id, 'personal/' + route.id + '.jpg', true),
+    ...route.gallery.map((name) => load(name, 'personal/album/' + name + '.jpg', true)),
+    occlusion().then((result) => {
+      maps.bake = result;
+    })
+  ]);
+  return maps;
+}
+
+export function makeRenderer(canvas, capture = false) {
+  const context = canvas.getContext('webgl2', {
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: capture,
+    powerPreference: 'high-performance'
+  });
+  if (!context) throw new Error('WebGL 2 unavailable');
+  const renderer = new T.WebGLRenderer({ canvas, context });
+  renderer.autoClear = false;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.255;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  return renderer;
+}
+
+// A small light probe for metal and glass. The visible sky and the landscape are rendered separately.
+function eveningProbe(route) {
+  const w = 256,
+    h = 128,
+    pixels = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const a = (x / w - 0.5) * Math.PI * 2;
+      const elevation = (y / h - 0.5) * Math.PI;
+      const ridge = 0.107 + 0.063 * Math.sin(a * 8) + 0.035 * Math.sin(a * 21) + 0.026 * Math.cos(a * 50);
+      const brightness = Math.max(0, Math.cos(a + 1.57 - route.sun[0])) ** 13;
+      const warm = [1, 0.786, 0.507],
+        earth = [0.42, 0.373, 0.281],
+        leaves = [0.19, 0.25, 0.159];
+      const c = elevation > ridge ? route.sky : elevation < -0.164 ? earth : leaves;
+      const scatter =
+        smooth(0.98, 0.062, Math.abs(elevation)) * (0.51 + 0.44 * brightness) * (elevation > ridge ? 1 : 0.21);
+      for (let i = 0; i < 3; i++) pixels[(y * w + x) * 4 + i] = 255 * (c[i] + (warm[i] - c[i]) * scatter);
+      pixels[(y * w + x) * 4 + 3] = 255;
+    }
+  const map = new T.DataTexture(pixels, w, h);
+  map.mapping = T.EquirectangularReflectionMapping;
+  map.colorSpace = T.SRGBColorSpace;
+  map.needsUpdate = true;
+  return map;
+}
+
+export function createTrip(renderer, route, maps, compact = false) {
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(53, 16 / 9, 0.029, 2960);
+  camera.rotation.order = 'YXZ';
+  const mirror = camera.clone();
+  mirror.layers.set(1);
+  const probe = eveningProbe(route);
+  scene.environment = probe;
+  scene.environmentIntensity = 0.859;
+  const [az, elev] = route.sun;
+  const sunDir = vec(Math.sin(az), Math.tan(elev), -Math.cos(az)).normalize();
+  const uniforms = {
+    seconds: { value: 0 },
+    warmth: { value: 0 },
+    vehicle: { value: vec(0, 0, 0) },
+    course: { value: new T.Vector2() },
+    end: { value: route.length },
+    roadWidth: { value: route.width },
+    sunDir: { value: sunDir },
+    shadowDir: { value: sunDir.clone() },
+    shadows: { value: null },
+    contact: { value: null },
+    blue: { value: vec(...route.sky) },
+    mist: { value: vec(...route.haze) },
+    grass: { value: vec(...route.grass) },
+    density: { value: route.fog },
+    timber: { value: route.timber },
+    mountains: { value: route.mountains },
+    waterline: { value: Number.isFinite(route.water) ? route.water : -1000 },
+    waterColor: { value: route.mountains ? vec(0.118, 0.327, 0.448) : vec(0.153, 0.32, 0.346) },
+    lens: { value: new T.Vector2() },
+    orientation: { value: new T.Matrix3() }
+  };
+  for (const [k, v] of Object.entries(maps))
+    if (v?.isTexture) uniforms[k === 'canopy' ? 'leafTile' : k] = { value: v };
+  const reflection = Number.isFinite(route.water)
+    ? new T.WebGLRenderTarget(compact ? 384 : 768, compact ? 216 : 432)
+    : null;
+  uniforms.reflected = { value: reflection?.texture };
+  uniforms.puddles = { value: route.creek ? reflection.texture : null };
+
+  const arch = new T.HemisphereLight(0xfff0da, 0xeed7bc, 1.336);
+  const sun = new T.DirectionalLight(0xffd5a4, route.sunlight);
+  sun.castShadow = true;
+  const resolution = compact ? 1024 : 2048;
+  sun.shadow.mapSize.set(resolution, resolution);
+  Object.assign(sun.shadow.camera, { left: -3.71, right: 3.71, bottom: -3.71, top: 3.71, near: 1.9, far: 16.5 });
+  sun.shadow.bias = -0.00012;
+  sun.shadow.normalBias = 0.0034;
+  // The shadow pass populates this texture just before ground and plants are drawn.
+  uniforms.camperMap = {
+    get value() {
+      return sun.shadow.map?.texture ?? null;
+    }
+  };
+  uniforms.camperMatrix = { value: sun.shadow.matrix };
+
+  ground(scene, route, uniforms, maps.alps);
+  const scenery = details(scene, route, uniforms);
+  const { distribute, finish } = instances(scene, uniforms);
+  const layout = { route, distribute, compact };
+  vegetation[route.id](layout);
+  verge(layout);
+  finish();
+  const shadow = bakeShadows(renderer, scene, camera, uniforms, compact);
+  scene.add(arch, sun, sun.target);
+  const vehicle = new T.Group();
+  scene.add(vehicle);
+  const materials = finishes(maps);
+  const roll = buildBody(vehicle, materials);
+  // Integrate the centerline length so rolling distance follows the bend and the grade.
+  const length = new Float64Array(route.length + 2);
+  for (let i = 1; i < length.length; i++) {
+    length[i] = length[i - 1] + Math.hypot(1, route.path(i) - route.path(i - 1), route.road(i) - route.road(i - 1));
+  }
+  buildCabin(vehicle, materials, maps, route);
+  shadeCamper(vehicle, maps.bake, uniforms);
+
+  const quad = new T.PlaneGeometry(2, 2);
+  function screen(vertexShader, fragmentShader, transparent = false) {
+    const item = new T.Mesh(
+      quad,
+      new T.ShaderMaterial({
+        vertexShader,
+        fragmentShader,
+        uniforms,
+        transparent,
+        depthWrite: false,
+        depthTest: false
+      })
+    );
+    item.frustumCulled = false;
+    item.layers.enable(1);
+    return item;
+  }
+  const sky = screen(skyVertex, skyShader);
+  let frame = null;
+  uniforms.previous = { value: null };
+  uniforms.mixRatio = { value: 0 };
+  const dissolve = screen(
+    'varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    'varying vec2 st;uniform sampler2D previous;uniform float mixRatio;void main(){gl_FragColor=vec4(texture2D(previous,st).rgb,mixRatio);}',
+    true
+  );
+  const sections = scene.children.filter((item) => item.userData.section);
+  const orient = (eye) => {
+    eye.updateMatrixWorld();
+    uniforms.orientation.value.setFromMatrix4(eye.matrixWorld);
+    uniforms.lens.value.set(1 / eye.projectionMatrix.elements[0], 1 / eye.projectionMatrix.elements[5]);
+  };
+  sun.position.copy(sunDir).multiplyScalar(8.48);
+  const windows = glazing(renderer, scene, vehicle, materials.window, sky, route, orient, compact);
+  let updateShadow;
+  const view = (eye, target) => {
+    orient(eye);
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    renderer.render(sky, eye);
+    renderer.shadowMap.needsUpdate = !target && updateShadow;
+    if (!target) updateShadow = false;
+    renderer.render(scene, eye);
+  };
+  function render(which, t, look) {
+    windows.inside.value = which === 'seat' || which === 'room';
+    const frame = renderer.domElement;
+    camera.aspect = frame.width / frame.height;
+    positionCamera(camera, which, t, route, vehicle);
+    camera.rotation.y += look?.x || 0;
+    camera.rotation.x += look?.y || 0;
+    for (const obj of sections) {
+      const [a, b] = obj.userData.section;
+      obj.visible = -camera.position.z > a && -camera.position.z < b;
+    }
+    if (reflection) {
+      mirror.position.copy(camera.position);
+      const roadSurface = route.road(-vehicle.position.z);
+      const level = route.creek
+        ? T.MathUtils.lerp(roadSurface, route.water, smooth(194, 248, -vehicle.position.z))
+        : route.water;
+      mirror.position.y = 2 * level - camera.position.y;
+      mirror.rotation.set(-camera.rotation.x, camera.rotation.y, 0, 'YXZ');
+      mirror.projectionMatrix.copy(camera.projectionMatrix);
+      mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+      view(mirror, reflection);
+    }
+    view(camera, null);
+  }
+  function draw(t, manual = 0, look = null, transition = null) {
+    const s = distance(t, route),
+      x = route.path(s);
+    const yaw = Math.atan((route.path(s + 2.5) - route.path(s - 2.5)) / 5);
+    uniforms.seconds.value = Math.min(t, 171.2);
+    scenery?.(uniforms.seconds.value);
+    const dusk = smooth(5, 171, t);
+    uniforms.warmth.value = dusk;
+    sunDir.set(Math.sin(az), Math.tan(elev - 0.056 * dusk), -Math.cos(az)).normalize();
+    vehicle.position.set(x, route.road(s) - 0.008, -s);
+    const grade = ((route.road(s + 1.35) - route.road(s - 1.35)) * Math.cos(yaw)) / 2.7;
+    vehicle.rotation.set(Math.atan(grade), -yaw, 0, 'YXZ');
+    uniforms.vehicle.value.copy(vehicle.position);
+    uniforms.course.value.set(Math.cos(yaw), Math.sin(yaw));
+    const curve = ((route.path(s + 2.5) + route.path(s - 2.5) - 2 * x) * Math.cos(yaw) ** 3) / 6.25;
+    const i = Math.floor(s);
+    roll(T.MathUtils.lerp(length[i], length[i + 1], s - i), Math.atan(2.706 * curve));
+    sun.target.position.copy(vehicle.position).y += 1.22;
+    sun.position.copy(sun.target.position).addScaledVector(sunDir, 8.48);
+    sun.intensity = route.sunlight * (1 - 0.161 * dusk);
+    updateShadow = true;
+    const [a, b, weight] = sequence(t, manual, transition);
+    render(a, t, look);
+    if (b && weight > 0) {
+      const { width, height } = renderer.domElement;
+      if (!frame || frame.image.width !== width || frame.image.height !== height) {
+        frame?.dispose();
+        frame = new T.FramebufferTexture(width, height);
+        uniforms.previous.value = frame;
+      }
+      renderer.copyFramebufferToTexture(frame);
+      render(b, t, look);
+      uniforms.mixRatio.value = 1 - weight;
+      renderer.render(dissolve, camera);
+    }
+  }
+
+  return {
+    draw,
+    warmUp() {
+      // Compile the cabin view and the dissolve before the sound clock starts.
+      draw(firstDissolve + 0.1);
+      draw(0);
+    },
+    dispose() {
+      const objects = new Set([
+        quad,
+        frame,
+        windows,
+        reflection,
+        shadow,
+        uniforms.contact.value,
+        probe,
+        sun.shadow,
+        sky.material,
+        dissolve.material,
+        maps.bake?.data
+      ]);
+      for (const tex of Object.values(maps)) if (tex?.isTexture) objects.add(tex);
+      scene.traverse((item) => {
+        if (!item.isMesh && !item.isPoints) return;
+        objects.add(item.geometry);
+        objects.add(item.material);
+        if (item.isInstancedMesh) objects.add(item);
+        for (const tex of Object.values(item.material)) if (tex?.isTexture) objects.add(tex);
+      });
+      for (const obj of objects) obj?.dispose();
+      renderer.renderLists.dispose();
+    }
+  };
+}
