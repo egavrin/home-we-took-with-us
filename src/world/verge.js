@@ -1,7 +1,7 @@
 import { Growth, point, radial, tint, tau } from './growth.js';
 import { smooth, randomStream } from '../routes.js';
 
-function sward(r, c, count) {
+export function sward(r, c, count) {
   const b = new Growth(r);
   for (let i = 0; i < count; i++) {
     const a = 2.4 * i + r();
@@ -61,7 +61,7 @@ function fern(r, close) {
   return b.finish();
 }
 
-function wildflowers(r, kind, n) {
+export function wildflowers(r, kind, n) {
   const b = new Growth(r);
   const green = [0.394, 0.46, 0.137];
   for (let i = 0; i < n; i++) {
@@ -111,7 +111,7 @@ function wildflowers(r, kind, n) {
   return b.finish();
 }
 
-function shrub(r, k, leaves = 92) {
+export function shrub(r, k, leaves = 92) {
   const b = new Growth(r);
   const c = k ? [0.386, 0.481, 0.174] : [0.313, 0.426, 0.184];
   for (let i = 0; i < 6; i++) {
@@ -144,7 +144,7 @@ function outcrop(r) {
 }
 
 // Granite blocks split across the slope. A steep brow and a buried foot keep the strata distinct.
-function granite(r) {
+export function granite(r) {
   const b = new Growth(r);
   for (let block = 0; block < 3; block++) {
     const scale = block ? 0.58 + 0.33 * r() : 1;

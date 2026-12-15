@@ -1,4 +1,4 @@
-import { DURATION, routes } from './routes.js';
+import { DURATION, routes, CABIN_FADE } from './routes.js';
 import { pictures, makeRenderer, createTrip } from './scene.js';
 import { soundtrack } from './sound.js';
 
@@ -7,6 +7,18 @@ const { body } = document,
   canvas = $('screen'),
   controls = $('controls');
 const cards = [...document.querySelectorAll('[data-route]')];
+const pages = [...document.querySelectorAll('[data-page]')];
+const seats = [...document.querySelectorAll('[data-subject]')];
+function selectPage(id) {
+  for (const tab of pages) {
+    const show = tab.dataset.page === id;
+    $(tab.dataset.page).hidden = !show;
+    tab.setAttribute('aria-pressed', String(show));
+  }
+}
+function selectSeat(id) {
+  for (const button of seats) button.setAttribute('aria-pressed', String(id === button.dataset.subject));
+}
 const compact = matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 4;
 const pressed = (id) => $(id).getAttribute('aria-pressed') === 'true';
 let active = null,
@@ -16,6 +28,9 @@ let active = null,
   pointer;
 const viewNames = ['Кино', 'В кабине', 'Следом', 'Спереди', 'В домике', 'Общий план'];
 const viewOrder = [0, 5, 3, 2, 1, 4];
+function visit(id) {
+  changeView(id === 'auto' ? 0 : 1, id);
+}
 function describeView(index) {
   const button = $('camera');
   const name = routes[active.card.dataset.route].views?.[index] ?? viewNames[index];
@@ -23,9 +38,19 @@ function describeView(index) {
   button.title = 'Сменить ракурс. Сейчас — ' + name;
   button.setAttribute('aria-label', button.title);
 }
-function changeView(index) {
-  if (!active?.movie || pressed('listen') || $('camera').hidden || index === active.camera) return;
-  active.transition = playing() ? { from: active.camera, time: active.audio.time() } : null;
+function changeView(index, subject) {
+  if (!active?.movie || pressed('listen') || $('camera').hidden) return;
+  if (active.route.subject) {
+    if (!index) subject = 'auto';
+    else if (!subject)
+      subject = active.subject === 'auto' ? active.movie.subjectAt(active.audio.time()) : active.subject;
+  }
+  if (index === active.camera && subject === active.subject) return;
+  active.transition = playing()
+    ? { from: active.camera, subject: active.subject, time: active.audio.time() }
+    : null;
+  active.subject = subject;
+  if (subject) selectSeat(subject);
   active.camera = index;
   active.held = false;
   pointer = null;
@@ -54,11 +79,13 @@ function setPhase(state) {
   $('trip').hidden = home;
   $('leave').hidden = home;
   $('pause').hidden = !running;
-  $('camera').hidden = !running;
+  $('camera').hidden = !running || !!active?.settling;
   $('full').hidden = home || !document.fullscreenEnabled;
   if (state === 'paused') icon('pause', 'play-icon', 'Продолжить');
   else icon('pause', 'pause-icon', 'Пауза');
-  const arrived = active?.card.dataset.route === 'boat' ? 'Мы приплыли' : 'Мы приехали';
+  $('seats').hidden = $('camera').hidden || !active?.route.subject;
+  const arrived =
+    active?.route.arrived ?? (active?.card.dataset.route === 'boat' ? 'Мы приплыли' : 'Мы приехали');
   $('notice').textContent = state === 'ended' ? arrived : state === 'paused' ? 'Пауза' : '';
   wake();
 }
@@ -89,6 +116,10 @@ function showMovie() {
 function draw() {
   const { movie, audio, camera, look } = active;
   const t = phase() === 'ended' ? DURATION : audio.time();
+  if (!active.settling && active.route.subject && !active.route.endless && t >= CABIN_FADE) {
+    active.settling = true;
+    $('seats').hidden = $('camera').hidden = true;
+  }
   if (!pointer && playing()) {
     const k = Math.exp(-Math.min(0.2, t - look.time) * 3.3);
     look.x *= k;
@@ -96,7 +127,7 @@ function draw() {
     if (Math.abs(look.x) + Math.abs(look.y) < 0.00001) look.x = look.y = 0;
   }
   look.time = t;
-  active.held = movie.draw(t, camera, look, active.transition);
+  active.held = movie.draw(t, camera, look, active.transition, active.subject);
 }
 function refresh() {
   cancelAnimationFrame(animation);
@@ -127,9 +158,16 @@ async function start(card) {
   if (active) return;
   const route = routes[card.dataset.route];
   $('error').hidden = true;
-  const trip = { card, camera: 0, look: { x: 0, y: 0, time: 0 } };
+  const trip = {
+    card,
+    route,
+    subject: route.subject ? 'auto' : undefined,
+    camera: 0,
+    look: { x: 0, y: 0, time: 0 }
+  };
   active = trip;
   describeView(0);
+  selectSeat('auto');
   const title = card.textContent.trim();
   canvas.setAttribute('aria-label', title + '. Путешествие.');
   $('destination').textContent = title;
@@ -219,6 +257,11 @@ document.addEventListener('fullscreenchange', () => {
   else icon('full', 'expand', 'На весь экран');
 });
 for (const card of cards) card.onclick = () => start(card);
+for (const tab of pages) tab.onclick = () => selectPage(tab.dataset.page);
+for (const seat of seats) seat.onclick = () => visit(seat.dataset.subject);
+$('seats').addEventListener('click', (e) => {
+  if (e.detail && $('seats').contains(document.activeElement)) document.activeElement.blur();
+});
 for (const id of ['voice', 'mute', 'listen']) $(id).onclick = () => toggle(id);
 $('full').onclick = fullscreen;
 $('leave').onclick = leave;
@@ -245,24 +288,47 @@ window.addEventListener('keydown', (e) => {
   wake();
   if (!active && ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'].includes(e.key)) {
     e.preventDefault();
-    const current = cards.indexOf(document.activeElement);
+    const visible = cards.filter((card) => !card.parentNode.hidden);
+    if (pages.includes(document.activeElement) && e.key !== 'ArrowDown') {
+      const tab = pages.find((o) => o !== document.activeElement);
+      tab.click();
+      tab.focus();
+      return;
+    }
+    const current = visible.indexOf(document.activeElement);
     const across = e.key === 'ArrowRight' || e.key === 'ArrowLeft';
-    const columns = getComputedStyle(cards[0].parentNode).gridTemplateColumns.split(' ').length;
+    const columns = getComputedStyle(visible[0].parentNode).gridTemplateColumns.split(' ').length;
     const step = (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) * (across ? 1 : columns);
-    cards[current < 0 ? 0 : (current + step + cards.length) % cards.length].focus();
+    if (e.key === 'ArrowUp' && current >= 0 && current < columns)
+      pages.find((t) => t.getAttribute('aria-pressed') === 'true').focus();
+    else visible[current < 0 ? 0 : (current + step + visible.length) % visible.length].focus();
     return;
   }
-  if (active && ['Escape', 'Backspace'].includes(e.key)) {
+  if (!active && ['PageDown', 'PageUp'].includes(e.code)) {
+    e.preventDefault();
+    const tab = pages.find((t) => t.getAttribute('aria-pressed') === 'false');
+    tab.click();
+    $(tab.dataset.page).querySelector('button').focus();
+  } else if (active && ['Escape', 'Backspace'].includes(e.key)) {
     e.preventDefault();
     leave();
-  } else if (active && e.code === 'Space' && !controls.contains(document.activeElement)) {
+  } else if (
+    active &&
+    e.code === 'Space' &&
+    !controls.contains(document.activeElement) &&
+    !$('seats').contains(document.activeElement)
+  ) {
     e.preventDefault();
     pause();
   } else if (e.code === 'KeyF') fullscreen();
   else if (e.code === 'KeyA') $('listen').click();
   else if (e.code === 'KeyM') $('mute').click();
   else if (e.code === 'KeyN') $('voice').click();
-  else if (active && e.code === 'KeyC') $('camera').click();
+  else if (active?.route.subject && ['KeyV', 'ArrowRight', 'ArrowLeft'].includes(e.code)) {
+    e.preventDefault();
+    const i = seats.findIndex((s) => s.dataset.subject === active.subject);
+    visit(seats[(i + (e.code === 'ArrowLeft' ? -1 : 1) + seats.length) % seats.length].dataset.subject);
+  } else if (active && e.code === 'KeyC') $('camera').click();
   else if (/^Digit[0-5]$/.test(e.code)) changeView(Number(e.code.at(-1)));
 });
 canvas.onpointerdown = (e) => {

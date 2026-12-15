@@ -20,7 +20,7 @@ import { pod } from './pod.js';
 const sides = [-1, 1];
 const face = [H, 0, 0];
 
-function villageHouse(parent, m, paint, snow, station = false) {
+export function villageHouse(parent, m, paint, snow, station = false) {
   const front = group(parent);
   block(front, m.stone, [0, -0.96, 0], [7.77, 2.73, 5.87]);
   block(front, m.dark, [0, 0.391, 0], [7.83, 0.217, 5.92]);

@@ -1,7 +1,7 @@
 import { DURATION, PARKED } from './routes.js';
 
 // One audio clock controls both the camera and the score. Suspending it freezes both.
-export function soundtrack({ id, arrival = 'end' }, onEnd) {
+export function soundtrack({ id, arrival = 'end', endless }, onEnd) {
   const ctx = new AudioContext({ sampleRate: 32000 });
   const output = ctx.createGain(),
     voice = ctx.createGain();
@@ -29,10 +29,23 @@ export function soundtrack({ id, arrival = 'end' }, onEnd) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(destination);
-    source.start(epoch + at, 0, duration);
+    if (duration === Infinity) {
+      // The final chord and the opening share a key. Fold the lead-in under its ringing tail once.
+      const overlap = Math.round(buffer.sampleRate * 9);
+      for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+        const data = buffer.getChannelData(channel);
+        for (let i = 0; i < overlap; i++) {
+          const tail = data.length - overlap + i;
+          data[tail] = data[tail] * Math.cos(((i / overlap) * Math.PI) / 2) + data[i];
+        }
+      }
+      source.loop = true;
+      source.loopStart = overlap / buffer.sampleRate;
+      source.start(epoch + at);
+    } else source.start(epoch + at, 0, duration);
     return source;
   }
-  const time = () => Math.min(DURATION, Math.max(0, ctx.currentTime - epoch));
+  const time = () => Math.min(endless ? Infinity : DURATION, Math.max(0, ctx.currentTime - epoch));
   // A change during a line can silence it. Enabling speech waits for the next full line.
   function narrate(enabled) {
     selected = enabled;
@@ -60,14 +73,14 @@ export function soundtrack({ id, arrival = 'end' }, onEnd) {
       const [music, start, end] = await Promise.all([
         decode('audio/music'),
         local(id),
-        local(arrival),
+        endless ? null : local(arrival),
         ctx.resume()
       ]);
       if (closed) return;
       return function startTrip() {
         epoch = ctx.currentTime + 0.075;
         output.gain.value = volume();
-        const score = play(music, output, 0, DURATION);
+        const score = play(music, output, 0, endless ? Infinity : DURATION);
         score.onended = () => {
           if (!closed) onEnd();
         };

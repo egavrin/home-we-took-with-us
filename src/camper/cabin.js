@@ -56,7 +56,7 @@ export function curtain(parent, m, x, y, z, height, width, sign) {
   oval(parent, m.brass, [tie[0], tie[1], tie[2] - 0.041], [0.012, 0.011, 0.005], null, 12);
 }
 
-export function dial(g, m, x, y, r) {
+export function dial(g, m, x, y, r, angle = 0) {
   disk(g, m.dark, [x, y, 0.011], r, 0.028, [H, 0, 0]);
   ring(g, m.zinc, [x, y, 0.029], r, 0.004);
   for (let i = 0; i < 19; i++) {
@@ -65,7 +65,9 @@ export function dial(g, m, x, y, r) {
       py = y - Math.sin(a) * r * 0.8;
     block(g, m.ivory, [px, py, 0.026], [0.0018, i % 3 ? 0.004 : 0.01, 0.002], 0, [0, 0, H - a]);
   }
-  bar(g, m.amber, [x, y, 0.026], [x - 0.57 * r, y + 0.26 * r, 0.028], 0.0015);
+  const dx = r * (-0.57 * Math.cos(angle) - 0.26 * Math.sin(angle));
+  const dy = r * (0.26 * Math.cos(angle) - 0.57 * Math.sin(angle));
+  bar(g, m.amber, [x, y, 0.026], [x + dx, y + dy, 0.028], 0.0015);
   disk(g, m.zinc, [x, y, 0.032], 0.006, 0.005, [H, 0, 0]);
 }
 

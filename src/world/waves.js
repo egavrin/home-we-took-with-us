@@ -196,8 +196,18 @@ uniform vec3 vehicle;
 uniform vec2 course;
 varying vec3 world;
 varying vec4 clip;
+#ifdef BAY
+uniform vec3 plane;
+uniform vec2 heading;
+uniform float thrust, night, curve;
+uniform vec4 surfacing;
+#endif
 vec4 chart(vec2 p){
- return textureLod(bottomChart,vec2(p.x/384.+.5,(80.-p.y)/(end+160.)),0.);
+ #ifdef BAY
+  return textureLod(bottomChart,p/860.+.5,0.).bgra;
+ #else
+  return textureLod(bottomChart,vec2(p.x/384.+.5,(80.-p.y)/(end+160.)),0.);
+ #endif
 }
 float centre(vec4 bed){
   return dot(bed.ba,vec2(256.,1.))*(255./512.)-64.;
@@ -208,7 +218,11 @@ vec2 wash(vec2 p,vec4 depth){
   vec2 rel=p-vehicle.xz;
   float along=dot(rel,vec2(-course.y,course.x));
   vec2 boat=vec2(dot(rel,course),along);
+  #ifdef BAY
+  return vec2(boat.x+.5*curve*pow(clamp(along,0.,28.),2.),boat.y);
+  #else
   return mix(boat,vec2((p.x-axis)*course.x,rel.y/max(.82,course.x)),smoothstep(3.,11.,along));
+  #endif
 }
 float hull(float s){
  return 1.41*(1.-exp(-.908*max(0.,s+.06)))*(1.-.276*smoothstep(5.2,7.37,s));
@@ -220,7 +234,11 @@ export const lakeVertex =
 void main(){
   // Concentrate vertices near the vehicle, then extend the grid to the horizon.
   vec2 a=position.xy*vec2(1.,-1.),b=a*a;
+  #ifdef BAY
+  vec2 p=clamp(cameraPosition.xz,vec2(-260.),vec2(260.))+a*(39.+b*138.+b*b*b*426.);
+  #else
   vec2 p=vehicle.xz+a*(14.+b*42.+b*b*b*(52.+1287.*b*b*b*b*b));
+  #endif
   vec4 bed=chart(p);
   float nearWater=smoothstep(.03,.46,bed.r-.45);
   float dist=length(p-cameraPosition.xz);
@@ -249,7 +267,7 @@ uniform sampler2D reflected,noise,gravel;
 uniform vec2 viaduct;
 #endif
 uniform vec3 sunDir;
-#ifdef AT_SEA
+#if defined(AT_SEA) && !defined(BAY)
 uniform vec4 swimmers[3];
 uniform sampler2D submerged;
 uniform bool podVisible;
@@ -319,7 +337,30 @@ void main(){
           transverse*(.022*wave*(fan*exp(-shoulder*.61)+screw)+.076*diverge);
       swash+=(cells.rg-.5)*(.192*activity);
     }
+    #ifdef BAY
+    vec2 delta=p-plane.xz;
+    float trail=dot(delta,vec2(-heading.y,heading.x))+2.6;
+    float lateral=abs(dot(delta,heading));
+    float spray=abs(lateral-1.17-.155*max(0.,trail-1.)+.38*v);
+    float foam=exp(-spray/(.117+.046*max(0.,trail)))*smoothstep(.0,.93,trail)*(1.-smoothstep(3.,25.,trail))*thrust;
+    froth+=foam*(.43+.75*swellNoise.b);activity+=foam;
+    swash+=.113*foam*heading*sign(dot(delta,heading));
+    // Alpine silt near the cascade, wind lanes, and green shoals along the island shelf.
+    vec2 breeze=p*mat2(.82,-.572,.572,.82);
+    vec3 lanes=texture2D(noise,breeze*vec2(.0064,.0141)-current*.048).rgb;
+    float sand=1.-smoothstep(.049,.844,depth.a+.173*(lanes.g-.5));
+    float wind=.18+.69*smoothstep(.251,.756,.573*lanes.r+.242*lanes.g+.185*swellNoise.g);
+    float silt=1.-smoothstep(8.,83.,length((p-vec2(54.,-131.))*vec2(1.07,.77))+.19*(lanes.r-.5));
+    vec3 deep=mix(vec3(.009,.186,.234),vec3(.037,.331,.369),wind*.832+.145*silt);
+    vec3 shelf=mix(vec3(.066,.386,.362),vec3(.163,.578,.453),wind);
+    tint=mix(deep,shelf,.92*sand)+vec3(.009,.106,.133)*silt;
+    tint*=1.+.136*(lanes.b-.5)+.07*(swellNoise.g-.5);
+    tint=mix(tint,tint*vec3(.39,.406,.62)+vec3(.01,.004,.046),night);
+    slope*=.68+.72*wind;
+    slope+=vec2(.019,.013)*(texture2D(noise,breeze*.062+current*.116).rg-.5);
+    #else
     tint=mix(vec3(.036,.235,.243),vec3(.014,.076,.146),warmth);
+    #endif
   #else
     slope*=1.178;
     tint=vec3(.041,.241,.287);
@@ -349,7 +390,31 @@ void main(){
   water*=1.-.56*contact;
   float spread=.00053+.00061*smoothstep(19.,142.,dist);
   float sun=lightPath(sunDir,ray,N,spread)*smoothstep(-.025,.091,sunDir.y);
-  water+=vec3(1.,.698,.356)*sun*1.73;
+  #ifdef BAY
+    float under=abs(mod(p.x+18.,18.)-9.);
+    float sill=length(max(vec2(under-1.34,abs(p.y+124.)-2.27),0.));
+    water*=1.-.44*(1.-smoothstep(.0,2.1,sill))*(1.-smoothstep(87.,148.,abs(p.x)));
+    float rayLength=(-124.-p.y)/sunDir.z;
+    vec2 projected=p+sunDir.xz*rayLength;
+    float block=abs(mod(projected.x,18.)-9.);
+    float soffit=7.21+8.41*sqrt(clamp(1.-(9.-block)*(9.-block)/57.76,0.,1.));
+    float height=rayLength*sunDir.y;
+    float bridge=smoothstep(soffit-.86,soffit+.91,height)*(1.-smoothstep(16.42,18.42,height));
+    bridge*=smoothstep(0.,2.,rayLength)*(1.-smoothstep(121.,158.,abs(projected.x)));
+    water*=1.-.219*bridge*(1.-night);
+    float shadow=exp(-length((p-plane.xz+plane.y*sunDir.xz/sunDir.y)*vec2(.58,.226)));
+    water*=1.-.464*shadow*(1.-smoothstep(.05,43.,plane.y));
+    water+=vec3(1.,.733,.443)*sun*1.743*(1.-night);
+    water+=vec3(.231,.209,.154)*lightPath(sunDir,ray,N,.014)*(1.-night);
+    float ringWave=length(p-surfacing.xy);
+    float rings=.5+.5*cos(ringWave*4.06-2.283*seconds+low.r*1.72);
+    float surface=smoothstep(.669,1.,surfacing.z);
+    water*=1.-surface*.381*(1.-smoothstep(1.64,4.212,ringWave));
+    water+=surface*(1.-smoothstep(.97,9.3,ringWave))*rings*vec3(.076,.124,.12);
+    froth+=surface*exp(-abs(ringWave-2.73))*washlight*.338;
+  #else
+    water+=vec3(1.,.698,.356)*sun*1.73;
+  #endif
   #ifdef BY_RAIL
     // Follow the curved masonry across the lake. Intersect the light ray with
     // the bridge plane and open the projected shadow under each arch.
@@ -373,16 +438,23 @@ void main(){
     water+=vec3(.019,.032,.055)*body;
   #endif
   #ifdef AT_SEA
+    #ifndef BAY
     if(podVisible){
       vec2 uv=clip.xy/clip.w*.5+.5+tilt*vec2(.024,.043);
       vec4 below=texture2D(submerged,uv);
       water=mix(water,below.rgb,(.795-.57*fresnel)*below.a);
     }
-    vec3 moon=normalize(vec3(.393,.194,.921));
+    #endif
+    #ifdef BAY
+      vec3 moon=normalize(vec3(.455,.458,-.746));
+    #else
+      vec3 moon=normalize(vec3(.393,.194,.921));
+    #endif
     float path=lightPath(moon,ray,N,spread*.861);
     water+=vec3(1.,.864,.636)*(.94*path+.091*lightPath(moon,ray,N,.029))*smoothstep(.47,.944,warmth);
     float blue=smoothstep(.233,.702,warmth)*(1.-smoothstep(.871,1.,warmth));
     vec3 light=mix(vec3(.484,.793,.806),vec3(.025,.731,1.),blue);
+    #ifndef BAY
     for(int k=0;k<3;k++){
       vec4 swim=swimmers[k];
       if(swim.z>.001){
@@ -398,6 +470,7 @@ void main(){
         plume+=swim.z*.64*trail;
       }
     }
+    #endif
     water=mix(water,vec3(.934,.951,.917),min(.731,froth*(.97-.48*blue)));
     water+=light*(.39*froth+plume*(.136+.306*blue)+blue*activity*washlight*.369);
   #endif

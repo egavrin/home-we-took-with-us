@@ -1,16 +1,34 @@
 # Home We Took With Us
 
-**Домик, который взяли с собой** is a collection of six quiet, three-minute journeys to watch together. Take a camper to the river, the pines, a mountain lake or the sunset coast. Take a steam train into the snow or a little wooden boat out to the islands. The blanket and favourite soft toys travel with you. Each trip ends on a still frame. The music fades to silence, and the trip stays there until you return to the menu.
+**Домик, который взяли с собой** has eleven quiet, three-minute journeys and one open-ended trip. Watch together from a camper, a steam train, a wooden boat, a floatplane, a balloon or a small submersible. Music plays by default. Each short story ends in silence on a still picture. Only **Бесконечный мир** keeps going until you leave.
 
-[Open the playable demo](https://egavrin.github.io/home-we-took-with-us/) · [See the train and boat in one minute](https://egavrin.github.io/home-we-took-with-us/rail-and-water.mp4) · [Watch the three inland endings](https://egavrin.github.io/home-we-took-with-us/evenings.mp4) · [Watch the last light in the cabin](https://egavrin.github.io/home-we-took-with-us/sunset-preview.mp4) · [Look inside the camper](stills/sunset-room.jpg)
+[Open the playable demo](https://egavrin.github.io/home-we-took-with-us/) · [Watch the new journeys](https://egavrin.github.io/home-we-took-with-us/shared-world.mp4) · [See the train and boat in one minute](https://egavrin.github.io/home-we-took-with-us/rail-and-water.mp4) · [Watch the three inland endings](https://egavrin.github.io/home-we-took-with-us/evenings.mp4) · [Watch the last light in the cabin](https://egavrin.github.io/home-we-took-with-us/sunset-preview.mp4) · [Look inside the camper](stills/sunset-room.jpg)
 
-![A steam train crosses the mountain valley](stills/train.jpg)
+The demo uses seven original sample prints. Load it in a recent browser and tap a picture. The page loads the selected route from this site. It needs no account or external service. For fully offline use, download and extract this repository and use the local launcher.
 
-The demo uses seven original sample prints. Load it in a recent browser and tap one of the six pictures. The page loads the selected route from this site. It needs no account or external service. For fully offline use, download and extract this repository and use the local launcher.
+## One bay, six ways to travel
+
+**Большой мир** opens on six picture cards. Choose **Бесконечный мир** to follow the whole bay. A train crosses a stone viaduct just as a boat passes below. A floatplane lifts off the lake. Gulls turn above a sailboat. A whale surfaces off the island. After sunset, the lamps in the village come on and the lighthouse sweeps the water.
+
+Tap the picture to see the controls. Pick a vehicle icon to take its seat. You can pause, switch vehicles and see the same instant from a different window. Choose **Кино** to follow events again. The camera considers the time of day, the positions of the vehicles and the views it has shown recently. The vehicles revisit places on their circuits. The sequence of shots can vary each time you enter.
+
+[Watch one minute of the new journeys](shared-world.mp4)
+
+[![The train and the launch meet at the viaduct](stills/world.jpg)](stills/world.jpg)
+
+The five other cards on **Большой мир** each tell a short story. Select **Знакомые маршруты** for the six earlier trips.
+
+| Story | Along the way | What comes home |
+| --- | --- | --- |
+| На воздушном шаре | [Rooftops and a windmill](stills/balloon-mill.jpg) below the [basket](stills/balloon.jpg) | [A cloud mobile above the bed](stills/balloon-room.jpg) |
+| Подводная прогулка | [A reef](stills/dive.jpg), [a shoal of fish](stills/dive-shoal.jpg), rays, a [humpback](stills/dive-whale.jpg) and [moon jellies](stills/dive-jellies.jpg) | [A jellyfish nightlight](stills/dive-room.jpg) |
+| На гидросамолёте | [Takeoff](stills/plane-water.jpg), [islands](stills/plane-cockpit.jpg), [forest](stills/plane.jpg) and a [waterfall](stills/plane-falls.jpg) | [An illuminated star atlas](stills/plane-room.jpg) |
+| За северным сиянием | [A winter sleeper train](stills/aurora.jpg) under the [northern lights](stills/aurora-sky.jpg) | [The lights move across the blanket](stills/aurora-room.jpg) |
+| В страну изумрудных башен | [A road of gold](stills/emerald.jpg) along the shore to [the castle gates](stills/emerald-towers.jpg) | [A tiny city inside a lantern](stills/emerald-room.jpg) |
 
 ## Watch on a TV
 
-Connect the computer by HDMI or start screen mirroring. Select the TV as the sound output if needed. Use the arrow keys and **Enter**, or click one of the six picture cards. Press **F** during the trip for full screen. Music plays by default. Turn on **Рассказчик** before choosing a trip to hear both short Russian lines.
+Connect the computer by HDMI or start screen mirroring. Select the TV as the sound output if needed. Use the arrow keys and **Enter**, or click one of the picture cards. Press **F** during the trip for full screen. Music plays by default. Turn on **Рассказчик** before choosing a trip to hear the short Russian narration.
 
 Move the pointer or tap the picture to reveal the parent controls. The headphones switch to **Только звук**. They also work before departure. Use them again to see the current view.
 
@@ -39,7 +57,7 @@ python3 launch.py
 
 On macOS, double-click **Start.command**. On Windows, run `py -3 launch.py`. The launcher starts a server bound to the local computer and opens the browser. Press **Ctrl+C** in the terminal to stop it. Use `python3 launch.py --no-browser --port 8419` for a fixed address at [127.0.0.1](http://127.0.0.1:8419/). The editable version uses browser modules and needs the launcher. Opening its index file directly can block those modules.
 
-## Along the way
+## The six familiar routes
 
 The automatic camera alternates between a steady view from inside, close tracking shots and wide views of the landscape. You can stay in a favourite view, even while paused. Choose **Кино** to return to the edited sequence.
 
@@ -55,6 +73,8 @@ The automatic camera alternates between a steady view from inside, close trackin
 | Control | Action |
 | --- | --- |
 | Arrows, then Enter | Select and start a trip |
+| Page Up or Page Down | Switch between the two pages of picture cards |
+| V, left arrow or right arrow in **Большой мир** | Switch vehicles in the bay, or return to automatic direction |
 | Space | Pause or resume the trip and its music |
 | M | Mute or restore all sound |
 | N | Turn narration on or off. If a line has started, enabling narration waits for the next one. |
@@ -76,12 +96,20 @@ Use a separate local copy outside any public repository. Close and reopen the lo
 
 - Replace `assets/personal/river.jpg`, `forest.jpg`, `lake.jpg`, `sunset.jpg`, `train.jpg` or `boat.jpg` with a JPEG for the shelf. Portrait works well by the river and lake. Landscape works well in the forest and on the coast. The picture keeps its proportions.
 - Replace any of the four landscape JPEGs in `assets/personal/album/` to change the two small prints above the side shelf. The route chooses the pair.
-- The script is in [lines.txt](assets/personal/lines.txt). Record a quiet MP3 for each departure. Use `end.mp3` for the first three arrivals. The other three pairs are `sunset.mp3` and `sunset-end.mp3`, `train.mp3` and `train-end.mp3`, and `boat.mp3` and `boat-end.mp3`. Keep each clip under 15 seconds. The first line plays at 3 seconds. The arrival line plays at 152 seconds. A missing or unreadable clip leaves music in its place.
+- For the shared world, replace `river.jpg`. The balloon and winter train use `train.jpg`. The floatplane uses `lake.jpg`. The underwater trip and emerald towers use `boat.jpg`.
+- See [lines.txt](assets/personal/lines.txt) for the Russian script. Replace the MP3 files in `assets/personal/`. Use the trip ID for departure, for example `plane.mp3`. Use `end.mp3` for the first three arrivals. The other short stories use their ID with `-end.mp3`. The new IDs are `balloon`, `dive`, `plane`, `aurora` and `emerald`. Use `world.mp3` for the single greeting in open-ended mode.
+- Keep each recording under 15 seconds. The first line plays at 3 seconds. In the short stories the second line plays at 152 seconds. A missing or unreadable clip leaves music in its place.
 - The player has no upload function. Keep personal replacements, recordings and newly captured media away from public Git history.
 
 ## Inside the project
 
-The Three.js scene renders the journey in real time. [Camera direction](src/direction.js) defines the sequence and the paths of the cameras. Each definition in [routes.js](src/routes.js) sets the road, terrain, light, water and stopping place. Each trip has 15 seconds of departure, 90 seconds of travel, 45 seconds of progressively slower approach and 30 seconds at rest. A single audio clock drives the camera and vehicle motion. Screen updates stop at the end. The [river preview](preview.mp4) and [sunset preview](sunset-preview.mp4) use frames captured from this renderer. The illustrated route cards are separate from the 3D scenes.
+The Three.js scene renders the journey in real time. [Camera direction](src/direction.js) defines the sequence and the paths of the cameras. Each definition in [routes.js](src/routes.js) sets the road, terrain, light, water and stopping place. Each of the six familiar trips has 15 seconds of departure, 90 seconds of travel, 45 seconds of progressively slower approach and 30 seconds at rest. A single audio clock drives the camera and vehicle motion. Screen updates stop at the end. The [river preview](preview.mp4) and [sunset preview](sunset-preview.mp4) use frames captured from this renderer. The illustrated route cards are separate from the 3D scenes.
+
+### V8 · The shared world
+
+The [map](src/bay/map.js) places all six vehicles on one clock. The [director](src/bay/director.js) chooses encounters in open-ended mode and composes 13 views for each new story. The [renderer](src/bay/film.js) draws the shore, reflections, underwater views and changes of light. The [forest](src/bay/grove.js) mixes trunks, groups of branches, shrubs, ferns and patches of ground cover. The player uses fewer plants and a smaller reflection buffer on compact screens.
+
+The [score](src/sound.js) joins its opening to the last chord in open-ended mode. Narration plays once at departure in that mode. Switching seats keeps the same world time. To stop, use the back arrow or press Escape.
 
 ### V7 · Rail and water
 

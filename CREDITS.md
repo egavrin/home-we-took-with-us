@@ -2,7 +2,7 @@
 
 ## Story, scenes and sound
 
-This original interactive short uses a camper, a steam train, a wooden launch, six landscapes and a piano score. The project includes the route definitions, assembly code for the camper and soft toys, light and water shaders, vegetation generators and local picture slots. The vehicle takes its silhouette, paint, round lamps, spare wheel and roof basket from a reference photograph. The photographs of the van and toys are absent from this distribution. The camper shadow file contains surface coordinates and baked ray visibility. It contains no color images.
+These original journeys use a camper, a steam train, a wooden launch, a floatplane, a balloon and a submersible. The project includes the route definitions, assembly code for the camper and soft toys, light and water shaders, vegetation generators and local picture slots. The vehicle takes its silhouette, paint, round lamps, spare wheel and roof basket from a reference photograph. The photographs of the van and toys are absent from this distribution. The camper shadow file contains surface coordinates and baked ray visibility. It contains no color images.
 
 The seven sample prints are original miniature illustrations made for this demo. All views and previews here use those illustrations.
 
@@ -12,9 +12,9 @@ The illustrated selector, icon of the camper, twilight backdrop and canopy surfa
 
 The score is an original 180-second arrangement for piano and a synthesized sustained accompaniment. The performance uses [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, distributed under [Creative Commons Attribution 3.0 Unported](https://creativecommons.org/licenses/by/3.0/). The sampled notes from the [Tone.js distribution](https://tonejs.github.io/audio/salamander/) were repitched, enveloped, filtered, mixed and given room reverberation for this recording.
 
-The first three trips use the stock Sarah voice from [elevenlabs.io](https://elevenlabs.io/) with Eleven Multilingual v2. The coastal, train and boat trips use synthetic narration created with [ElevenLabs Voice Design](https://elevenlabs.io/docs/api-reference/text-to-voice/design). All optional Russian lines use the bundled script. There is no voice clone or speech service in the player. The clips are normalized, encoded as MP3 and played at reduced gain. See the [ElevenLabs publication guidance](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform) and [terms](https://elevenlabs.io/terms-of-use). The public demo credits elevenlabs.io in the page title. This is a noncommercial project.
+The first three trips use the stock Sarah voice from [elevenlabs.io](https://elevenlabs.io/) with Eleven Multilingual v2. The coastal, train, boat and shared world trips use synthetic narration created with [ElevenLabs Voice Design](https://elevenlabs.io/docs/api-reference/text-to-voice/design). All optional Russian lines use the bundled script. There is no voice clone or speech service in the player. The clips are normalized, encoded as MP3 and played at reduced gain. See the [ElevenLabs publication guidance](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform) and [terms](https://elevenlabs.io/terms-of-use). The public demo credits elevenlabs.io in the page title. This is a noncommercial project.
 
-The train, launch, buildings, dolphins, snow globe and pearl are original models. The two new route cards also use OpenAI ImageGen. The moving scenes use local 3D geometry. The sleeping car and launch use fixed surface coordinates, ambient occlusion and light maps with five bounces of indirect light. These files contain light values and geometry data only. The bake used [xatlas](https://github.com/jpcy/xatlas) for surface coordinates and [Embree](https://www.embree.org/) for ray tracing. The runtime has no dependency on either tool.
+The train, launch, buildings, dolphins, snow globe and pearl are original models. The train, launch and six shared world cards also use OpenAI ImageGen. The floatplane, balloon, submersible, sea life, landmarks and bedside miniatures are original models. The moving scenes use local 3D geometry. The sleeping car and launch use fixed surface coordinates, ambient occlusion and light maps with five bounces of indirect light. These files contain light values and geometry data only. The bake used [xatlas](https://github.com/jpcy/xatlas) for surface coordinates and [Embree](https://www.embree.org/) for ray tracing. The runtime has no dependency on either tool.
 
 ## Code and type
 
@@ -55,6 +55,19 @@ The seven last maps pack surface detail into separate channels. The two vehicle 
 
 The two leaf textures [pine.png](https://github.com/dgreenheck/ez-tree/blob/dcf309bd86bd521083d9c70f01f2de45fdc7c457/src/app/public/textures/leaves/pine.png) and [aspen.png](https://github.com/dgreenheck/ez-tree/blob/dcf309bd86bd521083d9c70f01f2de45fdc7c457/src/app/public/textures/leaves/aspen.png) come from [EZ-Tree](https://github.com/dgreenheck/ez-tree/blob/dcf309bd86bd521083d9c70f01f2de45fdc7c457/src/app/public/textures/LICENSE.md). Copyright © 2024 Daniel Greenheck. The [MIT license](assets/materials/EZ-TREE-LICENSE.txt) applies to these files.
 
+### Forest and shore in the shared world
+
+The following sources also use [Poly Haven's CC0 license](https://polyhaven.com/license). The map `woods.webp` combines cutouts from the foliage textures. The map `farwoods.webp` contains distant crowns rendered from the project's branch arrangements. Each of the last three maps stores brightness and two components of a surface normal.
+
+| Local map | Sources | Contributors |
+| --- | --- | --- |
+| woods | [Fir Tree 01](https://polyhaven.com/a/fir_tree_01), [Pine Tree 01](https://polyhaven.com/a/pine_tree_01), [Fern 02](https://polyhaven.com/a/fern_02), [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) | Rob Tuytel and Rico Cilliers |
+| woods | [Shrub 01](https://polyhaven.com/a/shrub_01), [Shrub 02](https://polyhaven.com/a/shrub_02), [Tree Small 02](https://polyhaven.com/a/tree_small_02) | Rico Cilliers |
+| woods | [Gazania](https://polyhaven.com/a/flower_gazania) | Jenelle van Heerden and James Ray Cock |
+| strata | [Cliff Side](https://polyhaven.com/a/cliff_side) | James Ray Cock, Jenelle van Heerden and Dario Barresi |
+| shale | [Rock Face 04](https://polyhaven.com/a/rock_face_04) | Dimitrios Savva |
+| tideline | [Coast Sand 02](https://polyhaven.com/a/coast_sand_02) | Rob Tuytel |
+
 ## Alpine elevation
 
 The lake uses a resampled, rotated and vertically scaled part of the Bernese Alps. The route and shore are fictional. The mesh contains modified data from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), Skadi tiles [N46E007](https://elevation-tiles-prod.s3.amazonaws.com/skadi/N46/N46E007.hgt.gz) and [N46E008](https://elevation-tiles-prod.s3.amazonaws.com/skadi/N46/N46E008.hgt.gz). See the [provider terms and attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md#digital-terrain-model-over-europe-eu-dem).
@@ -73,3 +86,12 @@ The landscape studies used photographs on Wikimedia Commons. The following pages
 
 
 The mountain and boat studies used the [Rhaetian Railway](https://www.rhb.ch/en/nostalgic-trips/steam-snow-plough/) and a [1929 Brooke teak launch](https://hscboats.co.uk/boat_for_sale/1929-brooke-teak-launch-for-sale/). The [tree study](https://tympanus.net/codrops/2025/01/27/fractals-to-forests-creating-realistic-3d-trees-with-three-js/), [woodland scene](https://discourse.threejs.org/t/forest-environment-built-with-three-js-and-webgpu/96126), [water simulation discussion](https://discourse.threejs.org/t/make-high-performance-games-with-water-surface-simulations-with-water-bodies/74113) and [ocean demo](https://www.reddit.com/r/threejs/comments/1ylc5a9/what_threejs_and_webgpu_can_achieve_right_in_a/) informed the vegetation, reflections and wake. No code or scene assets from those demonstrations ship in this project.
+
+### Photographs for the shared world
+
+These photographs informed the proportions, materials and movement of the original 3D models. The reference photographs stay outside the distribution.
+
+- The floatplane draws on [a Beaver on floats](https://commons.wikimedia.org/wiki/File:Beaver_floatplane.jpg) and the [DHC-2 in profile](https://commons.wikimedia.org/wiki/File:DHC-2_Beaver_floatplane_%285775350927%29.jpg). The balloon uses the proportions of a [wicker basket](https://commons.wikimedia.org/wiki/File:2013-06-08_hot_air_balloon_basket.jpg).
+- The forest follows the canopy and ground cover of [Olympic National Park](https://www.nps.gov/olym/planyourvisit/temperate-rain-forest.htm) and [Sitka](https://www.nps.gov/sitk/learn/nature/plants.htm).
+- The underwater studies used [NOAA Fisheries' humpback whale](https://www.fisheries.noaa.gov/species/humpback-whale), Monterey Bay Aquarium's [kelp forest](https://www.montereybayaquarium.org/visit/exhibits/kelp-forest) and [moon jelly](https://www.montereybayaquarium.org/animals/animals-a-to-z/moon-jelly), and the [C-Researcher](https://www.uboatworx.com/model/c-researcher-3).
+- The bay takes cues from [Glenfinnan Viaduct](https://commons.wikimedia.org/wiki/File:Jacobite_on_Glenfinnan_Viaduct_2_20211024.jpg), [West Quoddy Head Light](https://commons.wikimedia.org/wiki/File:West_Quoddy_Head_Light.jpg) and [Giessbach Falls](https://www.bls.ch/fr/dienstleistungen/waehrend-der-reise/kundenmagazin-2018-2/fensterblick-giessbach). The castle study used the [Château de Pierrefonds](https://incontournables.oise-valdoise.com/site/centre-des-monuments-nationaux/).

@@ -1,5 +1,7 @@
+import { projection, orientSky } from './projection.js';
 import * as T from '../vendor/three.module.min.js';
-import { distance, smooth, STILL } from './routes.js';
+import { createBay } from './bay/film.js';
+import { distance, smooth, STILL, routes } from './routes.js';
 import { firstDissolve, sequence, positionCamera } from './direction.js';
 import { canopyShadows, skyShader, skyVertex } from './world/light.js';
 import { details } from './world/places.js';
@@ -33,6 +35,8 @@ const vec = (x, y, z) => new T.Vector3(x, y, z);
 
 export async function pictures(route, onFile) {
   const maps = {};
+  const shared = !!route.subject;
+  const cabinId = route.cabin ?? (route.berth ? route.id : 'camper');
   async function load(name, file, print = false) {
     let tex;
     try {
@@ -53,30 +57,35 @@ export async function pictures(route, onFile) {
     ...['oak', 'check', 'moss', 'leather', 'fleece', 'canopy'].map((name) =>
       load(name, 'materials/' + name + '.webp')
     ),
-    route.mountains
+    route.mountains || shared
       ? fetch('assets/scene/bernese.bin').then(async (response) => {
           if (!response.ok) throw new Error('Missing mountain relief');
           maps.alps = new Int16Array(await response.arrayBuffer());
         })
       : null,
+    ...(shared
+      ? ['woods', 'farwoods', 'strata', 'shale', 'tideline'].map((name) =>
+          load(name, 'materials/' + name + '.webp')
+        )
+      : []),
     load('skyMap', 'scene/' + (route.skyMap ?? (route.id === 'river' ? 'afterlight' : 'skyMap')) + '.webp'),
-    ...(route.berth
+    ...(route.berth || shared
       ? [
           load('spruce', 'materials/pine.png'),
           load('aspen', 'materials/aspen.png'),
           ...['masonry', 'siding', 'slates', 'outcrop', 'enamel', 'varnish'].map((name) =>
             load(name, 'materials/' + name + '.webp')
           ),
-          route.viaduct ? load('powder', 'materials/powder.webp') : null
+          route.viaduct || shared ? load('powder', 'materials/powder.webp') : null
         ]
       : []),
-    load('irradiance', 'materials/' + (route.berth ? route.id : 'last') + '-light.webp'),
+    load('irradiance', 'materials/' + (cabinId === 'camper' ? 'last' : cabinId) + '-light.webp'),
     load('knit', 'materials/knit.webp'),
     load('gneiss', 'materials/gneiss.webp'),
     load('bark', route.id === 'river' ? 'scene/bark.webp' : 'materials/pine.webp'),
-    load(route.id, 'personal/' + route.id + '.jpg', true),
+    load(route.id, 'personal/' + (route.print ?? route.id) + '.jpg', true),
     ...route.gallery.map((name) => load(name, 'personal/album/' + name + '.jpg', true)),
-    occlusion(route.berth ? route.id : 'camper').then((result) => {
+    occlusion(cabinId).then((result) => {
       maps.bake = result;
     })
   ].filter(Boolean);
@@ -137,6 +146,7 @@ function eveningProbe(route) {
 }
 
 export function createTrip(renderer, route, maps, compact = false) {
+  if (route.subject) return createBay(renderer, route, maps, compact, eveningProbe(routes.lake));
   const rail = route.id === 'train',
     sea = route.id === 'boat';
   const scene = new T.Scene(),
@@ -255,23 +265,18 @@ export function createTrip(renderer, route, maps, compact = false) {
   shadeCamper(vehicle, maps.bake, uniforms);
 
   const quad = new T.PlaneGeometry(2, 2);
-  function screen(vertexShader, fragmentShader, transparent = false) {
-    const item = new T.Mesh(
-      quad,
-      new T.ShaderMaterial({
-        vertexShader,
-        fragmentShader,
-        uniforms,
-        transparent,
-        depthWrite: false,
-        depthTest: false
-      })
-    );
-    item.frustumCulled = false;
-    item.layers.enable(1);
-    return item;
-  }
-  const sky = screen(skyVertex, skyShader);
+  const sky = new T.Mesh(
+    quad,
+    new T.ShaderMaterial({
+      vertexShader: skyVertex,
+      fragmentShader: skyShader,
+      uniforms,
+      depthWrite: false,
+      depthTest: false
+    })
+  );
+  sky.frustumCulled = false;
+  sky.layers.enable(1);
   if (route.berth) {
     // Compile the wake and the snow only for the journeys that use them.
     const defines = rail ? { BY_RAIL: 1 } : { AT_SEA: 1 };
@@ -287,20 +292,9 @@ export function createTrip(renderer, route, maps, compact = false) {
         o.layers.enable(1);
     });
   }
-  let frame = null;
-  uniforms.previous = { value: null };
-  uniforms.mixRatio = { value: 0 };
-  const dissolve = screen(
-    'varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    'varying vec2 st;uniform sampler2D previous;uniform float mixRatio;void main(){gl_FragColor=vec4(texture2D(previous,st).rgb,mixRatio);}',
-    true
-  );
+  const screen = projection(renderer, camera, quad, render);
   const sections = scene.children.filter((item) => item.userData.section);
-  const orient = (eye) => {
-    eye.updateMatrixWorld();
-    uniforms.orientation.value.setFromMatrix4(eye.matrixWorld);
-    uniforms.lens.value.set(1 / eye.projectionMatrix.elements[0], 1 / eye.projectionMatrix.elements[5]);
-  };
+  const orient = (eye) => orientSky(eye, uniforms);
   sun.position.copy(sunDir).multiplyScalar(lightDistance);
   const windows = glazing(renderer, scene, vehicle, materials.window, sky, route, orient, compact);
   let updateShadow;
@@ -397,22 +391,10 @@ export function createTrip(renderer, route, maps, compact = false) {
     }
     shadow.update();
     updateShadow = true;
-    const [a, b, weight] = sequence(t, manual, transition, route);
-    render(a, t, look);
-    if (b && weight > 0) {
-      const { width, height } = renderer.domElement;
-      if (!frame || frame.image.width !== width || frame.image.height !== height) {
-        frame?.dispose();
-        frame = new T.FramebufferTexture(width, height);
-        uniforms.previous.value = frame;
-      }
-      renderer.copyFramebufferToTexture(frame);
-      render(b, t, look);
-      uniforms.mixRatio.value = 1 - weight;
-      renderer.render(dissolve, camera);
-    }
+    const views = sequence(t, manual, transition, route);
+    screen.show(views, t, look);
     // Let the compositor hold the finished picture while the score fades.
-    return t >= STILL && !b && !look?.x && !look?.y;
+    return t >= STILL && !views[1] && !look?.x && !look?.y;
   }
 
   return {
@@ -423,9 +405,7 @@ export function createTrip(renderer, route, maps, compact = false) {
       draw(0);
     },
     dispose() {
-      const objects = new Set([
-        quad,
-        frame,
+      screen.dispose(scene, maps, [
         windows,
         reflection,
         underwater,
@@ -435,20 +415,8 @@ export function createTrip(renderer, route, maps, compact = false) {
         uniforms.bottomChart?.value,
         probe,
         sun.shadow,
-        sky.material,
-        dissolve.material,
-        maps.bake?.data
+        sky.material
       ]);
-      for (const tex of Object.values(maps)) if (tex?.isTexture) objects.add(tex);
-      scene.traverse((item) => {
-        if (!item.isMesh && !item.isPoints) return;
-        objects.add(item.geometry);
-        objects.add(item.material);
-        if (item.isInstancedMesh) objects.add(item);
-        for (const tex of Object.values(item.material)) if (tex?.isTexture) objects.add(tex);
-      });
-      for (const obj of objects) obj?.dispose();
-      renderer.renderLists.dispose();
     }
   };
 }

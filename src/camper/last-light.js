@@ -206,9 +206,9 @@ export function lightSurfaces(vehicle, receivers, atlas, route, accent) {
   return level;
 }
 
-export function lastLight(vehicle, cabin, maps, lamps, route) {
+export function lastLight(vehicle, cabin, maps, lamps, route, gift) {
   const { irradiance, bake } = maps;
-  const accent = route.coast ? suncatcher(vehicle) : keepsake(vehicle, cabin, route);
+  const accent = gift ?? (route.coast ? suncatcher(vehicle) : keepsake(vehicle, cabin, route));
   const level = lightSurfaces(
     vehicle,
     cabin.parts.flatMap((p) => p.children),

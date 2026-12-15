@@ -12,8 +12,12 @@ const vertexShader = /* glsl */ `
 varying vec3 world,norm;
 varying vec2 st;
 void main(){
-  world=(modelMatrix*vec4(position,1.)).xyz;
-  norm=mat3(modelMatrix)*normal;
+  mat4 transform=modelMatrix;
+  #ifdef USE_INSTANCING
+    transform*=instanceMatrix;
+  #endif
+  world=(transform*vec4(position,1.)).xyz;
+  norm=mat3(transform)*normal;
   st=uv;
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`;
@@ -23,6 +27,9 @@ const fragmentShader =
   camperShadow +
   /* glsl */ `
 uniform vec3 tint;
+#ifdef BAY
+  uniform float night;
+#endif
 uniform sampler2D oak,bark,gneiss,hay;
 uniform float barkAmount;
 #if defined(BY_RAIL) || defined(AT_SEA)
@@ -103,6 +110,25 @@ void main(){
     vec3 fibre=texture2D(hay,st*vec2(1.73,.67)).rgb;
     col=tint*(grain*.325+fibre*.826+.371)*(.662+.28*lit+.2*n.y);
   }
+  #ifdef BAY
+    float dusk=smoothstep(.19,.854,warmth);
+    vec3 air=mix(mist,vec3(.959,.814,.628),.158*(1.-night));
+    float haze=1.-exp(-.00118*length(world-cameraPosition));
+    col*=mix(vec3(1.034,1.017,.979),vec3(1.148,.831,.649),dusk);
+    col=mix(col,col*vec3(.317,.569,.896)+vec3(.021,.027,.049),night);
+    gl_FragColor=vec4(mix(col,air,haze),1.);
+    if(barkAmount>5.5&&barkAmount<6.5){
+      vec3 ray=normalize(world-cameraPosition);
+      vec3 view=reflect(ray,n);
+      float silk=texture2D(noise,view.xy*.427+world.xy*.032).g;
+      vec3 sky=mix(vec3(.114,.205,.226),vec3(.643,.718,.807),smoothstep(.002,.871,view.y+.317*silk));
+      float curtains=.61+.37*texture2D(noise,vec2(world.x+world.z,world.y*.31)*.72).g;
+      vec3 lamplight=mix(vec3(.994,.671,.371),vec3(1.37,.943,.408),curtains);
+      float lit=smoothstep(.127,.727,warmth+.251*curtains);
+      float pane=1.-.33*length(2.*st-1.);
+      gl_FragColor.rgb=mix(mix(sky,lamplight,lit)*(.656+.477*pane),air,haze);
+    }
+  #else
   gl_FragColor=vec4(medium(col,world),1.);
   #if defined(BY_RAIL) || defined(AT_SEA)
     if(barkAmount>5.5&&barkAmount<6.5){
@@ -113,9 +139,10 @@ void main(){
       gl_FragColor.rgb=mix(gl_FragColor.rgb,light*(1.+.153*warmth),(.61+.39*warmth)*exp(-.00167*d));
     }
   #endif
+  #endif
 }`;
 
-function palettes(uniforms, route) {
+export function palettes(uniforms, route) {
   const planks = route.berth ? 7 : 0;
   function surface(color, material = 0) {
     return new T.ShaderMaterial({
@@ -130,6 +157,14 @@ function palettes(uniforms, route) {
     });
   }
   return {
+    ...(route.bay
+      ? {
+          verdigris: surface(0x169575, 8),
+          brass: surface(0xe4b65e, 4),
+          chalk: surface(0xf8eee0, 2),
+          oxide: surface(0xb53223, 2)
+        }
+      : {}),
     poppy: surface(0xf33d20, 4),
     rust: surface(0xb72d19, 4),
     canvas: surface(0xfff1ca, 4),

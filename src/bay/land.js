@@ -1,0 +1,342 @@
+import * as T from '../../vendor/three.module.min.js';
+import { grid, mountains } from '../world/terrain.js';
+import { groundVertex, shadowCoordinates, camperShadow, skyColour, skyVertex } from '../world/light.js';
+import { smooth } from '../routes.js';
+
+export const air = /* glsl */ `
+uniform vec3 sunDir, mist;
+uniform float seconds,warmth,night,snow;
+uniform sampler2D noise;
+vec3 airlight(vec3 c,vec3 p){
+  vec3 ray=p-cameraPosition;
+  float r=length(ray);
+  float glare=pow(max(0.,dot(ray/r,sunDir)),7.);
+  float strength=1.-exp(-r*(.00085+.000729*glare));
+  vec3 horizon=mist+vec3(.195,.096,.029)*glare*(1.-night);
+  float cloud=smoothstep(.72,.93,texture2D(noise,p.xz*.00162+seconds*.0004).r);
+  float veil=.116*cloud*smoothstep(78.,350.,r)*(1.-smoothstep(14.,55.,p.y));
+  c=mix(c,c*vec3(.41,.545,.766)+vec3(.014,.024,.051),night);
+  return mix(c,horizon,min(.995,strength+veil));
+}`;
+
+const heavens =
+  skyColour +
+  /* glsl */ `
+uniform float night, aurora;
+uniform sampler2D noise;
+varying vec3 direction;
+vec3 ribbon(vec3 d,float k){
+  float a=atan(d.x,-d.z);
+  float speed=seconds*.036;
+  float h=.338+.098*sin(3.*a+speed*.79+k)+.089*sin(6.*a-speed*.65+1.6*k);
+  h+=.043*sin(11.*a+speed+k*.57)+.017*cos(19.*a-speed*.76);
+  float u=a+.22*d.y+.074*sin(a*7.+speed*.78)+k;
+  float fold=texture2D(noise,vec2(u*.31830989,speed*.031)).r;
+  float t=d.y-h-.124*(fold-.5)-.128*k;
+  float grain=texture2D(noise,vec2(u*4.29718346+speed*.038, .691+speed*.011)).g;
+  float haze=smoothstep(-.037,.028,t)*exp(-6.2*max(0.,t));
+  float flux=.57+.43*sin(3.*u-speed+.2*k);
+  vec3 spectrum=mix(vec3(.026,.951,.544),vec3(.587,.236,.82),smoothstep(.0,.276,t));
+  return spectrum*haze*(.31+.64*flux)*(.53+.81*grain)*(.43+.83*fold);
+}
+void main() {
+  vec3 d=normalize(direction);
+  vec3 sky=daylight(d);
+  float y=max(.0,d.y);
+  vec3 dark=mix(vec3(.318,.373,.555),vec3(.026,.055,.156),1.-exp(-5.3*y));
+  vec2 dome=d.xz/(1.+y);
+  vec2 st=dome*354.;
+  vec3 h=fract(floor(st).xyx*vec3(.1031,.103,.0973));
+  h+=dot(h,h.yzx+33.33);
+  h=fract((h.xxy+h.yzz)*h.zyx);
+  float pixel=min(.56,.47*length(fwidth(st)));
+  float star=(1.-smoothstep(0.,.048+pixel,length(fract(st)-.16-h.xy*.68)));
+  dark+=vec3(.989,.934,.79)*star*(.089/max(.087,pixel))*smoothstep(.04,.31,y)*smoothstep(.913,.978,h.z);
+  dark+=vec3(.067,.093,.149)*texture2D(noise,dome*1.63).r;
+  // The train, launch and hillside see the very same trail at the same instant.
+  if(night>.08&&d.z<-.34){
+    float age=mod(seconds-212.+2.5,38.)-2.5;
+    float pass=floor((seconds-212.+2.5)/38.);
+    if(abs(age)<2.5){
+      vec2 course=normalize(vec2(.963,-.338+.094*sin(2.46*pass)));
+      vec2 p=d.xy/(-d.z)-vec2(.231+.22*sin(pass*2.35),.756+.071*cos(pass*4.29));
+      float x=dot(p,course)-.204*age;
+      float y=abs(dot(p,vec2(-course.y,course.x)));
+      float peak=exp(-174.*length(vec2(x,y)));
+      float streak=exp(-453.*y+min(0.,8.371*x))*(1.-smoothstep(-.003,.009,x));
+      float pulse=smoothstep(-2.31,-.88,age)*(1.-smoothstep(.41,2.1,age));
+      dark+=vec3(1.,.844,.545)*pulse*(1.221*peak+.812*streak);
+    }
+  }
+  vec3 moon=normalize(vec3(.455,.458,-.746));
+  float disc=distance(d,moon);
+  dark+=vec3(.208,.204,.156)*exp(-15.*disc);
+  dark=mix(dark,vec3(.996,.96,.754),(1.-smoothstep(.016,.0178,disc))*smoothstep(.015,.017,length(d-normalize(moon+vec3(.012,.004,.0)))));
+  sky=mix(sky,dark,night);
+  if(aurora>.001)sky+=aurora*(ribbon(d,0.)+.64*ribbon(d,1.173))*smoothstep(.04,.19,y)*(1.-smoothstep(.72,.98,y));
+  gl_FragColor=vec4(sky,1.);
+}`;
+
+export function makeSky(u, quad) {
+  const mesh = new T.Mesh(
+    quad,
+    new T.ShaderMaterial({
+      uniforms: u,
+      vertexShader: skyVertex,
+      fragmentShader: heavens,
+      depthTest: false,
+      depthWrite: false
+    })
+  );
+  mesh.frustumCulled = false;
+  mesh.layers.enable(1);
+  return mesh;
+}
+export function daylight(u, story, t) {
+  const cycle = t * 0.01291;
+  const live = story === 'world';
+  const dim = live ? 0.5 - 0.5 * Math.cos(cycle + 0.41) : smooth(18, 158, t);
+  const polar = story === 'aurora';
+  const night = live
+    ? smooth(0.62, 0.992, dim)
+    : polar
+      ? 0.18 + 0.82 * smooth(12, 82, t)
+      : 0.33 * smooth(112, 162, t);
+  const dusk = polar ? 0.865 : live ? smooth(0.07, 0.82, dim) : 0.074 + 0.82 * dim;
+  const a = 0.72 + 0.32 * dusk + (live ? 0.29 * Math.sin(t * 0.0047) : 0);
+  u.sunDir.value.set(Math.sin(a), 0.539 - 0.37 * dusk, -Math.cos(a)).normalize();
+  u.warmth.value = dusk;
+  u.night.value = night;
+  u.aurora.value = polar
+    ? smooth(31, 83, t)
+    : live
+      ? smooth(0.45, 0.97, night) * (0.793 + 0.206 * Math.sin(t * 0.062))
+      : 0;
+  u.snow.value = polar ? 0.96 : 0;
+  u.mist.value.set(
+    0.754 + 0.074 * dusk - 0.545 * night,
+    0.792 - 0.124 * dusk - 0.317 * night,
+    0.829 - 0.174 * dusk - 0.109 * night
+  );
+}
+
+// Terrain, living shoots and masonry share the same aerial perspective.
+const soil =
+  air +
+  shadowCoordinates +
+  camperShadow +
+  /* glsl */ `
+varying vec3 world,norm;
+varying vec2 ds;
+uniform sampler2D earth,ground,moss,pasture,gravel,outcrop,gneiss,contact,strata,shale;
+uniform float gilded;
+uniform vec4 headlight;
+// Broad, soft pools on the road and track. The passing engine never lights the water below the bridge.
+float lamp(vec2 point,float spacing){
+  float lead=point.y;
+  float width=.43+.19*max(0.,lead);
+  float q=(abs(point.x)-spacing)/width;
+  return smoothstep(-.3,2.1,lead)*(1.-smoothstep(3.,27.,lead))*exp(-q*q);
+}
+void main(){
+  vec3 p=world;
+  vec3 n=normalize(norm);
+  vec2 st=p.xz;
+  float dist=distance(cameraPosition,p);
+  vec3 ray=normalize(p-cameraPosition);
+  float dapple=texture2D(noise,st*.046).r;
+  float wide=texture2D(noise,st*.0087).g;
+  vec3 grain=texture2D(ground,st*.36).rgb;
+  vec3 pebble=texture2D(gravel,st*.56+grain.r*.005).rgb;
+  vec3 rock=texture2D(gneiss,st*.143+p.zy*.17).rgb;
+  vec3 bed=texture2D(outcrop,st*.085+p.zy*.086).rgb;
+  float facet=smoothstep(.51,.89,n.y+.31*(dapple-.45));
+  float wet=1.-smoothstep(.03,1.43,p.y+.33*(pebble.r-.49));
+  float cover=smoothstep(.228,.71,.68*wide+.32*dapple);
+  vec3 lawn=texture2D(pasture,st*.052+st.yx*.039).rgb;
+  vec3 litter=texture2D(moss,st*.289).rgb;
+  vec3 scrub=mix(litter*vec3(.729,.869,.702),lawn*vec3(1.03,1.01,.71),cover);
+  scrub*=.73+.48*grain.g+.33*dapple;
+  float ridge=smoothstep(55.,126.,p.y+42.*(wide-.54));
+  vec3 cliff=rock*vec3(.815,.83,.887)*(.236+1.3*bed.r);
+  scrub=mix(scrub*vec3(.817,.878,.747),vec3(.101,.227,.191)*(.694+.83*wide),smoothstep(27.,71.,p.y+29.*(wide-.45))*.82);
+  if(n.y<.889){
+    vec3 axis=pow(abs(n),vec3(3.));
+    axis/=max(.001,axis.x+axis.y+axis.z);
+    vec3 q=p*.090;
+    q.y+=.027*dapple-.016*q.x;
+    vec3 a=texture2D(strata,q.zy).rgb,b=texture2D(strata,q.xy).rgb;
+    vec3 weather=texture2D(shale,q.xy+q.zy*.623).rgb;
+    float depth=dot(axis,vec3(a.r,weather.r,b.r));
+    vec3 ripple=axis.x*vec3(0.,a.b-.5,a.g-.5)+axis.z*vec3(b.g-.5,b.b-.5,0.);
+    n=normalize(n+1.63*ripple);
+    vec3 strataColor=vec3(.448,.437,.415)*(.207+1.734*depth)*(.71+1.038*weather.r);
+    cliff=mix(strataColor,cliff,.194);
+    cliff*=.64+.5*smoothstep(.03,1.86,p.y+.478*wide);
+  }
+  vec3 c=mix(cliff,scrub,facet*(1.-ridge));
+  float flecks=texture2D(noise,p.xz*.276).g;
+  float talus=1.-smoothstep(.47,3.54,p.y+(flecks-.45)*2.1);
+  c=mix(c,mix(cliff,pebble*vec3(1.1,1.06,1.),.43),talus);
+  c*=1.-.39*wet;
+  float snowline=smoothstep(147.,204.,p.y+(n.y-.51)*58.+(rock.r-.47)*45.+56.*(dapple-.54));
+  float frost=max(snow,snowline)*smoothstep(.321,.785,n.y+.615*(flecks-.46));
+  c=mix(c,vec3(.867,.918,.963)*(.757+.43*pebble.r),frost);
+  vec2 drops=texture2D(contact,st/860.+.5).rg*(1.-smoothstep(396.,428.,max(abs(st.x),abs(st.y))));
+  float field=mix(1.,1.-drops.r,smoothstep(.0,.036,.5-max(abs(st.x),abs(st.y))/860.));
+  #ifndef DISTANT
+    float shoulder=abs(ds.x)+.71*(flecks-.55)+.3*(pebble.r-.53);
+    vec3 dust=texture2D(earth,vec2(.219*ds.x,.153*ds.y)).rgb;
+    float rut=exp(-pow(abs(abs(ds.x)-.879)*2.97,2.));
+    vec3 track=mix(dust,pebble,.278+.23*flecks)*(1.09-.187*rut);
+    track=mix(track,vec3(.761,.719,.671)*(.84+.26*grain.r-.21*rut),.863*snow);
+    if(gilded>.01&&shoulder<3.51){
+      vec2 uv=ds*vec2(2.7,3.98);
+      uv.x+=.5*mod(floor(uv.y),2.);
+      vec2 edge=min(fract(uv),1.-fract(uv));
+      float joint=min(edge.x,edge.y);
+      float brick=smoothstep(.024,.088+fwidth(uv.y),joint+.105*(grain.g-.51));
+      vec3 inlay=vec3(.925,.658,.217)*(.558+.58*pebble.r+.227*dapple);
+      track=mix(track,inlay,gilded*(.31+.69*brick));
+    }
+    float paths=texture2D(contact,st/860.+.5).a*smoothstep(1.98,3.21,p.y);
+    c=mix(c,mix(pebble*vec3(1.16,1.02,.824),lawn,.195),paths*.78*(1.-snow));
+    c=mix(c,track,1.-smoothstep(2.42,3.39,shoulder));
+    c*=mix(1.,contactShadow(underCar(st)),1.-smoothstep(3.,4.,abs(ds.x)));
+    float occl=treeShade(shadowCoordinatesFor(p),1.53);
+    field*=1.-.65*occl;
+    field*=1.-.69*sunBlocked(p);
+  #endif
+  float sweep=texture2D(noise,st*.0022+vec2(.98,.096)*seconds*.00123).r;
+  float nl=dot(n,sunDir)+.34*(grain.g-.51);
+  float direct=smoothstep(-.19,.756,nl);
+  vec3 lit=vec3(1.152,1.02,.779)*(.73+.59*direct);
+  lit=mix(lit,vec3(1.36,.898,.546)*(.525+.85*direct),warmth);
+  vec3 sky=vec3(.486,.61,.786)*(1.-.26*warmth);
+  c*=mix(sky,lit,field*(.83+.17*smoothstep(.24,.56,sweep)));
+  c*=.96-.42*drops.g;
+  c+=vec3(.017,.024,.034);
+  if(p.y<0.)c=mix(c,vec3(.082,.361,.397),smoothstep(-.06,4.6,-p.y));
+  #ifdef DISTANT
+    float light=dot(n,sunDir)*.52+.48;
+    float banks=texture2D(noise,st*.0062+p.zy*.003345).g;
+    float exposed=smoothstep(62.,134.,p.y+31.*(banks-.51));
+    vec3 base=mix(vec3(.124,.226,.229),vec3(.386,.427,.373),light)*(.652+.585*banks);
+    float ice=smoothstep(155.,215.,p.y+n.y*17.+63.*(banks-.47)+44.*(rock.r-.46));
+    vec3 stoneColor=mix(vec3(.247,.255,.29),vec3(.624,.593,.512),light)*(.64+.62*banks);
+    vec3 cap=mix(vec3(.537,.586,.681),vec3(1.,.945,.851),light);
+    c=mix(base,mix(stoneColor,cap,ice),exposed);
+    c*=mix(vec3(1.),vec3(1.05,.679,.653),warmth*light);
+    gl_FragColor=vec4(mix(c*mix(vec3(1.),vec3(.351,.497,.681),night),mist,.27+.57*(1.-exp(-dist*.000657))),1.);
+  #else
+    vec3 surface=airlight(c,p);
+    if(night>.37 && p.y>1.){
+      vec2 local=underCar(st);
+      float van=lamp(vec2(local.x,-local.y-2.27),.72)*(1.-smoothstep(1.3,2.54,abs(p.y-vehicle.y)));
+      vec2 rel=st-headlight.xy,axis=headlight.zw;
+      float engine=lamp(vec2(dot(rel,vec2(-axis.y,axis.x)),dot(rel,axis)),.184);
+      engine*=smoothstep(12.,15.,p.y)*(1.-smoothstep(21.,24.,p.y));
+      float lamps=smoothstep(.37,.907,night)*(van+.72*engine)*max(0.,n.y);
+      surface+=vec3(.943,.67,.316)*(c+.219)*lamps*exp(-.0021*dist);
+    }
+    gl_FragColor=vec4(surface,1.);
+  #endif
+}`;
+function add(scene, geo, material) {
+  const mesh = new T.Mesh(geo, material);
+  mesh.layers.enable(1);
+  scene.add(mesh);
+  return mesh;
+}
+
+// Shared vertex data keeps normals continuous across the visible tiles.
+function partition(scene, geo, mat, n, m, nx, nz) {
+  for (let ix = 0; ix < nx; ix++)
+    for (let iz = 0; iz < nz; iz++) {
+      const a = Math.round((n * ix) / nx),
+        b = Math.round((n * (ix + 1)) / nx);
+      const c = Math.round((m * iz) / nz),
+        d = Math.round((m * (iz + 1)) / nz);
+      const patch = new T.BufferGeometry(),
+        box = new T.Box3(),
+        v = new T.Vector3();
+      const indices = new Uint32Array(6 * (b - a) * (d - c));
+      for (let i = c; i <= d; i++) {
+        if (i < d)
+          indices.set(geo.index.array.subarray((i * n + a) * 6, (i * n + b) * 6), (i - c) * (b - a) * 6);
+        for (let j = a; j <= b; j++)
+          box.expandByPoint(v.fromBufferAttribute(geo.attributes.position, i * (n + 1) + j));
+      }
+      if (box.max.y < -0.31) continue;
+      for (const [name, attr] of Object.entries(geo.attributes)) patch.setAttribute(name, attr);
+      patch.setIndex(new T.BufferAttribute(indices, 1));
+      patch.boundingSphere = box.getBoundingSphere(new T.Sphere());
+      add(scene, patch, mat);
+    }
+}
+export function land(scene, map, u, alps, compact) {
+  const material = new T.ShaderMaterial({
+    uniforms: { ...u, vehicle: u.car },
+    vertexShader: groundVertex,
+    fragmentShader: soil,
+    side: T.DoubleSide
+  });
+  const far = new T.ShaderMaterial({
+    uniforms: u,
+    vertexShader: groundVertex,
+    fragmentShader: soil,
+    side: T.DoubleSide,
+    defines: { DISTANT: 1 }
+  });
+  const N = compact ? 122 : 187;
+  const samples = [];
+  for (let j = 0; j <= N; j++) samples.push((305 * j) / N);
+  for (let i = 1; i <= 75; i++) samples.push(305 + i * 2.52 + i * i * 0.061);
+  const rows = samples
+    .slice(1)
+    .reverse()
+    .map((v) => -v)
+    .concat(samples);
+  const points = rows.length;
+  const geo = grid(points, points, (i, j) => {
+    const x = rows[i],
+      z = -rows[j];
+    return [x, map.height(x, z), z, 100, 0];
+  });
+  partition(scene, geo, material, points - 1, points - 1, 7, 7);
+  // Keep the sampled crest in each band of the distant relief map.
+  const [colsDEM, rowsDEM] = alps,
+    skip = compact ? 4 : 2;
+  const columns = compact ? colsDEM / 2 : colsDEM,
+    bands = Math.ceil(rowsDEM / skip);
+  const relief = new Int16Array(2 + columns * bands);
+  relief[0] = columns;
+  relief[1] = bands;
+  for (let i = 0; i < columns; i++)
+    for (let j = 0; j < bands; j++) {
+      const start = 2 + j * skip * colsDEM + (i * colsDEM) / columns;
+      let peak = alps[start];
+      for (let s = 1; s < skip && start + s * colsDEM < alps.length; s++)
+        peak = Math.max(peak, alps[start + s * colsDEM]);
+      relief[2 + j * columns + i] = peak;
+    }
+  const peaks = mountains({ id: 'lake', length: 0 }, relief);
+  partition(scene, peaks, far, columns, bands - 1, 12, 1);
+  const road = map.paths.camper;
+  const count = Math.ceil(road.length / 0.86),
+    cols = [-4.39, -3.62, -3.1, -2.62, -2.34, -1.62, -0.851, 0, 0.851, 1.62, 2.34, 2.62, 3.1, 3.62, 4.39];
+  const strip = grid(count + 1, cols.length, (i, j) => {
+    const s = (road.length * j) / count;
+    const p = road.at(s),
+      side = road
+        .at(s + 0.3)
+        .sub(road.at(s - 0.3))
+        .normalize();
+    const d = cols[i],
+      x = p.x - side.z * d,
+      z = p.z + side.x * d;
+    const y = map.height(x, z) + 0.059;
+    return [x, y, z, d, s];
+  });
+  partition(scene, strip, material, cols.length - 1, count, 1, 16);
+}

@@ -3,7 +3,7 @@ import { smooth } from '../routes.js';
 import { lakeVertex, lakeShader } from './waves.js';
 import { groundVertex, groundShader, waterVertex, waterShader } from './light.js';
 
-function grid(rows, cols, point) {
+export function grid(rows, cols, point) {
   const pos = new Float32Array(rows * cols * 3),
     uv = new Float32Array(rows * cols * 2);
   const index = [];
@@ -145,7 +145,7 @@ void main(){
 }`;
 
 // Concentric ranges surround the route. Every ridge has slopes on both sides.
-function mountains(route, alps) {
+export function mountains(route, alps) {
   if (alps) {
     const [columns, rows] = alps;
     if (columns * rows !== alps.length - 2) throw new Error('Incomplete alpine height field');

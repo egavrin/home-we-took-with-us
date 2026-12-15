@@ -1,6 +1,7 @@
 export const DURATION = 180;
 export const PARKED = 150;
 export const STILL = 171.2;
+export const CABIN_FADE = PARKED + 4.2;
 export const clamp = (x) => Math.max(0, Math.min(1, x));
 
 export function smooth(a, b, x) {
@@ -398,4 +399,31 @@ const boat = {
   }
 };
 
-export const routes = { river, forest, lake, sunset, train, boat };
+function voyage(id, subject, arrived, gallery, print) {
+  const cabin = id === 'aurora' ? 'train' : subject === 'camper' || subject === 'balloon' ? 'camper' : 'boat';
+  return {
+    id,
+    subject,
+    arrived,
+    gallery,
+    print,
+    cabin,
+    arrival: id + '-end',
+    endless: id === 'world',
+    views: ['Кино', 'От первого лица', 'Следом', 'Спереди', 'В домике', 'Общий план']
+  };
+}
+export const routes = {
+  river,
+  forest,
+  lake,
+  sunset,
+  train,
+  boat,
+  world: voyage('world', 'auto', '', ['birds', 'flower'], 'river'),
+  balloon: voyage('balloon', 'balloon', 'Мы прилетели', ['flower', 'birds'], 'train'),
+  dive: voyage('dive', 'dive', 'Мы приплыли', ['sunset', 'bouquet'], 'boat'),
+  plane: voyage('plane', 'plane', 'Мы прилетели', ['birds', 'sunset'], 'lake'),
+  aurora: voyage('aurora', 'train', 'Мы приехали', ['birds', 'flower'], 'train'),
+  emerald: voyage('emerald', 'camper', 'Мы приехали', ['bouquet', 'sunset'], 'boat')
+};

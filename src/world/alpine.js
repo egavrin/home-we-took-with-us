@@ -1,7 +1,7 @@
 import { SplineCurve, Vector2, Vector3 } from '../../vendor/three.module.min.js';
 import { assemble, bar, block, disk, group, ring, surface, tube, TAU } from '../camper/workshop.js';
 
-export function balloon(parent, m) {
+export function balloon(parent, m, envelopeOnly = false) {
   const shape = new SplineCurve(
     [
       [1.32, -8.8],
@@ -26,6 +26,7 @@ export function balloon(parent, m) {
       const radius = p.x * (1 + 0.042 * Math.sin(Math.PI * u));
       return [Math.sin(a) * radius, p.y, Math.cos(a) * radius];
     });
+    if (envelopeOnly) continue;
     const a = (TAU * i) / count;
     bar(
       parent,
@@ -37,6 +38,7 @@ export function balloon(parent, m) {
   }
   disk(parent, m.paint, [0, -8.68, 0], 1.46, 0.63, null, 1.25, 36);
   disk(parent, m.poppy, [0, 10.58, 0], 1.65, 0.18, null, 1.43, 36);
+  if (envelopeOnly) return;
   block(parent, m.oak, [0, -11.27, 0], [1.76, 1.17, 1.42], 0.183);
   block(parent, m.dark, [0, -10.726, 0], [1.89, 0.145, 1.58], 0.063);
   for (const x of [-0.769, 0.769])

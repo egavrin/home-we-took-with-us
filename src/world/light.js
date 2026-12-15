@@ -125,11 +125,18 @@ const skyLight = /* glsl */ `
 uniform sampler2D skyMap;
 uniform vec3 sunDir;
 uniform float warmth, seconds;
+// The longitude jumps by one turn behind the camera. Keep the mip footprint local.
+vec3 cloudMap(vec2 uv) {
+  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  dx.x-=round(dx.x);
+  dy.x-=round(dy.x);
+  return textureGrad(skyMap,uv,dx,dy).rgb;
+}
 // In the marine sky the colour of the low clouds changes independently of their motion.
 vec3 evening(vec3 ray, float alt, float d, float sun){
   float az=atan(ray.x,-ray.z);
   vec2 uv=vec2(.512+az*.15915494+seconds*.000019,min(.998,.048+alt*1.42));
-  vec3 cloud=texture2D(skyMap,uv).rgb;
+  vec3 cloud=cloudMap(uv);
   float luma=dot(cloud,vec3(.46,.43,.11));
   float halo=pow(sun,4.);
   float scatter=pow(sun,16.);
@@ -200,7 +207,7 @@ vec3 daylight(vec3 ray){
   float scatter=pow(sun,4.);
   if(mountains+timber<.01){
     vec2 uv=vec2(.601+heading*.15915494+seconds*.000025,min(.993,.062+lat*.807));
-    vec3 silk=texture2D(skyMap,uv).rgb;
+    vec3 silk=cloudMap(uv);
     float gap=.18+smoothstep(.225,.624,silk.r)*.81;
     vec3 pearl=mix(vec3(.32,.331,.491),vec3(1.05,.617,.342),smoothstep(.42,.94,silk.r));
     vec3 sky=mix(silk*vec3(1.09,1.015,.996),pearl+.327*(silk-.67),dusk*.82);
@@ -211,7 +218,7 @@ vec3 daylight(vec3 ray){
     clear+=vec3(.244,.139,.034)*exp(-6.3*d)+vec3(.314,.199,.067)*exp(-22.*d);
   }else{
     vec2 uv=vec2(heading*.15915494+.491+seconds*.000046,min(.994,.012+lat*1.14));
-    vec3 clouds=texture2D(skyMap,uv).rgb;
+    vec3 clouds=cloudMap(uv);
     float pale=clouds.r+.24*(clouds.g-clouds.b);
     float layer=smoothstep(.562,.826,pale+.069*smoothstep(.075,.306,lat));
     float rim=smoothstep(.78,.97,clouds.r);

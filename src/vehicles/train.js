@@ -452,20 +452,23 @@ function plume(scene, route, uniforms, loco) {
   const chimney = new T.Vector3();
   return (time) => {
     loco.localToWorld(chimney.set(0, 3.669, -2.317));
-    const atStack = distance(time, route) + spacing + 2.317;
-    const dx = chimney.x - route.path(atStack),
-      dz = chimney.z + atStack;
+    const stack = (at) => {
+      if (route.track) return route.track.at(route.station(at) + spacing + 2.317);
+      const s = distance(at, route) + spacing + 2.317;
+      return new T.Vector3(route.path(s), route.road(s), -s);
+    };
+    const now = stack(time);
+    const dx = chimney.x - now.x, dz = chimney.z - now.z;
     for (let i = 0; i < centers.count; i++) {
       const age = (seeds[3 * i] + time * 0.29) % 1;
       const at = time - age / 0.29;
-      const station = distance(at, route);
-      const z = station + spacing + 2.317;
+      const center = stack(at);
       const right = (seeds[3 * i + 1] - 0.5) * age * 2.38 + Math.sin(at * 4) * age * 0.56;
       centers.setXYZ(
         i,
-        route.path(z) + dx + right + 2.746 * age * age,
-        route.road(z) + 3.67 + age * (4.73 + 1.66 * seeds[3 * i + 2]),
-        -z + dz + age * 2.1
+        center.x + dx + right + 2.746 * age * age,
+        center.y + 3.67 + age * (4.73 + 1.66 * seeds[3 * i + 2]),
+        center.z + dz + age * 2.1
       );
     }
     centers.needsUpdate = true;
@@ -504,6 +507,15 @@ export function buildTrain(vehicle, m, route, maps, scene, uniforms) {
   const smoke = plume(scene, route, uniforms, loco);
   const inverse = new T.Quaternion();
   const align = (part, s, meters) => {
+    if (route.track) {
+      const rail = route.track;
+      const at = s + meters;
+      const vec = rail.at(at + 2).sub(rail.at(at - 2)).normalize();
+      part.position.copy(rail.at(at)).sub(vehicle.position).applyQuaternion(inverse);
+      part.rotation.set(Math.asin(vec.y), Math.atan2(-vec.x,-vec.z), 0, 'YXZ');
+      part.quaternion.premultiply(inverse);
+      return;
+    }
     const az = Math.atan((route.path(s + 2) - route.path(s - 2)) / 4);
     s += meters * Math.cos(az);
     const yaw = Math.atan((route.path(s + 2.5) - route.path(s - 2.5)) / 5);
@@ -521,7 +533,7 @@ export function buildTrain(vehicle, m, route, maps, scene, uniforms) {
   };
   return (meters, turn, t) => {
     inverse.copy(vehicle.quaternion).invert();
-    const s = -vehicle.position.z;
+    const s = route.track ? meters : -vehicle.position.z;
     align(loco, s, spacing);
     align(rear, s, -9.455);
     for (const roll of axles) roll(meters);

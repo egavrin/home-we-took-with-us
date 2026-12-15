@@ -239,9 +239,9 @@ function pearlShell(parent, m) {
   };
 }
 
-function cushion(root, m, sea) {
+export function cushion(wood, m, sea) {
   // Compress only the cloth under the keepsake, keeping the baked folds around it.
-  const quilt = root.children[0].children.find((o) => o.material === m.orange);
+  const quilt = wood.children.find((o) => o.material === m.orange);
   const pos = quilt.geometry.attributes.position;
   const colors = [];
   for (let i = 0; i < pos.count; i++) {
@@ -269,10 +269,10 @@ vec3 keepsakeLight(vec3 local){
 }
 `;
 
-export function nightLight(root, m, route, maps) {
+export function nightLight(root, m, route, maps, souvenir) {
   const sea = route.id === 'boat';
-  cushion(root, m, sea);
-  const gift = sea ? pearlShell(root, m) : snowGlobe(root, m);
+  if (sea || !souvenir) cushion(root.children[0], m, sea);
+  const gift = souvenir ? souvenir(root, m, sea) : sea ? pearlShell(root, m) : snowGlobe(root, m);
   const lamps = new T.PointLight(0xffbe71, 1, 2.47, 1.72);
   lamps.position.set(0.128, 1.97, 1.48);
   const reflection = new T.PointLight(sea ? 0x5bddff : 0xaddfff, 0.036, 1.06, 1.63);
