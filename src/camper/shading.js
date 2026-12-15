@@ -37,16 +37,27 @@ export async function occlusion(name = 'camper') {
   if (!request.ok || !window.DecompressionStream) return null;
   const stream = request.body.pipeThrough(new DecompressionStream('deflate'));
   const packed = await new Response(stream).arrayBuffer();
-  const [w, h, count] = new Uint32Array(packed, 0, 3);
-  const sizes = new Uint32Array(packed, 12, count);
-  const offset = packed.byteLength - w * h;
-  const data = new T.DataTexture(new Uint8Array(packed, offset, w * h), w, h, T.RedFormat);
+  // A zero in the old count slot marks a delta-coded atlas. Cached raw atlases still work.
+  const [w, h, rawCount, count] = new Uint32Array(packed, 0, 4);
+  const sizes = rawCount ? new Uint32Array(packed, 12, rawCount) : new Uint32Array(packed, 16, count);
+  const pixels = new Uint8Array(packed, packed.byteLength - w * h, w * h);
+  if (!rawCount) {
+    // Undo the column and scan differences. Byte wrap reconstructs the exact original values.
+    for (let i = w; i < pixels.length; i++) pixels[i] += pixels[i - w];
+    for (let i = 1; i < pixels.length; i++) pixels[i] += pixels[i - 1];
+  }
+  const data = new T.DataTexture(pixels, w, h, T.RedFormat);
   data.magFilter = T.LinearFilter;
   data.minFilter = T.LinearMipmapLinearFilter;
   data.generateMipmaps = true;
   data.channel = 1;
   data.needsUpdate = true;
-  return { data, sizes, uv: new Uint16Array(packed, 12 + count * 4, 2 * sizes.reduce((a, b) => a + b, 0)) };
+  const uv = new Uint16Array(
+    packed,
+    sizes.byteOffset + sizes.byteLength,
+    2 * sizes.reduce((a, b) => a + b, 0)
+  );
+  return { data, sizes, uv };
 }
 
 // Group transforms can animate while each assembled body keeps the same light-map coordinates.

@@ -56,7 +56,12 @@
 
   <section id="trip" aria-label="Путешествие" hidden>
     <canvas id="screen" role="img"></canvas>
-    <div id="ready"><img src="assets/selector/van.webp" alt="Готовим домик к поездке"></div>
+    <div id="ready" role="status">
+      <div id="postcard" aria-hidden="true"></div>
+      <span id="destination"></span>
+      <small>Готовимся к поездке…</small>
+      <progress id="preparation" value="0" aria-label="Подготовка к поездке"></progress>
+    </div>
   </section>
   <nav id="controls" aria-label="Управление">
     <button id="leave" aria-label="Вернуться к маршрутам" title="Вернуться к маршрутам" hidden><svg aria-hidden="true"><use href="#arrow"/></svg></button>

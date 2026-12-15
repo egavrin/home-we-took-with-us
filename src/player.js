@@ -130,7 +130,21 @@ async function start(card) {
   const trip = { card, camera: 0, look: { x: 0, y: 0, time: 0 } };
   active = trip;
   describeView(0);
-  canvas.setAttribute('aria-label', card.textContent.trim() + '. Путешествие.');
+  const title = card.textContent.trim();
+  canvas.setAttribute('aria-label', title + '. Путешествие.');
+  $('destination').textContent = title;
+  $('postcard').style.backgroundImage = getComputedStyle(card, '::before').backgroundImage;
+  const progress = $('preparation');
+  progress.value = 0;
+  let loaded = 0,
+    total = 0;
+  // The score and its optional lines finish together. All other steps are scene files.
+  function advance(fileCount) {
+    if (active !== trip) return;
+    if (fileCount) total = fileCount + 1;
+    loaded++;
+    if (total) progress.value = loaded / total;
+  }
   setPhase('loading');
   try {
     const audio = (trip.audio = soundtrack(route, () => {
@@ -138,7 +152,7 @@ async function start(card) {
     }));
     audio.narrate(pressed('voice'));
     audio.mute(pressed('mute'));
-    const [begin, maps] = await Promise.all([audio.prepare(), pictures(route)]);
+    const [begin, maps] = await Promise.all([audio.prepare().finally(advance), pictures(route, advance)]);
     if (active !== trip) return;
     trip.preparePicture = () => createTrip(renderer, route, maps, compact);
     if (!pressed('listen')) {

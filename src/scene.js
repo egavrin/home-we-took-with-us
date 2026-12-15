@@ -31,7 +31,7 @@ const vegetation = {
 const loader = new T.TextureLoader();
 const vec = (x, y, z) => new T.Vector3(x, y, z);
 
-export async function pictures(route) {
+export async function pictures(route, onFile) {
   const maps = {};
   async function load(name, file, print = false) {
     let tex;
@@ -46,7 +46,7 @@ export async function pictures(route) {
     tex.anisotropy = 4;
     maps[name] = tex;
   }
-  await Promise.all([
+  const files = [
     ...['ground', 'earth', 'gravel', 'noise', 'pasture', 'hay'].map((name) =>
       load(name, 'scene/' + name + '.webp')
     ),
@@ -79,7 +79,13 @@ export async function pictures(route) {
     occlusion(route.berth ? route.id : 'camper').then((result) => {
       maps.bake = result;
     })
-  ]);
+  ].filter(Boolean);
+  await Promise.all(
+    files.map(async (file) => {
+      await file;
+      onFile?.(files.length);
+    })
+  );
   return maps;
 }
 
