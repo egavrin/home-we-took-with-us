@@ -69,7 +69,13 @@ export function cow(parent, p, at, scale = 1, yaw = 0, cream = false) {
     const ear = group(head, [side * 0.084, 0.019, 0], [0, side * 0.18, -side * 0.41]);
     oval(ear, cream ? p.snow : p.fog, [0, 0, 0], [0.025, 0.035, 0.012]);
     oval(ear, p.peach, [0, 0.002, 0.006], [0.019, 0.029, 0.009]);
-    oval(head, cream ? p.gold : p.peach, [side * 0.055, 0.062, 0], [0.011, 0.029, 0.013], [0.07, 0.2, side * -0.3]);
+    oval(
+      head,
+      cream ? p.gold : p.peach,
+      [side * 0.055, 0.062, 0],
+      [0.011, 0.029, 0.013],
+      [0.07, 0.2, side * -0.3]
+    );
     eye(head, p, side * 0.037, 0.011, 0.061, cream ? 0.009 : 0.0074);
     if (cream)
       tube(
@@ -176,7 +182,14 @@ function unicorn(parent, p, at) {
   disk(g, p.gold, [0.202, 0.337, 0.014], 0.005, 0.117, [0, 0, -0.483], 0.024, 14);
   const colors = [p.pink, p.lilac, p.aqua, p.mint, p.yolk, p.peach];
   for (let i = 0; i < 6; i++) {
-    oval(g, colors[i], [0.132 - 0.016 * i, 0.306 - i * 0.022, 0.041], [0.068, 0.026, 0.034], [0, 0, 0.39], 15);
+    oval(
+      g,
+      colors[i],
+      [0.132 - 0.016 * i, 0.306 - i * 0.022, 0.041],
+      [0.068, 0.026, 0.034],
+      [0, 0, 0.39],
+      15
+    );
     tube(
       g,
       colors[i],
@@ -203,22 +216,36 @@ function unicorn(parent, p, at) {
   for (let i = 0; i < 3; i++)
     bar(g, p.thread, [0.181 + i * 0.012, 0.226, 0.09], [0.18 + i * 0.014, 0.216, 0.091], 0.0012);
   heart(g, p.pink, [0.177, 0.204, 0.088], 0.011);
+  const stitches = [];
   for (const [x, y, r, mat] of [
     [-0.105, 0.128, 0.022, p.aqua],
     [-0.054, 0.102, 0.028, p.pink],
     [-0.11, 0.075, 0.019, p.yolk]
-  ])
-    star(g, mat, [x, y, 0.089], r, 0.003);
+  ]) {
+    const stitch = star(g, mat, [x, y, 0.089], r, 0.003);
+    stitches.push({
+      point: stitch.getWorldPosition(stitch.position.clone()),
+      angle: stitch.getWorldQuaternion(stitch.quaternion.clone()),
+      radius: r
+    });
+  }
+  return stitches;
 }
 
 export function companions(parent, p) {
   const g = group(parent, [-0.121, 1.095, 1.236]);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU;
-    oval(g, p.pink, [0.147 * Math.cos(a), 0.04, -0.061 + 0.12 * Math.sin(a)], [0.135, 0.045, 0.082], [0, -a, 0]);
+    oval(
+      g,
+      p.pink,
+      [0.147 * Math.cos(a), 0.04, -0.061 + 0.12 * Math.sin(a)],
+      [0.135, 0.045, 0.082],
+      [0, -a, 0]
+    );
   }
   oval(g, p.yolk, [0, 0.069, -0.061], [0.095, 0.035, 0.095]);
-  unicorn(g, p, [0, 0.087, -0.076]);
+  const stitches = unicorn(g, p, [0, 0.087, -0.076]);
   bear(g, p, [0.401, 0.048, 0.282], Math.PI + 0.51, true);
   bear(g, p, [-0.393, 0.046, 0.265], Math.PI - 0.4, false);
   cow(g, p, [0.213, 0.212, 0.382], 1.06, Math.PI + 0.15);
@@ -232,4 +259,5 @@ export function companions(parent, p) {
   }
   star(bee, p.glow, [0.085, 0.083, 0.095], 0.054, 0.032, 5, [-0.06, 0, 0.05]);
   bunny(g, p, [0.031, 0.057, 0.142], Math.PI + 0.046);
+  return stitches;
 }

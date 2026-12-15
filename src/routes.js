@@ -1,5 +1,6 @@
 export const DURATION = 180;
 export const PARKED = 150;
+export const STILL = 171.2;
 export const clamp = (x) => Math.max(0, Math.min(1, x));
 
 export function smooth(a, b, x) {
@@ -36,6 +37,7 @@ const river = {
   water: -0.52,
   gallery: ['birds', 'sunset'],
   sun: [0.485, 0.213], // azimuth, elevation
+  dusk: [0.071, 0.118, 0.68], // change in bearing, fall in elevation, loss of direct light
   haze: [0.709, 0.706, 0.657],
   sky: [0.33, 0.525, 0.694],
   fog: 0.0032,
@@ -116,6 +118,7 @@ const forest = {
   },
   gallery: ['flower', 'birds'],
   sun: [0.545, 0.309],
+  dusk: [-0.133, 0.147, 0.73],
   haze: [0.733, 0.757, 0.663],
   sky: [0.36, 0.584, 0.739],
   fog: 0.00648,
@@ -165,6 +168,7 @@ const lake = {
   water: 0,
   gallery: ['bouquet', 'sunset'],
   sun: [0.532, 0.226],
+  dusk: [0.082, 0.094, 0.74],
   haze: [0.712, 0.75, 0.797],
   sky: [0.281, 0.522, 0.749],
   fog: 0.00152,
@@ -194,7 +198,8 @@ const lake = {
       0.141 * Math.cos(d * 0.448 + s * 0.218) +
       0.157 * Math.sin(d * 0.282 - s * 0.142) +
       0.058 * Math.cos(d * 0.83 + s * 0.513);
-    const inland = smooth(3, 79, -d) * (13.3 + 6.78 * Math.cos(s / 62 + d / 24) + 4.19 * Math.sin(s / 28 - d / 35));
+    const inland =
+      smooth(3, 79, -d) * (13.3 + 6.78 * Math.cos(s / 62 + d / 24) + 4.19 * Math.sin(s / 28 - d / 35));
     const swale = 0.5 + 0.5 * Math.sin(s / 39 + 0.6);
     const hill =
       smooth(3, 24, d) *
@@ -209,7 +214,10 @@ const lake = {
   },
   opposite(s) {
     return (
-      389 + 49 * Math.sin(s * 0.013) + 27 * Math.cos(s / 46) - 489 * smooth(this.length + 251, this.length + 513, s)
+      389 +
+      49 * Math.sin(s * 0.013) +
+      27 * Math.cos(s / 46) -
+      489 * smooth(this.length + 251, this.length + 513, s)
     );
   },
   farGround(x, s) {
@@ -233,6 +241,7 @@ const sunset = {
   arrival: 'sunset-end',
   coast: { islandX: 89, islandAhead: 71 },
   sun: [0.423, 0.151],
+  dusk: [0.101, 0.141, 0.716],
   haze: [0.827, 0.609, 0.532],
   sky: [0.294, 0.376, 0.568],
   skyMap: 'sea-clouds',
@@ -265,8 +274,10 @@ const sunset = {
       0.128 * Math.sin(d * 0.732 + s * 0.398) +
       0.117 * Math.sin(s / 6 - d * 0.58) +
       0.074 * Math.sin(d * 0.981 + s / 5);
-    const dunes = smooth(4.5, 37, -d) * (4.72 + 1.87 * Math.sin(s / 27 + d / 16) + 1.46 * Math.cos(s / 13 - d / 7));
-    const hills = smooth(32, 129, -d) * (8.59 + 5.9 * Math.sin(s / 67 + d / 34) + 4.76 * Math.sin(s / 30 - d / 14));
+    const dunes =
+      smooth(4.5, 37, -d) * (4.72 + 1.87 * Math.sin(s / 27 + d / 16) + 1.46 * Math.cos(s / 13 - d / 7));
+    const hills =
+      smooth(32, 129, -d) * (8.59 + 5.9 * Math.sin(s / 67 + d / 34) + 4.76 * Math.sin(s / 30 - d / 14));
     const y = this.road(s) + shoulder * (grass + 0.022) + dunes + hills;
     const sand = smooth(Math.max(3.82, this.bank(s) * 0.29), this.bank(s) + 3.1, d);
     const cape = smooth(this.length + 4, this.length + 26, s + d * 0.36);

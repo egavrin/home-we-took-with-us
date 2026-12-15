@@ -114,7 +114,7 @@ function consolePanel(root, m, art, p) {
   disk(steering, m.olive, [0, 0, 0.022], 0.048, 0.019, [H, 0, 0]);
   ring(steering, m.chrome, [0, 0, 0.032], 0.04, 0.002);
   print(root, m, art, [0.287, 1.492, -1.734], 0.187, 0.143, [-0.17, -0.135, -0.056]);
-  cow(root, p, [0.557, 1.43, -1.649], 0.83, -0.33);
+  const passenger = cow(root, p, [0.557, 1.43, -1.649], 0.83, -0.33);
   curtain(root, m, 0.858, 1.386, -1.797, 0.68, 0.151, -1);
   bar(root, m.brass, [0.728, 2.06, -1.794], [0.927, 2.06, -1.794], 0.008);
   // A corner of the same woven blanket rests on the passenger's knees.
@@ -122,7 +122,9 @@ function consolePanel(root, m, art, p) {
     const x = 0.122 + 0.769 * u,
       z = -1.53 + v * 0.49;
     const fold =
-      0.021 * Math.cos(u * 27 - v * 5.5) + 0.013 * Math.sin(u * 45 + v * 8) + 0.004 * Math.sin(u * 75 - v * 25);
+      0.021 * Math.cos(u * 27 - v * 5.5) +
+      0.013 * Math.sin(u * 45 + v * 8) +
+      0.004 * Math.sin(u * 75 - v * 25);
     return [
       x,
       1.351 + 0.212 * u + fold - 0.49 * (v - 0.644) ** 2 + 0.028 * Math.sin(v * 8.6),
@@ -131,6 +133,7 @@ function consolePanel(root, m, art, p) {
       v * 1.09
     ];
   });
+  return passenger.localToWorld(new T.Vector3(0, 0.1, 0.067));
 }
 
 function lining(g, m) {
@@ -280,7 +283,14 @@ function galley(g, m, p) {
     oval(flower, p.yolk, [0, 0, 0], [0.011, 0.011, 0.008], null, 8);
     for (let i = 0; i < 9; i++) {
       const b = (TAU * i) / 9;
-      oval(flower, p.milk, [0.017 * Math.cos(b), 0.017 * Math.sin(b), 0], [0.014, 0.005, 0.0033], [0, 0, b], 7);
+      oval(
+        flower,
+        p.milk,
+        [0.017 * Math.cos(b), 0.017 * Math.sin(b), 0],
+        [0.014, 0.005, 0.0033],
+        [0, 0, b],
+        7
+      );
     }
   }
 }
@@ -310,7 +320,7 @@ function lamplight(g, m) {
 export function buildCabin(vehicle, m, maps, route) {
   const p = plushPalette(m);
   const cab = group(vehicle);
-  consolePanel(cab, m, maps[route.id], p);
+  const badge = consolePanel(cab, m, maps[route.id], p);
   assemble(cab, 'Cab • instruments, shelf and little passenger');
   const room = group(vehicle);
   lining(room, m);
@@ -328,7 +338,7 @@ export function buildCabin(vehicle, m, maps, route) {
   }
   assemble(room, 'Lounge • oak joinery, reading lights and bedding');
   const friends = group(vehicle);
-  companions(friends, p);
+  const stitches = companions(friends, p);
   assemble(friends, 'Plush passengers');
   const lamp = new T.PointLight(0xffb358, 0.41, 2.29, 1.72);
   lamp.position.set(-0.34, 1.731, 1.497);
@@ -336,5 +346,5 @@ export function buildCabin(vehicle, m, maps, route) {
   const bounce = new T.PointLight(0xffd19b, 0.5, 2.41, 1.61);
   bounce.position.set(0.418, 1.89, -0.591);
   vehicle.add(bounce);
-  return { lamp, bounce, parts: [cab, room, friends] };
+  return { lamp, bounce, badge, stitches, parts: [cab, room, friends] };
 }

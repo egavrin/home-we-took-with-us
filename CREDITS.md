@@ -6,7 +6,7 @@ This original interactive short uses one modeled camper, four landscapes and a p
 
 The seven sample prints are original miniature illustrations made for this demo. All views and previews here use those illustrations.
 
-The coast uses an original three-dimensional glass heart and a baked light map. The bake used the public camper geometry with neutral colors in the frames. It stores light and visibility only. The approach to indirect lighting drew on [Building Afterlight with Astra](https://developers.openai.com/blog/building-afterlight-with-astra). All rendering code for this sequence was written for this project.
+The paper boat, fireflies, balloon lantern and glass heart are original 3D models and effects. The lantern uses the same geometry as the balloon over the meadow. All four routes share a baked light map for the cabin. The bake used the public camper geometry with neutral colors in the frames. It stores light and visibility only. The approach to indirect lighting drew on [Building Afterlight with Astra](https://developers.openai.com/blog/building-afterlight-with-astra). All lighting and rendering code for these sequences was written for this project.
 
 The illustrated selector, icon of the camper, twilight backdrop and canopy surface were created for this project with [OpenAI ImageGen](https://openai.com/policies/terms-of-use/). The scene uses true three-dimensional meshes for the camper, its contents, plants, road, hills and mountains. The printed artwork uses textures in actual frames. The sky shader lights cloud textures from three sky surveys. Water uses a reflected camera view.
 

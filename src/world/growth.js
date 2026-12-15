@@ -181,7 +181,8 @@ export class Growth {
       side = across.clone().cross(dir).normalize();
       for (let j = 0; j <= n; j++) {
         const a = (tau * j) / n;
-        const radius = radii[i] * (1 + 0.067 * Math.sin(5 * a + i * 0.79) + 0.045 * Math.cos(3 * a - i * 0.32));
+        const radius =
+          radii[i] * (1 + 0.067 * Math.sin(5 * a + i * 0.79) + 0.045 * Math.cos(3 * a - i * 0.32));
         const node = p
           .clone()
           .addScaledVector(across, Math.cos(a) * radius)
@@ -211,7 +212,7 @@ export class Growth {
       }
     }
   }
-  finish() {
+  finish(shade) {
     const geo = new T.BufferGeometry();
     geo.setIndex(this.triangles);
     geo.setAttribute('position', new T.Float32BufferAttribute(this.points, 3));
@@ -219,6 +220,7 @@ export class Growth {
     geo.setAttribute('pigment', new T.Float32BufferAttribute(this.pigment, 4));
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
+    if (shade) geo.userData.shadowHull = shade.finish();
     return geo;
   }
 }
@@ -264,7 +266,7 @@ export function instances(scene, uniforms) {
     ao.needsUpdate = true;
     uniforms.contact.value = ao;
     // The light camera replaces this shared material with its depth shader.
-    const caster = uniforms.coast.value ? new T.MeshBasicMaterial() : null;
+    const caster = new T.MeshBasicMaterial();
     for (const [geometry, sections] of layouts) {
       const blockers = [];
       for (const { range, shadow, reflect, matrices, chunk, key } of sections.values()) {
@@ -283,13 +285,12 @@ export function instances(scene, uniforms) {
         cluster.computeBoundingSphere();
         cluster.userData.section = [key * chunk - range, (key + 1) * chunk + range];
         if (reflect) cluster.layers.enable(1);
-        if (shadow && uniforms.coast.value) blockers.push(...matrices);
-        else if (shadow) cluster.layers.enable(2);
+        if (shadow) blockers.push(...matrices);
         scene.add(cluster);
       }
       if (!blockers.length) continue;
-      // One shadow-only batch per plant or stone species for the entire coast.
-      // Shore pines have branch hulls. Small shrubs and rocks use their bounds.
+      // One shadow-only batch per plant or stone species for the entire route.
+      // Trees have branch hulls. Small shrubs and rocks use their bounds.
       let hull = geometry.userData.shadowHull;
       if (!hull) {
         geometry.computeBoundingBox();

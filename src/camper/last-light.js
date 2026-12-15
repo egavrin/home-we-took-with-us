@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three.module.min.js';
 import { smooth } from '../routes.js';
+import { keepsake } from './keepsakes.js';
 import { heartOutline } from './plush.js';
 import { assemble, bar, group, mesh, oval, paint, panel, ring, tube } from './workshop.js';
 
@@ -69,103 +70,9 @@ function suncatcher(vehicle) {
   prism.geometry.scale(1, 1.65, 1);
   tint(prism, 0xffdeb7, 0x71d2e7);
   assemble(hanging, 'Copper and coloured glass', false);
-  return { hanging, transmission };
-}
-
-// Each quadrant holds square-root encoded linear light measured on the same
-// triangles as the cabin occlusion map. Direct sunlight and its shadows stay live.
-const fragment = /* glsl */ `
-uniform sampler2D lightFields;
-uniform vec4 eveningLight;
-uniform vec3 spectrum;
-uniform vec3 prismPoint;
-varying vec3 cabinPoint;
-
-vec3 field(vec2 tile) {
-  vec3 c = texture2D(lightFields, (vAoMapUv + tile) * .5).rgb;
-  return c*c;
-}
-
-vec3 splitLight(vec3 local) {
-  // A soft bundle of dispersed rays from the drop under the heart.
-  vec3 ray = local - prismPoint;
-  vec2 slope = ray.xy/max(.4, ray.z) - spectrum.xy;
-  vec2 q = mat2(.922,-.386,.386,.922)*slope;
-  vec3 bands = (q.y + 1.14*q.x*q.x) * 38. - vec3(.71,.02,-.65);
-  vec3 ribbon = exp(-3.2*bands*bands);
-  float edges = 1.-smoothstep(.016,.099,abs(q.x));
-  float visible = max(0.,texture2D(lightFields,vAoMapUv*.5).a-.2)*1.25;
-  return ribbon * vec3(.99,.88,1.21) * edges * spectrum.z * visible;
-}
-`;
-const lighting = /* glsl */ `
-  #include <aomap_fragment>
-  #ifdef USE_AOMAP
-    vec3 fill = field(vec2(0.,0.))*.84;
-    vec3 sunPatch = mix(field(vec2(1.,0.)),field(vec2(0.,1.)),eveningLight.y)*.5;
-    vec3 bulbs = field(vec2(1.,1.))*2.;
-    vec3 bounced = fill*mix(vec3(2.09,2.05,1.82),vec3(1.36,1.39,1.82),eveningLight.w);
-    bounced += sunPatch * eveningLight.x;
-    bounced += bulbs * eveningLight.z;
-    if(spectrum.z>.001 && cabinPoint.z>.35) bounced += splitLight(cabinPoint);
-    reflectedLight.indirectDiffuse *= .49;
-    reflectedLight.indirectSpecular *= .76;
-    reflectedLight.indirectDiffuse += material.diffuseColor*bounced*(.77+.23*ambientOcclusion);
-  #endif
-`;
-
-export function lastLight(vehicle, cabin, maps, lamps) {
-  const { irradiance: atlas, bake } = maps;
-  atlas.flipY = false;
-  atlas.wrapS = atlas.wrapT = T.ClampToEdgeWrapping;
-  atlas.anisotropy = 1;
-  const { hanging, transmission } = suncatcher(vehicle);
-  const level = { value: new T.Vector4(1, 0.3, 0.07, 0) };
   const rays = { value: new T.Vector3() };
   const point = { value: new T.Vector3() };
-  const exterior = new Set(),
-    finishes = new Map();
-  vehicle.traverse((o) => {
-    if (o.isMesh && !cabin.parts.includes(o.parent)) exterior.add(o.material);
-  });
-  for (const part of cabin.parts)
-    for (const mesh of part.children) {
-      const source = mesh.material;
-      if (!finishes.has(source)) {
-        // The wooden floor and some brass fittings also occur outside the cabin.
-        const surface = exterior.has(source) ? source.clone() : source;
-        const prepare = source.onBeforeCompile,
-          key = source.customProgramCacheKey();
-        surface.customProgramCacheKey = () => 'evening:' + key;
-        surface.onBeforeCompile = (shader, renderer) => {
-          prepare.call(surface, shader, renderer);
-          shader.uniforms.lightFields = { value: atlas };
-          shader.uniforms.eveningLight = level;
-          shader.uniforms.spectrum = rays;
-          shader.uniforms.prismPoint = point;
-          shader.vertexShader =
-            'varying vec3 cabinPoint;\n' +
-            shader.vertexShader.replace(
-              '#include <begin_vertex>',
-              '#include <begin_vertex>\n cabinPoint=position;'
-            );
-          shader.fragmentShader = shader.fragmentShader
-            .replace(
-              '#include <aomap_pars_fragment>',
-              '#include <aomap_pars_fragment>\n#ifdef USE_AOMAP\n' + fragment + '\n#endif'
-            )
-            .replace('#include <aomap_fragment>', lighting);
-        };
-        finishes.set(source, surface);
-      }
-      mesh.material = finishes.get(source);
-    }
-  const localSun = new T.Vector3(),
-    inverse = new T.Quaternion();
-  return (time, sun, dusk) => {
-    localSun.copy(sun).applyQuaternion(inverse.copy(vehicle.quaternion).invert());
-    const side = smooth(0.064, 0.55, localSun.x);
-    const lit = smooth(135, 163, time);
+  function update(time, localSun, dusk, side) {
     const settle = smooth(151.95, 163.6, time);
     // All motion uses the story clock. Pause, a late audio-only exit or a
     // camera change must reproduce exactly the same light and glass angle.
@@ -180,15 +87,124 @@ export function lastLight(vehicle, cabin, maps, lamps) {
       .applyQuaternion(hanging.quaternion)
       .add(hanging.position);
     transmission.value = 0.47 + 0.22 * (1 - side) - 0.31 * dusk;
-    level.value.set(1.39 - 0.66 * dusk, side, 0.046 + 1.12 * lit, dusk);
     rays.value.set(
       -0.093 + 0.206 * settle - localSun.x,
       -0.085 - 0.209 * settle - localSun.y,
       0.71 * smooth(113, 151, time) * (1 - side) * (1 - smooth(159.7, 163.8, time))
     );
+  }
+  return { fragment: spectrumFragment, uniforms: { spectrum: rays, prismPoint: point }, update };
+}
+
+// Each quadrant holds square-root encoded linear light measured on the same
+// triangles as the cabin occlusion map. Direct sunlight and its shadows stay live.
+const fragment = /* glsl */ `
+uniform sampler2D lightFields;
+uniform vec4 eveningLight;
+
+vec3 field(vec2 tile) {
+  vec3 c = texture2D(lightFields, (vAoMapUv + tile) * .5).rgb;
+  return c*c;
+}
+`;
+const spectrumFragment = /* glsl */ `
+uniform vec3 spectrum;
+uniform vec3 prismPoint;
+vec3 keepsakeLight(vec3 local) {
+  #ifdef USE_AOMAP
+  if(spectrum.z<=.001 || local.z<=.35) return vec3(0.);
+  // A soft bundle of dispersed rays from the drop under the heart.
+  vec3 ray = local - prismPoint;
+  vec2 slope = ray.xy/max(.4, ray.z) - spectrum.xy;
+  vec2 q = mat2(.922,-.386,.386,.922)*slope;
+  vec3 bands = (q.y + 1.14*q.x*q.x) * 38. - vec3(.71,.02,-.65);
+  vec3 ribbon = exp(-3.2*bands*bands);
+  float edges = 1.-smoothstep(.016,.099,abs(q.x));
+  float visible = max(0.,texture2D(lightFields,vAoMapUv*.5).a-.2)*1.25;
+  return ribbon * vec3(.99,.88,1.21) * edges * spectrum.z * visible;
+  #else
+  return vec3(0.);
+  #endif
+}
+`;
+const lighting = /* glsl */ `
+  #include <aomap_fragment>
+  #ifdef USE_AOMAP
+    vec3 fill = field(vec2(0.,0.))*.84;
+    vec3 sunPatch = mix(field(vec2(1.,0.)),field(vec2(0.,1.)),eveningLight.y)*.5;
+    vec3 bulbs = field(vec2(1.,1.))*2.;
+    vec3 bounced = fill*mix(vec3(2.09,2.05,1.82),vec3(1.36,1.39,1.82),eveningLight.w);
+    bounced += sunPatch * eveningLight.x;
+    bounced += bulbs * eveningLight.z;
+    bounced += keepsakeLight(cabinPoint);
+    reflectedLight.indirectDiffuse *= .49;
+    reflectedLight.indirectSpecular *= .76;
+    reflectedLight.indirectDiffuse += material.diffuseColor*bounced*(.77+.23*ambientOcclusion);
+  #else
+    reflectedLight.indirectDiffuse += material.diffuseColor*keepsakeLight(cabinPoint);
+  #endif
+`;
+
+export function lastLight(vehicle, cabin, maps, lamps, route) {
+  const { irradiance: atlas, bake } = maps;
+  atlas.flipY = false;
+  atlas.wrapS = atlas.wrapT = T.ClampToEdgeWrapping;
+  atlas.anisotropy = 1;
+  const accent = route.coast ? suncatcher(vehicle) : keepsake(vehicle, cabin, route);
+  const level = { value: new T.Vector4(1, 0.3, 0.07, 0) };
+  const exterior = new Set(),
+    finishes = new Map();
+  vehicle.traverse((o) => {
+    if (o.isMesh && !cabin.parts.includes(o.parent)) exterior.add(o.material);
+  });
+  for (const part of cabin.parts)
+    for (const mesh of part.children) {
+      const source = mesh.material;
+      if (!finishes.has(source)) {
+        // The wooden floor and some brass fittings also occur outside the cabin.
+        const surface = exterior.has(source) ? source.clone() : source;
+        const prepare = source.onBeforeCompile,
+          key = source.customProgramCacheKey();
+        surface.customProgramCacheKey = () => route.id + ':evening:' + key;
+        surface.onBeforeCompile = (shader, renderer) => {
+          prepare.call(surface, shader, renderer);
+          shader.uniforms.lightFields = { value: atlas };
+          shader.uniforms.eveningLight = level;
+          Object.assign(shader.uniforms, accent.uniforms);
+          shader.vertexShader =
+            'varying vec3 cabinPoint;\n' +
+            shader.vertexShader.replace(
+              '#include <begin_vertex>',
+              '#include <begin_vertex>\n cabinPoint=position;'
+            );
+          shader.fragmentShader = shader.fragmentShader
+            .replace(
+              '#include <aomap_pars_fragment>',
+              `#include <aomap_pars_fragment>
+              varying vec3 cabinPoint;
+              #ifdef USE_AOMAP
+              ${fragment}
+              #endif
+              ${accent.fragment}`
+            )
+            .replace('#include <aomap_fragment>', lighting);
+        };
+        finishes.set(source, surface);
+      }
+      mesh.material = finishes.get(source);
+    }
+  const localSun = new T.Vector3(),
+    inverse = new T.Quaternion();
+  return (time, sun, dusk) => {
+    localSun.copy(sun).applyQuaternion(inverse.copy(vehicle.quaternion).invert());
+    const side = smooth(0.064, 0.55, localSun.x);
+    const lit = smooth(135, 163, time) * (route.coast ? 1 : 1 - 0.34 * smooth(159, 168, time));
+    const glow = route.timber ? 1 - 0.66 * smooth(161, 167, time) : 1;
+    level.value.set(1.39 - 0.66 * dusk, side, 0.046 + 1.12 * lit, dusk);
+    accent.update(time, localSun, dusk, side);
     lamps.emissiveIntensity = 0.08 + 2.38 * lit;
     // Keep the original point lights on browsers without DecompressionStream.
-    cabin.lamp.intensity = bake ? 0.047 + 0.209 * lit : 0.25 + 0.73 * lit;
+    cabin.lamp.intensity = (bake ? 0.047 + 0.209 * lit : 0.25 + 0.73 * lit) * glow;
     cabin.bounce.intensity = bake ? 0.206 + 0.118 * lit : 0.5;
   };
 }

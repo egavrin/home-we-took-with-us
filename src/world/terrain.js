@@ -121,8 +121,19 @@ void main(){
   c=mix(c,mix(vec3(.551,.656,.783),vec3(1.183,.958,.816),exposure),snow);
   c*=.81+.38*pattern;
   vec3 sky=mix(vec3(.622,.685,.743),mist,.465+glare*.31);
-  vec3 air=sky+glare*vec3(.199,.083,.013)+warmth*vec3(.036,.012,.0);
+  vec3 air=sky+glare*vec3(.199,.083,.013);
+  float sunset=smoothstep(.15,.994,warmth);
+  vec3 shade=mix(vec3(.408,.406,.479),vec3(.394,.351,.564),mountains);
+  vec3 lightSide=mix(vec3(1.,.638,.328),vec3(.954,.544,.532),mountains);
+  air=mix(air,mix(shade,lightSide,.74*glare),sunset);
+  // The valley loses the direct sun before the snowfields do.
+  float line=mix(39.,184.,sunset);
+  float rose=smoothstep(line-32.,line+26.,snowHeight)*mountains*(.32+.68*exposure);
+  vec3 twilight=c*vec3(.522,.463,.637)+vec3(.094,.071,.168);
+  twilight=mix(twilight,c*vec3(1.31,.642,.499)+vec3(.153,.087,.042),rose);
+  c=mix(c,twilight,sunset);
   float fog=.129+(.748-.294*mountains)*(1.-exp(-dist*.00153));
+  fog-=mountains*sunset*high*.107;
   gl_FragColor=vec4(mix(c,air,fog),1.);
 }`;
 

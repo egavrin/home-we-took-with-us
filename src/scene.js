@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { distance, smooth } from './routes.js';
+import { distance, smooth, STILL } from './routes.js';
 import { firstDissolve, sequence, positionCamera } from './direction.js';
-import { bakeShadows, skyShader, skyVertex } from './world/light.js';
+import { canopyShadows, skyShader, skyVertex } from './world/light.js';
 import { details } from './world/places.js';
 import { ground } from './world/terrain.js';
 import { instances } from './world/growth.js';
@@ -48,8 +48,8 @@ export async function pictures(route) {
         })
       : null,
     load('skyMap', 'scene/' + (route.skyMap ?? (route.id === 'river' ? 'afterlight' : 'skyMap')) + '.webp'),
-    route.coast ? load('irradiance', 'materials/last-light.webp') : null,
-    route.coast ? load('knit', 'materials/knit.webp') : null,
+    load('irradiance', 'materials/last-light.webp'),
+    load('knit', 'materials/knit.webp'),
     load('gneiss', 'materials/gneiss.webp'),
     load('bark', route.id === 'river' ? 'scene/bark.webp' : 'materials/pine.webp'),
     load(route.id, 'personal/' + route.id + '.jpg', true),
@@ -95,7 +95,9 @@ function eveningProbe(route) {
         leaves = [0.19, 0.25, 0.159];
       const c = elevation > ridge ? route.sky : elevation < -0.164 ? earth : leaves;
       const scatter =
-        smooth(0.98, 0.062, Math.abs(elevation)) * (0.51 + 0.44 * brightness) * (elevation > ridge ? 1 : 0.21);
+        smooth(0.98, 0.062, Math.abs(elevation)) *
+        (0.51 + 0.44 * brightness) *
+        (elevation > ridge ? 1 : 0.21);
       for (let i = 0; i < 3; i++) pixels[(y * w + x) * 4 + i] = 255 * (c[i] + (warm[i] - c[i]) * scatter);
       pixels[(y * w + x) * 4 + 3] = 255;
     }
@@ -116,6 +118,7 @@ export function createTrip(renderer, route, maps, compact = false) {
   scene.environment = probe;
   scene.environmentIntensity = 0.859;
   const [az, elev] = route.sun;
+  const [turn, fall, attenuation] = route.dusk;
   const sunDir = vec(Math.sin(az), Math.tan(elev), -Math.cos(az)).normalize();
   const uniforms = {
     seconds: { value: 0 },
@@ -125,7 +128,6 @@ export function createTrip(renderer, route, maps, compact = false) {
     end: { value: route.length },
     roadWidth: { value: route.width },
     sunDir: { value: sunDir },
-    shadowDir: { value: sunDir.clone() },
     treeMatrix: { value: new T.Matrix4() },
     shadows: { value: null },
     contact: { value: null },
@@ -149,7 +151,7 @@ export function createTrip(renderer, route, maps, compact = false) {
   uniforms.reflected = { value: reflection?.texture };
   uniforms.puddles = { value: route.creek ? reflection.texture : null };
 
-  const arch = new T.HemisphereLight(0xfff0da, 0xeed7bc, 1.336);
+  const arch = new T.HemisphereLight(route.timber ? 0xdef2ff : 0xf4e1df, 0xe2bc9f, 1.336);
   const sun = new T.DirectionalLight(route.coast ? 0xffb779 : 0xffd5a4, route.sunlight);
   if (route.coast) {
     arch.color.setHex(0xf6d8d1);
@@ -158,7 +160,14 @@ export function createTrip(renderer, route, maps, compact = false) {
   sun.castShadow = true;
   const resolution = compact ? 1024 : 2048;
   sun.shadow.mapSize.set(resolution, resolution);
-  Object.assign(sun.shadow.camera, { left: -3.71, right: 3.71, bottom: -3.71, top: 3.71, near: 1.9, far: 16.5 });
+  Object.assign(sun.shadow.camera, {
+    left: -3.71,
+    right: 3.71,
+    bottom: -3.71,
+    top: 3.71,
+    near: 1.9,
+    far: 16.5
+  });
   sun.shadow.bias = -0.00012;
   sun.shadow.normalBias = 0.0034;
   // The shadow pass populates this texture just before ground and plants are drawn.
@@ -176,7 +185,7 @@ export function createTrip(renderer, route, maps, compact = false) {
   vegetation[route.id](layout);
   verge(layout);
   finish();
-  const shadow = bakeShadows(renderer, scene, camera, uniforms, compact);
+  const shadow = canopyShadows(renderer, scene, uniforms, compact);
   scene.add(arch, sun, sun.target);
   const vehicle = new T.Group();
   scene.add(vehicle);
@@ -185,10 +194,11 @@ export function createTrip(renderer, route, maps, compact = false) {
   // Integrate the centerline length so rolling distance follows the bend and the grade.
   const length = new Float64Array(route.length + 2);
   for (let i = 1; i < length.length; i++) {
-    length[i] = length[i - 1] + Math.hypot(1, route.path(i) - route.path(i - 1), route.road(i) - route.road(i - 1));
+    length[i] =
+      length[i - 1] + Math.hypot(1, route.path(i) - route.path(i - 1), route.road(i) - route.road(i - 1));
   }
   const cabin = buildCabin(vehicle, materials, maps, route);
-  const evening = route.coast ? lastLight(vehicle, cabin, maps, materials.light) : null;
+  const evening = lastLight(vehicle, cabin, maps, materials.light, route);
   shadeCamper(vehicle, maps.bake, uniforms);
 
   const quad = new T.PlaneGeometry(2, 2);
@@ -264,12 +274,15 @@ export function createTrip(renderer, route, maps, compact = false) {
     const s = distance(t, route),
       x = route.path(s);
     const yaw = Math.atan((route.path(s + 2.5) - route.path(s - 2.5)) / 5);
-    uniforms.seconds.value = Math.min(t, 171.2);
+    // Ease the last ripples, fireflies and lantern swing to rest before the held frame.
+    const time = Math.min(t, STILL);
+    const settling = route.coast ? 0 : Math.max(0, time - 169.8);
+    uniforms.seconds.value = time - (settling * settling) / 2.8;
     scenery?.(uniforms.seconds.value);
     const dusk = smooth(5, 171, t);
     uniforms.warmth.value = dusk;
-    const bearing = az + (route.coast ? 0.101 * dusk : 0);
-    const altitude = elev - (route.coast ? 0.141 : 0.056) * dusk;
+    const bearing = az + turn * dusk;
+    const altitude = elev - fall * dusk;
     sunDir.set(Math.sin(bearing), Math.tan(altitude), -Math.cos(bearing)).normalize();
     vehicle.position.set(x, route.road(s) - 0.008, -s);
     const grade = ((route.road(s + 1.35) - route.road(s - 1.35)) * Math.cos(yaw)) / 2.7;
@@ -281,14 +294,16 @@ export function createTrip(renderer, route, maps, compact = false) {
     roll(T.MathUtils.lerp(length[i], length[i + 1], s - i), Math.atan(2.706 * curve));
     sun.target.position.copy(vehicle.position).y += 1.22;
     sun.position.copy(sun.target.position).addScaledVector(sunDir, 8.48);
-    sun.intensity = route.sunlight * (1 - (route.coast ? 0.716 : 0.161) * dusk);
+    sun.intensity = route.sunlight * (1 - attenuation * dusk);
+    arch.intensity = 1.58 - 0.58 * dusk;
+    scene.environmentIntensity = 0.92 - 0.33 * dusk;
+    evening(uniforms.seconds.value, sunDir, dusk);
     if (route.coast) {
-      arch.intensity = 1.58 - 0.58 * dusk;
-      scene.environmentIntensity = 0.92 - 0.33 * dusk;
-      evening(t, sunDir, dusk);
       sun.color.setRGB(1, 0.493 - 0.21 * dusk, 0.184 - 0.111 * dusk);
+    } else {
+      sun.color.setRGB(1, 0.692 - 0.328 * dusk, 0.426 - 0.289 * dusk);
     }
-    shadow.update?.();
+    shadow.update();
     updateShadow = true;
     const [a, b, weight] = sequence(t, manual, transition, route);
     render(a, t, look);
@@ -304,6 +319,8 @@ export function createTrip(renderer, route, maps, compact = false) {
       uniforms.mixRatio.value = 1 - weight;
       renderer.render(dissolve, camera);
     }
+    // Let the compositor hold the finished picture while the score fades.
+    return t >= STILL && !b && !look?.x && !look?.y;
   }
 
   return {

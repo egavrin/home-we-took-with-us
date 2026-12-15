@@ -2,7 +2,7 @@
 
 **Домик, который взяли с собой** is a quiet, three-minute road story for two people to watch together. Choose a river bend, a pine road, an alpine meadow or the coast at sunset. The same little camper, blanket and soft toys travel with you. Each trip ends on a still frame. The music fades to silence, and the trip stays there until you return to the menu.
 
-[Open the playable demo](https://egavrin.github.io/home-we-took-with-us/) · [Watch the last light in the cabin](https://egavrin.github.io/home-we-took-with-us/sunset-preview.mp4) · [Look inside the camper](stills/sunset-room.jpg)
+[Open the playable demo](https://egavrin.github.io/home-we-took-with-us/) · [Watch the three new endings](https://egavrin.github.io/home-we-took-with-us/evenings.mp4) · [Watch the last light in the cabin](https://egavrin.github.io/home-we-took-with-us/sunset-preview.mp4) · [Look inside the camper](stills/sunset-room.jpg)
 
 ![The camper follows the last bend toward the lighthouse at sunset](stills/sunset-follow.jpg)
 
@@ -17,6 +17,7 @@ Move the pointer or tap the picture to reveal the parent controls. The headphone
 | [Along the river](stills/river.jpg) | [Through the pines](stills/forest.jpg) | [Across the meadows](stills/lake.jpg) | [Along the coast](stills/sunset.jpg) |
 | --- | --- | --- | --- |
 | ![Willow bank](stills/river-park.jpg) | ![Woodland clearing](stills/forest-park.jpg) | ![Lake shore](stills/lake-park.jpg) | ![Lighthouse at sunset](stills/sunset-park.jpg) |
+| ![Light on a paper boat](stills/river-room.jpg) | ![Three glowing stars](stills/forest-room.jpg) | ![The balloon lantern](stills/lake-room.jpg) | ![A rainbow from the glass heart](stills/sunset-room.jpg) |
 
 ## Run the editable project
 
@@ -32,9 +33,9 @@ On macOS, double-click **Start.command**. On Windows, run `py -3 launch.py`. The
 
 The automatic camera starts high and moves in behind the camper. The film alternates between the steady passenger seat and exterior tracking shots. You can stay in a favourite view, even while paused. Choose **Кино** to return to the edited sequence.
 
-- **Вдоль реки** follows a willow bank. A red train crosses the iron bridge before the camper passes under its stone arch.
-- **Через сосновый лес** goes from late snow and wet gravel to a timber crossing beside a cascade. The road ends in sunlight among wildflowers.
-- **К озеру через луга** passes hay bales, chalets and a balloon. A sailboat crosses the view from the meadow above the lake.
+- **Вдоль реки** follows a willow bank. A red train crosses the iron bridge before the camper passes under its stone arch. A path of gold on the river breaks into ripples around a [paper boat on the blanket](stills/river-room.jpg).
+- **Через сосновый лес** goes from late snow and wet gravel to a timber crossing beside a cascade. In a clearing, fireflies rise from the wildflowers. Three of them settle on the [stars sewn on the unicorn](stills/forest-room.jpg).
+- **К озеру через луга** passes hay bales, chalets and a balloon. A sailboat crosses the pink reflection of the mountains. Inside, a [little balloon lantern](stills/lake-room.jpg) shines a crescent and stars onto the blanket.
 - **Вдоль заката** follows the coast past windswept pines. A sailboat crosses the reflection of the sun. Gulls glide across the bay. After the van parks, a glass heart in the windshield casts a rainbow across the unicorn and blanket. The reading lamps come on. The last view frames the camper and lighthouse together.
 
 ## Parent controls
@@ -68,10 +69,12 @@ Use a separate local copy outside any public repository. Close and reopen the lo
 
 The Three.js scene renders the journey in real time. [Camera direction](src/direction.js) defines the sequence and the paths of the cameras. Each definition in [routes.js](src/routes.js) sets the road, terrain, light, water and stopping place. Each trip has 15 seconds of departure, 90 seconds of travel, 45 seconds of progressively slower approach and 30 seconds parked. A single audio clock drives the camera and wheel travel. Screen updates stop at the end. The [river preview](preview.mp4) and [sunset preview](sunset-preview.mp4) use frames captured from this renderer. The illustrated route cards are separate from the 3D scenes.
 
-### V5 · Last light
+### V6 · The light we brought inside
 
-Choose **Вдоль заката** and leave the camera on **Кино**. The [view inside the camper](stills/sunset-room.jpg) begins at 2:33. The camera, music and narration use the same timing as the previous edition.
+Leave the camera on **Кино** for the [three new endings](evenings.mp4). At 2:30 the camper stops. At 2:40 the view moves inside. The [fourth trip](stills/sunset-room.jpg) still shows the rainbow from the glass heart at 2:33 and ends by the lighthouse.
 
-The [cabin lighting](src/camper/last-light.js) combines four precomputed light maps with moving sunlight. One texture holds skylight, two sun angles, light from the lamps and a mask for surfaces that face the prism. The renderer moves the colored light across those surfaces with the story clock. The other routes skip both new textures. On browsers without `DecompressionStream`, the point lights still work, but the rainbow and baked light are absent.
+The [tree shadows](src/world/light.js) follow the sun as it sets. The [cabin](src/camper/last-light.js) uses one texture for skylight, two sun angles, reading lamps and a mask for the prism. The [boat and lantern](src/camper/keepsakes.js) and the [fireflies](src/world/fireflies.js) use the same clock as the camera. The last 8.8 seconds hold the picture while the piano fades. You can still change the view.
+
+Browsers without `DecompressionStream` use point lights. They can show the boat, fireflies and lantern, but they omit baked lighting and the coastal rainbow.
 
 See [credits, source links and licenses](CREDITS.md).

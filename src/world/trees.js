@@ -37,6 +37,7 @@ function crown(b, p, size, color, close, compact) {
 
 function broadleaf(r, variant, close, compact) {
   const b = new Growth(r);
+  const shade = new Growth(randomStream(31 + variant));
   const birch = variant === 1;
   const h = 10 + r() * 3.4;
   const trunk = birch ? [1.735, 1.665, 1.612] : [0.86, 0.79, 0.729];
@@ -57,13 +58,9 @@ function broadleaf(r, variant, close, compact) {
     point(lean, h * 0.904, -0.122)
   ];
   const thick = birch ? 0.73 : 1;
-  b.stem(
-    centers,
-    [0.61, 0.368, 0.329, 0.205, 0.135, 0.049].map((v) => v * thick),
-    trunk,
-    1,
-    close ? 10 : 5
-  );
+  const radii = [0.61, 0.368, 0.329, 0.205, 0.135, 0.049].map((v) => v * thick);
+  b.stem(centers, radii, trunk, 1, close ? 10 : 5);
+  shade.stem(centers, radii, trunk, 1, 4);
   const count = close ? 11 : 7;
   for (let i = 0; i < count; i++) {
     const a = i * 2.399 + r() * 0.38;
@@ -85,10 +82,15 @@ function broadleaf(r, variant, close, compact) {
       const center = top
         .clone()
         .add(radial(k === 0 ? 0 : radius * 0.89, (r() - 0.45) * radius * 1.24, a + (k === 1 ? -1.54 : 1.53)));
-      const size = point(radius * (0.78 + 0.3 * r()), radius * (birch ? 1.26 : 0.636 + 0.279 * r()), radius * 0.84);
+      const size = point(
+        radius * (0.78 + 0.3 * r()),
+        radius * (birch ? 1.26 : 0.636 + 0.279 * r()),
+        radius * 0.84
+      );
       const color = tint(c, 0.87 + 0.27 * r());
       if (k) b.stem([p0, center], [0.063, 0.01], trunk, 1, 4);
       crown(b, center, size, color, close, compact);
+      shade.blob(center, size, color, 2, 5, 3);
     }
   }
   if (close) {
@@ -97,11 +99,12 @@ function broadleaf(r, variant, close, compact) {
       b.stem([centers[1], radial(0.36, 0.17, a), radial(0.79, -0.08, a)], [0.18, 0.117, 0.037], trunk, 1, 5);
     }
   }
-  return b.finish();
+  return b.finish(shade);
 }
 
 function willow(r, compact) {
   const b = new Growth(r);
+  const shade = new Growth(randomStream(51));
   const h = 9.85 + r() * 1.34;
   const c = [0.477, 0.571, 0.233];
   const bark = [0.774, 0.735, 0.68];
@@ -113,7 +116,9 @@ function willow(r, compact) {
     point(0.96, 4.78, 0.036),
     point(0.69, h * 0.737, 0.312)
   ];
-  b.stem(trunk, [0.704, 0.514, 0.433, 0.353, 0.236, 0.093], bark, 1, 14);
+  const radii = [0.704, 0.514, 0.433, 0.353, 0.236, 0.093];
+  b.stem(trunk, radii, bark, 1, 14);
+  shade.stem(trunk, radii, bark, 1, 5);
   for (let i = 0; i < 7; i++) {
     const a = i * 2.4;
     b.stem([trunk[1], radial(0.62, 0.152, a), radial(0.855, -0.073, a)], [0.21, 0.136, 0.037], bark, 1, 6);
@@ -133,6 +138,7 @@ function willow(r, compact) {
       const size = point(1.11 + r() * 0.66, 1.274 + 0.53 * r(), 1.183 + r() * 0.713);
       if (j) b.stem([p1, p2, branch], [0.096, 0.061, 0.021], bark, 1, 6);
       b.blob(branch, size, tint(color, 0.873), 2, 7, 5, 0.297);
+      shade.blob(branch, size, color, 2, 5, 3);
       leaves(b, branch, size, color, compact ? 22 : 47, 0.247);
       const strings = compact ? 5 : 11;
       for (let k = 0; k < strings; k++) {
@@ -140,6 +146,8 @@ function willow(r, compact) {
         const span = 1.077 + 0.777 * r();
         const length = 2.16 + 3.592 * r();
         const bottom = Math.max(2.42 + r() * 0.89, branch.y - length);
+        if (k % 3 === 0)
+          shade.leaf(branch, radial(span, bottom - branch.y, angle), radial(0.35, 0, angle + 1.57), color);
         const hue = tint(color, 0.725 + r() * 0.437);
         const count = compact ? 9 : 16;
         const stem = [];
@@ -178,7 +186,7 @@ function willow(r, compact) {
       }
     }
   }
-  return b.finish();
+  return b.finish(shade);
 }
 
 function distantCopse(r, k) {

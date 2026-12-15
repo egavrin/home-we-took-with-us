@@ -1,27 +1,13 @@
 import * as T from '../../vendor/three.module.min.js';
 
-export const groundShadow = /* glsl */ `
-uniform vec3 shadowDir;
-uniform float end;
-vec2 shadowUV(vec3 p){
-  vec2 ground=p.xz-shadowDir.xz*p.y/shadowDir.y;
-  return vec2((ground.x+66.)/124.,(-ground.y+62.)/(end+121.));
-}
-`;
-
-export const shadowCoordinates =
-  groundShadow +
-  /* glsl */ `
-uniform float coast;
+export const shadowCoordinates = /* glsl */ `
 uniform mat4 treeMatrix;
 uniform sampler2D shadows;
 vec3 shadowCoordinatesFor(vec3 p){
-  if(coast>.5) return (treeMatrix*vec4(p,1.)).xyz*.5+.5;
-  return vec3(shadowUV(p),.5);
+  return (treeMatrix*vec4(p,1.)).xyz*.5+.5;
 }
 float treeShade(vec3 uv, float blur){
   vec2 hit=textureLod(shadows,uv.xy,blur).rg;
-  if(coast<.5) return hit.r;
   // Coverage and premultiplied blocker depth share a mip so distant trees
   // behind the receiver cannot cast their shadows towards the light.
   float occluder=hit.g/max(hit.r,.001);
@@ -35,16 +21,14 @@ export const atmosphere =
   shadowCoordinates +
   /* glsl */ `
 uniform vec3 mist, sunDir;
-uniform float density, warmth, timber;
+uniform float density, warmth, timber, mountains, coast, end;
 uniform sampler2D noise;
 vec3 medium(vec3 col, vec3 world){
   vec3 ray=world-cameraPosition;
   float d=length(ray);
   float glare=pow(max(0.,dot(ray/d,sunDir)),14.);
   float veil=(1.-exp(-d*density*mix(.68,1.23,glare)));
-  vec3 air=mist+vec3(.125,.061,.018)*glare+vec3(.034,.009,-.016)*warmth;
-  vec3 base=col*mix(vec3(1.),vec3(1.031,.941,.907),warmth);
-  base+=vec3(.042,.023,.009)*glare*(.38+.62*min(1.,d*.04));
+  vec3 air,base;
   if(coast>.5){
     float seaAir=pow(max(0.,dot(ray/d,sunDir)),3.);
     vec3 twilight=mix(vec3(.594,.624,.719),vec3(.421,.368,.544),warmth);
@@ -63,25 +47,41 @@ vec3 medium(vec3 col, vec3 world){
     air=mix(air,twilight,.32*smoothstep(164.,620.,d));
     return mix(base,air,min(.984,veil));
   }
+  float evening=smoothstep(.22,1.,warmth);
+  float toward=pow(max(0.,dot(ray/d,sunDir)),3.);
   if(timber>0.){
-    vec2 a=shadowUV(cameraPosition);
-    vec2 endUV=shadowUV(cameraPosition+ray*min(58./d,1.));
+    // Accumulate light through clear stretches of the view ray between the pines.
+    vec3 a=shadowCoordinatesFor(cameraPosition);
+    vec3 b=shadowCoordinatesFor(cameraPosition+ray*min(57./d,1.));
     float lanes=0.;
-    for(int i=1;i<=5;i++){
-      float shade=textureLod(shadows,mix(a,endUV,float(i)*.163),3.24).r;
-      lanes+=1.-shade;
-    }
-    float gold=smoothstep(.22,.91,dot(normalize(ray),sunDir));
-    base+=vec3(.184,.133,.046)*gold*lanes*.2*smoothstep(2.,43.,d);
-    base+=vec3(.047,.048,.027)*smoothstep(4.,56.,d);
-    float blueHour=(1.-smoothstep(36.,176.,-cameraPosition.z));
-    air=mix(air,vec3(.729,.821,.91),blueHour*.91);
-    base=mix(base,base*vec3(.868,.941,1.083)+vec3(.0,.017,.041),blueHour);
-    veil+=blueHour*.176*(1.-exp(-d*.038));
+    for(int i=1;i<=5;i++) lanes+=1.-treeShade(mix(a,b,float(i)*.163),2.79);
+    float frost=1.-smoothstep(36.,176.,-cameraPosition.z);
+    float depth=1.-exp(-d*.054);
+    float rays=lanes*.2*depth*(.09+.91*toward)*(1.-.86*frost);
+    air=mix(vec3(.476,.626,.631),vec3(.333,.446,.519),evening);
+    air=mix(air,vec3(.97,.721,.406),.79*toward);
+    base=col*mix(vec3(.962,1.,.956),vec3(.574,.626,.72),evening);
+    base+=vec3(.022,.031,.048)*evening+vec3(.423,.264,.063)*rays;
+    base+=vec3(.073,.066,.029)*depth*(1.-frost);
+    air=mix(air,vec3(.714,.827,.936),frost);
+    base=mix(base,col*vec3(.792,.893,1.057)+vec3(.011,.026,.067),frost);
+    veil+=frost*.152*depth;
+  }else{
+    // At the river the low haze stays gold. The valley falls into violet shadow.
+    vec3 shadow=mix(vec3(.764,.607,.596),vec3(.671,.572,.736),mountains);
+    vec3 low=mix(vec3(.973,.568,.293),vec3(.964,.588,.579),mountains);
+    vec3 high=mix(vec3(.42,.414,.503),vec3(.399,.394,.596),mountains);
+    float nearGround=exp(-.094*max(0.,world.y-2.-mountains*7.));
+    float airlight=(1.-exp(-.017*d))*nearGround;
+    air=mix(mist,high,evening);
+    air=mix(air,mix(vec3(1.,.839,.609),low,evening),toward*.93);
+    base=col*mix(vec3(.969,.962,.918),shadow,evening);
+    base+=mix(vec3(.022,.013,.028),vec3(.034,.016,.051),mountains)*evening;
+    base+=vec3(.113,.052,.014)*glare*(.29+.71*min(1.,d*.04));
+    base+=vec3(.121,.065,.016)*toward*airlight;
+    veil+=airlight*(.084+.125*evening)*(1.-veil);
+    air=mix(air,mix(vec3(.48,.584,.669),high,evening),.53*smoothstep(121.,534.,d));
   }
-  // Distant trees and the base of the mountains share the same blue shadow.
-  float distanceBlue=(1.-timber)*smoothstep(134.,523.,d);
-  air=mix(air,vec3(.485,.578,.624)+vec3(.115,.073,.014)*glare,distanceBlue*.794);
   return mix(base,air,min(.992,veil));
 }
 float spring(vec3 p){
@@ -104,7 +104,7 @@ void main(){
 }`;
 
 // The windscreen and the main camera see the same cloud layer and sun.
-export const marineSky = /* glsl */ `
+const skyLight = /* glsl */ `
 uniform sampler2D skyMap;
 uniform vec3 sunDir;
 uniform float warmth, seconds;
@@ -140,14 +140,12 @@ vec3 evening(vec3 ray, float alt, float d, float sun){
   return mix(low,light,smoothstep(-.025,.001,ray.y));
 }`;
 
-export const skyShader =
-  marineSky +
+export const skyColour =
+  skyLight +
   /* glsl */ `
-varying vec3 direction;
 uniform vec3 blue, mist;
 uniform float timber, mountains, coast;
-void main(){
-  vec3 ray=normalize(direction);
+vec3 daylight(vec3 ray){
   float up=max(0.,ray.y);
   float sun=max(0.,dot(ray,sunDir));
   float d=length(ray-sunDir);
@@ -157,39 +155,59 @@ void main(){
   // The sky survey supplies cloud shapes. The sun and changing colours follow the route.
   float heading=atan(ray.x,-ray.z)-atan(sunDir.x,-sunDir.z);
   float lat=asin(min(1.,up))*.63661977;
-  if(coast>.5){
-    gl_FragColor=vec4(evening(ray,lat,d,sun),1.);
-    return;
-  }
+  if(coast>.5) return evening(ray,lat,d,sun);
+  float dusk=smoothstep(.12,1.,warmth);
+  float scatter=pow(sun,4.);
   if(mountains+timber<.01){
     vec2 uv=vec2(.601+heading*.15915494+seconds*.000025,min(.993,.062+lat*.807));
     vec3 silk=texture2D(skyMap,uv).rgb;
     float gap=.18+smoothstep(.225,.624,silk.r)*.81;
-    vec3 sky=silk*mix(vec3(1.09,1.015,.996),vec3(1.142,1.025,.948),warmth);
-    sky+=vec3(.183,.092,.032)*exp(-6.3*d);
+    vec3 pearl=mix(vec3(.32,.331,.491),vec3(1.05,.617,.342),smoothstep(.42,.94,silk.r));
+    vec3 sky=mix(silk*vec3(1.09,1.015,.996),pearl+.327*(silk-.67),dusk*.82);
+    vec3 gold=mix(vec3(.456,.409,.528),vec3(1.,.586,.256),scatter);
+    clear=mix(clear,mix(gold,vec3(.176,.277,.488),1.-exp(-4.3*up)),dusk*.89);
     clear=mix(clear,sky,(.77+.076*gap)*smoothstep(.0,.118,lat));
-    clear+=vec3(.089,.035,.01)*pow(sun,9.);
-    clear+=vec3(.201,.132,.061)*exp(-8.14*d)+vec3(.215,.154,.104)*exp(-26.*d);
-    clear=mix(clear,vec3(1.,.992,.886),1.-smoothstep(.0139,.0166,d));
+    clear+=vec3(.14,.059,.009)*pow(sun,9.);
+    clear+=vec3(.244,.139,.034)*exp(-6.3*d)+vec3(.314,.199,.067)*exp(-22.*d);
   }else{
     vec2 uv=vec2(heading*.15915494+.491+seconds*.000046,min(.994,.012+lat*1.14));
     vec3 clouds=texture2D(skyMap,uv).rgb;
     float pale=clouds.r+.24*(clouds.g-clouds.b);
     float layer=smoothstep(.562,.826,pale+.069*smoothstep(.075,.306,lat));
-    float rim=smoothstep(.815,.984,clouds.r);
-    vec3 grey=mix(vec3(.689,.736,.838),vec3(.856,.697,.65),.23+.6*warmth);
-    vec3 pearl=mix(grey,vec3(1.,.959,.86),rim);
+    float rim=smoothstep(.78,.97,clouds.r);
+    vec3 late=mix(vec3(.469,.537,.709),vec3(.444,.393,.621),mountains);
+    vec3 blush=mix(vec3(.988,.76,.421),vec3(1.06,.596,.526),mountains);
+    vec3 high=mix(blue,mix(vec3(.198,.326,.539),vec3(.202,.208,.465),mountains),dusk);
+    vec3 low=mix(horizon,mix(late,blush,.29+.71*scatter),dusk);
+    clear=mix(low,high,1.-exp(-4.72*up));
+    vec3 grey=mix(vec3(.728,.729,.795),late+.161*scatter,dusk);
+    vec3 pearl=mix(grey,mix(vec3(1.,.959,.86),blush,dusk),rim);
     float body=layer*smoothstep(.016,.052,lat)*(1.-smoothstep(.375,.459,lat));
-    clear=mix(clear,pearl,.817*body);
-    clear=mix(clear,clouds*vec3(1.047,1.012,.979),.26*smoothstep(.013,.079,up)*(1.-smoothstep(.53,.69,up)));
-    clear+=vec3(.052,.025,.001)*pow(sun,9.);
-    clear+=vec3(.197,.097,.027)*exp(-6.02*d)+vec3(.178,.133,.094)*exp(-29.*d);
-    clear=mix(clear,vec3(1.,1.,.936),1.-smoothstep(.0139,.0166,d));
+    clear=mix(clear,pearl,.815*body);
+    clear+=.237*(clouds-vec3(.59,.66,.76))*smoothstep(.013,.079,up)*(1.-smoothstep(.53,.69,up));
+    clear+=vec3(.134,.073,.035)*pow(sun,8.);
+    clear+=vec3(.223,.092,.03)*exp(-5.43*d)+vec3(.339,.231,.083)*exp(-21.*d);
+    if(mountains>.5){
+      // The unlit edge of the crescent faces away from the setting sun.
+      vec3 moon=normalize(vec3(.777,.214,-.631));
+      vec3 dark=normalize(moon+normalize(moon-sunDir)*.0087);
+      float crescent=(1.-smoothstep(.0139,.0158,length(ray-moon)))*smoothstep(.0138,.0157,length(ray-dark));
+      clear=mix(clear,vec3(1.,.959,.823),crescent*smoothstep(.55,.93,warmth)*(.96-.45*body));
+    }
   }
+  clear=mix(clear,vec3(1.,.987,.84),step(0.,cameraPosition.y)*(1.-smoothstep(.0162,.0183,d)));
   clear=mix(mist,clear,smoothstep(-.05,.026,ray.y));
   float cold=timber*(1.-smoothstep(42.,176.,-cameraPosition.z));
   clear=mix(clear,vec3(.747,.837,.921),cold*.954);
-  gl_FragColor=vec4(clear,1.);
+  return clear;
+}`;
+
+export const skyShader =
+  skyColour +
+  /* glsl */ `
+varying vec3 direction;
+void main(){
+  gl_FragColor=vec4(daylight(normalize(direction)),1.);
 }`;
 
 export const groundVertex = /* glsl */ `
@@ -236,8 +254,8 @@ float sunBlocked(vec3 pos){
     float d=unpackRGBAToDepth(texture2D(camperMap,q.xy+disc*radius));
     mask+=step(d,z);
   }
-  float softness=coast*smoothstep(3.,17.,length(xy))*(.64+.36*warmth);
-  return mask*.125*(1.-softness)*(1.-.41*coast*warmth);
+  float softness=smoothstep(3.,17.,length(xy))*(.64+.36*warmth);
+  return mask*.125*(1.-softness)*(1.-.41*warmth);
 }
 `;
 
@@ -246,7 +264,6 @@ export const groundShader =
   camperShadow +
   /* glsl */ `
 uniform sampler2D ground,gravel,earth,moss,contact,puddles,pasture,hay;
-uniform float mountains;
 varying vec4 ndc;
 uniform vec3 grass;
 uniform float roadWidth, waterline;
@@ -362,7 +379,7 @@ void main(){
 export const waterShader = /* glsl */ `
 uniform sampler2D reflected,noise;
 uniform vec3 sunDir,waterColor;
-uniform float seconds,warmth,coast;
+uniform float seconds,warmth,coast,mountains,timber;
 varying vec3 world;
 varying vec4 clip;
 void main(){
@@ -417,16 +434,32 @@ void main(){
     gl_FragColor=vec4(seaColor,1.);
     return;
   }
-  float beam=exp(-19.*sun);
-  float sparkle=smoothstep(.127,.35,n+.64*m+.18*u);
-  color+=vec3(.99,.652,.29)*beam*(.17+.97*sparkle)*(.72+.28*smoothstep(.0,.161,h));
-  color+=vec3(.048,.019,.009)*warmth;
+  if(timber>0.) {
+    color+=vec3(.238,.127,.072)*exp(-19.*sun);
+  }else{
+    // The lee of the bank is calm. Long, low wave fronts break up the reflection.
+    vec2 wind=normalize(sunDir.xz);
+    vec2 along=vec2(dot(world.xz,vec2(wind.y,-wind.x)),dot(world.xz,wind));
+    float chop=texture2D(noise,along*vec2(.041,.213)-pan*.86).g-.49;
+    float small=sin(along.y*3.1+chop*3.4+seconds*.67+n*2.9);
+    float swell=.77*n+.44*m+.61*chop+.114*small*(1.-smoothstep(.32,2.4,fwidth(along.y)));
+    float crest=smoothstep(-.012,.309,swell);
+    float spread=.028+.09*h+.032*abs(swell);
+    float band=exp(-sun*sun/(spread*spread));
+    float fringe=exp(-10.*sun);
+    vec3 shade=mix(vec3(.229,.288,.335),vec3(.164,.244,.402),mountains);
+    vec3 blaze=mix(vec3(1.,.633,.194),vec3(1.,.598,.424),mountains);
+    vec3 below=mix(waterColor,shade,warmth);
+    color=mix(mirror,below,.186+.458*smoothstep(.019,.426,h));
+    color+=vec3(.095,.106,.114)*swell;
+    color+=blaze*(fringe*(.073+.281*crest)+band*(.08+1.062*crest));
+    color+=vec3(.111,.036,.009)*warmth*exp(-3.17*sun);
+  }
   gl_FragColor=vec4(color,1.);
 }`;
 
-// The coastal sun drops almost to the sea. Use an orthographic light view
-// around the van so the projection remains stable even at grazing angles.
-function coastalShadows(renderer, scene, uniforms, compact) {
+// A small orthographic light view follows the van and the descending sun.
+export function canopyShadows(renderer, scene, uniforms, compact) {
   const width = compact ? 768 : 1536;
   const map = new T.WebGLRenderTarget(width, width / 4, {
     format: T.RGFormat,
@@ -478,55 +511,4 @@ function coastalShadows(renderer, scene, uniforms, compact) {
       map.dispose();
     }
   };
-}
-
-// The other routes can reuse a single, full-length silhouette atlas.
-export function bakeShadows(renderer, scene, camera, uniforms, compact) {
-  if (uniforms.coast.value) return coastalShadows(renderer, scene, uniforms, compact);
-  const max = renderer.capabilities.maxTextureSize;
-  const atlas = new T.WebGLRenderTarget(compact ? 768 : 1536, Math.min(compact ? 3072 : 6144, max), {
-    format: T.RedFormat,
-    depthBuffer: false,
-    generateMipmaps: true,
-    minFilter: T.LinearMipmapLinearFilter
-  });
-  const shader = new T.ShaderMaterial({
-    uniforms,
-    depthTest: false,
-    depthWrite: false,
-    side: T.DoubleSide,
-    vertexShader:
-      groundShadow +
-      `
-      void main(){
-        vec3 p=position;
-        #ifdef USE_INSTANCING
-          p=(instanceMatrix*vec4(p,1.)).xyz;
-        #endif
-        p=(modelMatrix*vec4(p,1.)).xyz;
-        vec2 uv=shadowUV(p);
-        gl_Position=vec4(uv*2.-1.,0.,1.);
-      }`,
-    fragmentShader: 'void main(){gl_FragColor=vec4(1.);}'
-  });
-  const casters = [];
-  scene.traverse((o) => {
-    if (o.isMesh && o.layers.isEnabled(2)) {
-      casters.push([o, o.frustumCulled]);
-      o.frustumCulled = false;
-    }
-  });
-  camera.layers.set(2);
-  scene.overrideMaterial = shader;
-  renderer.setRenderTarget(atlas);
-  renderer.setClearColor(0x000000, 1);
-  renderer.clear();
-  renderer.render(scene, camera);
-  renderer.setRenderTarget(null);
-  camera.layers.set(0);
-  scene.overrideMaterial = null;
-  for (const [o, cull] of casters) o.frustumCulled = cull;
-  shader.dispose();
-  uniforms.shadows.value = atlas.texture;
-  return atlas;
 }

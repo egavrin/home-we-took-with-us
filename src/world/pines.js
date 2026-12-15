@@ -15,7 +15,13 @@ function bough(b, base, a, len, curve, color, detail) {
   }
   const span = 0.18 + r() * 0.092;
   if (detail)
-    b.stem([base, node(0.6, 0.015, -0.026), node(0.91, 0, 0.0)], [0.056, 0.032, 0.011], [1.05, 0.828, 0.689], 1, 4);
+    b.stem(
+      [base, node(0.6, 0.015, -0.026), node(0.91, 0, 0.0)],
+      [0.056, 0.032, 0.011],
+      [1.05, 0.828, 0.689],
+      1,
+      4
+    );
   const rows = detail ? 8 : 5,
     n = detail ? 6 : 4,
     twist = r() * tau;
@@ -51,6 +57,7 @@ function bough(b, base, a, len, curve, color, detail) {
 
 function conifer(r, k, detail, compact) {
   const b = new Growth(r);
+  const shade = new Growth(r);
   const young = k === 3,
     open = k === 0 || k === 1;
   const color = [
@@ -67,13 +74,10 @@ function conifer(r, k, detail, compact) {
   const trunk = (t) => point(lean * t * (1.38 - 0.38 * t), height * t, 0.144 * Math.sin(t * 6.37));
   const levels = [-0.028, 0.019, 0.081, 0.237, 0.443, 0.625, 0.821, 1];
   const scale = young ? 0.537 : 0.86 + 0.304 * r();
-  b.stem(
-    levels.map(trunk),
-    [0.684, 0.456, 0.397, 0.355, 0.281, 0.187, 0.113, 0.016].map((v) => v * scale),
-    bark,
-    1,
-    detail ? 10 : 5
-  );
+  const radii = [0.684, 0.456, 0.397, 0.355, 0.281, 0.187, 0.113, 0.016].map((v) => v * scale);
+  const spine = levels.map(trunk);
+  b.stem(spine, radii, bark, 1, detail ? 10 : 5);
+  shade.stem(spine, radii, bark, 1, 4);
   if (detail) {
     for (let i = 0; i < 5; i++) {
       const a = i * 2.399;
@@ -102,9 +106,14 @@ function conifer(r, k, detail, compact) {
     const span = 0.812 + 0.198 * Math.sin(t * 4.28) + 0.157 * r();
     const length = width * span * (0.673 + 0.573 * r()) * (1 - Math.pow(t, open ? 2.56 : 1.13)) + 0.08;
     const c = tint(color, (0.816 + 0.326 * t) * (0.81 + 0.415 * r()));
-    bough(b, trunk(canopy + t * (1 - canopy)), a, length, -0.409 + 0.178 * r() + 0.193 * t, c, detail && !compact);
+    const root = trunk(canopy + t * (1 - canopy));
+    const slope = -0.409 + 0.178 * r() + 0.193 * t;
+    bough(b, root, a, length, slope, c, detail && !compact);
+    const branch = radial(length, length * (slope + 0.22), a);
+    shade.leaf(root, branch, radial(length * 0.28, 0, a + 1.57), c);
+    shade.leaf(root, branch, point(0, length * 0.21, 0), c);
   }
-  return b.finish();
+  return b.finish(shade);
 }
 
 // Irregular rings keep the silhouette of the distant forest broken even when seen in reflection.
@@ -123,7 +132,13 @@ function farPine(r, k) {
       const shape = radius * (1 - t ** 1.21) * ((i % 2 ? 0.921 : 1.237) + 1.08 * (r() - 0.5));
       const height = h * (base + (1 - base) * t) + (r() - 0.57) * 2.281;
       const p = radial(shape, height, a);
-      const v = b.vertex(p, tint(crown, (i % 2 ? 0.79 : 1.03) * (0.726 + 0.452 * r() + t * 0.278)), 6, t, j / n);
+      const v = b.vertex(
+        p,
+        tint(crown, (i % 2 ? 0.79 : 1.03) * (0.726 + 0.452 * r() + t * 0.278)),
+        6,
+        t,
+        j / n
+      );
       if (i && j) b.strip(v - n - 2, v - 1, v - n - 1, v);
     }
   return b.finish();
@@ -210,9 +225,7 @@ function shorePine(r, compact) {
       );
     }
   }
-  const geometry = b.finish();
-  geometry.userData.shadowHull = shade.finish();
-  return geometry;
+  return b.finish(shade);
 }
 
 export function coastline({ route, distribute, compact }) {

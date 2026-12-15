@@ -1,5 +1,5 @@
 import { Vector3 } from '../vendor/three.module.min.js';
-import { DURATION, smooth } from './routes.js';
+import { DURATION, STILL, smooth } from './routes.js';
 
 // First frame of the dissolve, incoming camera and overlap in seconds.
 // Both cameras follow the same moving vehicle throughout each dissolve.
@@ -15,7 +15,7 @@ const edit = [
   [116, 'arrival', 1.85],
   [132, 'seat', 1.95],
   [153, 'bank', 2.15],
-  [164, 'room', 2.34]
+  [160.4, 'room', 2.34]
 ];
 
 export const firstDissolve = edit[0][0];
@@ -64,12 +64,23 @@ export function positionCamera(camera, shot, t, route, van) {
     return place(local(0.053, 1.726, -0.875), local(0.159 + u * 0.065 + bay, 1.61, -2.16), 52.5);
   }
   if (shot === 'room') {
-    const u = smooth(162.1, 171.2, t);
-    return place(
-      local(-0.026 + u * 0.094, 1.676 - u * 0.028, -0.656 + 0.409 * u),
-      local(0.158 - u * 0.088, 1.473 - u * 0.035, 1.535),
-      53 - u * 3.93
-    );
+    const u = smooth(route.coast ? 162.1 : 160.4, STILL, t);
+    if (route.coast)
+      return place(
+        local(-0.026 + u * 0.094, 1.676 - u * 0.028, -0.656 + 0.409 * u),
+        local(0.158 - u * 0.088, 1.473 - u * 0.035, 1.535),
+        53 - u * 3.93
+      );
+    // The paper boat sits low, the fireflies land close, the balloon needs room above it.
+    const finish = (eye, goal, lens) =>
+      place(
+        local(-0.026, 1.676, -0.656).lerp(eye, u),
+        local(0.158, 1.473, 1.535).lerp(goal, u),
+        53 + (lens - 53) * u
+      );
+    if (wood) return finish(local(0.046, 1.536, 0.113), local(-0.105, 1.362, 1.386), 38.5);
+    if (meadow) return finish(local(0.155, 1.689, -0.19), local(-0.179, 1.463, 1.342), 45.4);
+    return finish(local(0.241, 1.643, -0.172), local(-0.022, 1.336, 1.39), 44.6);
   }
   if (shot === 'wide') {
     const back = wood ? 20.9 : 23.8;
@@ -91,7 +102,11 @@ export function positionCamera(camera, shot, t, route, van) {
     }
     if (shot === 'pass') {
       const u = smooth(19, 42, t);
-      return place(road(-9.1, 2.42 - 0.85 * u, -19.11 + 24.7 * u), offset(0.34, 1.44, -0.95), 31.7 + 7.01 * u);
+      return place(
+        road(-9.1, 2.42 - 0.85 * u, -19.11 + 24.7 * u),
+        offset(0.34, 1.44, -0.95),
+        31.7 + 7.01 * u
+      );
     }
     if (shot === 'valley') {
       const u = smooth(34, 57, t);
@@ -133,7 +148,7 @@ export function positionCamera(camera, shot, t, route, van) {
         39.9 - 3.47 * u
       );
     }
-    const u = smooth(161, 171.2, t);
+    const u = smooth(161, STILL, t);
     return place(
       offset(-3.1 + 0.98 * u, 3.52 - 0.83 * u, 12.84 - 2.19 * u),
       offset(5.01 - 0.78 * u, 1.54, -1.49),
@@ -225,15 +240,26 @@ export function positionCamera(camera, shot, t, route, van) {
   }
   if (shot === 'arrival') {
     const u = smooth(110.7, 138, t);
-    if (wood) return place(road(-0.38 - 17.82 * u, 4.76 + 3.27 * u, 12 + 6.6 * u), road(1.18, 1.39, -3.22), 35.9);
+    if (wood)
+      return place(road(-0.38 - 17.82 * u, 4.76 + 3.27 * u, 12 + 6.6 * u), road(1.18, 1.39, -3.22), 35.9);
     return place(
       road(meadow ? -18.7 + 12.08 * u : -3.24 + 3.6 * u, 8.98 - 4.26 * u, 24.35 - 11.42 * u),
-      road(2.12, meadow ? 4.12 - 1.42 * u : 1.56, -4.31),
+      road(2.12, meadow ? 4.84 - 1.73 * u : 3.86 - 1.41 * u, -4.31),
       38.64
     );
   }
-  const u = smooth(150, 169, t);
+  const u = smooth(151, 164, t);
+  if (wood)
+    return place(local(-9.24 + 1.29 * u, 1.27 + 0.21 * u, 4.84 + 1.44 * u), local(-0.91, 1.463, -1.34), 39.6);
   if (meadow)
-    return place(local(-9.46 + 1.49 * u, 3.8 - 1.04 * u, 11.38 - 4.81 * u), local(1.61, 1.589, -1.815), 32.86);
-  return place(local(-8.58 + 0.379 * u, 1.47 + 0.173 * u, -7.41 - u * 2.65), local(1.82, 1.42, 0.51), 31.5);
+    return place(
+      local(-7.71 + 1.68 * u, 2.14 - 0.31 * u, 12.6 - 1.85 * u),
+      local(-1.09 - 0.55 * u, 1.81, -2.62 + 0.51 * u),
+      36.7
+    );
+  return place(
+    local(4.91 - 1.42 * u, 2.08 + 0.36 * u, 11.31 - 1.58 * u),
+    local(1.31 - 0.23 * u, 1.53, -1.69),
+    36.28
+  );
 }

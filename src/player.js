@@ -26,6 +26,7 @@ function changeView(index) {
   if (!active?.movie || pressed('listen') || $('camera').hidden || index === active.camera) return;
   active.transition = playing() ? { from: active.camera, time: active.audio.time() } : null;
   active.camera = index;
+  active.held = false;
   pointer = null;
   active.look.x = active.look.y = 0;
   describeView(index);
@@ -71,7 +72,10 @@ function size() {
     height = Math.round(h * scale);
   if (width === canvas.width && height === canvas.height) return;
   renderer.setSize(width, height, false);
-  if (!playing() && active.movie && !pressed('listen')) draw();
+  if (active.held || !playing()) {
+    active.held = false;
+    refresh();
+  }
 }
 function showMovie() {
   if (!active?.preparePicture || active.movie) return;
@@ -87,15 +91,16 @@ function draw() {
     const k = Math.exp(-Math.min(0.2, t - look.time) * 3.3);
     look.x *= k;
     look.y *= k;
+    if (Math.abs(look.x) + Math.abs(look.y) < 0.00001) look.x = look.y = 0;
   }
   look.time = t;
-  movie.draw(t, camera, look, active.transition);
+  active.held = movie.draw(t, camera, look, active.transition);
 }
 function refresh() {
   cancelAnimationFrame(animation);
-  if (!active?.movie || pressed('listen')) return;
+  if (!active?.movie || active.held || pressed('listen')) return;
   draw();
-  if (playing()) animation = requestAnimationFrame(refresh);
+  if (playing() && !active.held) animation = requestAnimationFrame(refresh);
 }
 function finish() {
   if (!active) return;
@@ -252,6 +257,10 @@ canvas.onpointermove = (e) => {
   const limit = (v, m) => Math.max(-m, Math.min(m, v));
   active.look.x = limit(pointer.a + ((e.clientX - pointer.x) * 2.65) / canvas.clientWidth, 1.049);
   active.look.y = limit(pointer.b + ((e.clientY - pointer.y) * 1.6) / canvas.clientHeight, 0.56);
+  if (active.held) {
+    active.held = false;
+    refresh();
+  }
 };
 canvas.onlostpointercapture = () => {
   pointer = null;

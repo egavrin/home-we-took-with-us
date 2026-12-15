@@ -1,7 +1,7 @@
 import { SplineCurve, Vector2, Vector3 } from '../../vendor/three.module.min.js';
 import { assemble, bar, block, disk, group, ring, surface, tube, TAU } from '../camper/workshop.js';
 
-function balloon(parent, m) {
+export function balloon(parent, m) {
   const shape = new SplineCurve(
     [
       [1.32, -8.8],
