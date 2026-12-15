@@ -3,6 +3,19 @@ import { assemble, bar, block, disk, group, oval, ring, surface, TAU } from '../
 import { smooth } from '../routes.js';
 import { sailing } from './alpine.js';
 
+export function lampGlow(light) {
+  return new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: { light },
+    vertexShader: `varying vec3 n;
+      void main(){n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec3 n; uniform float light;
+      void main(){float v=clamp(normalize(n).z,0.,1.);gl_FragColor=vec4(1.,.51,.121,light*pow(v,5.));}`
+  });
+}
+
 function keeper(parent, m, pane) {
   const house = group(parent, [8.44, 2.71, 0.62], [0, -0.219, 0]);
   block(house, m.ivory, [0, 1.17, 0], [8.3, 3.78, 4.8]);
@@ -64,16 +77,7 @@ function lighthouse(g, m, r, route) {
   for (const y of [2.44, 7.95, 12.62])
     block(tower, m.charcoal, [0, y, 3.136 - 0.082 * y], [0.67, 1.48, 0.16], 0, [-0.082, 0, 0]);
   // The lens brightens once at dusk. Its halo fades with distance and never flashes.
-  const glow = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-    uniforms: { light: { value: 0 } },
-    vertexShader: `varying vec3 n;
-      void main(){n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 n; uniform float light;
-      void main(){float v=clamp(normalize(n).z,0.,1.);gl_FragColor=vec4(1.,.51,.121,light*pow(v,5.));}`
-  });
+  const glow = lampGlow({ value: 0 });
   oval(tower, glow, [0, 17.6, 0], [4.65, 4.65, 4.65]);
   const day = pane.color.clone(),
     night = new T.Color(0xffedaa);
@@ -84,7 +88,7 @@ function lighthouse(g, m, r, route) {
   };
 }
 
-function gulls(scene, m) {
+export function gulls(scene, m) {
   const flock = group(scene);
   for (const [x, h, z, tilt] of [
     [0, 0, 0, 0.26],

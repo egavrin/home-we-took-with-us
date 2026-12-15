@@ -144,13 +144,103 @@ function farPine(r, k) {
   return b.finish();
 }
 
+// Each spray grows out from a branch. Its two sides sag away from the stem.
+function spray(b, p, tip, wide, c, kind, fold) {
+  const edge = wide.clone().multiplyScalar(0.82);
+  const a = b.vertex(p.clone().sub(wide), tint(c, 0.62), kind, 0, 0);
+  b.vertex(tip.clone().sub(edge), c, kind, 0, 1);
+  if (fold) {
+    const lift = point(0, wide.length() * 0.297, 0);
+    b.vertex(p.clone().add(lift), tint(c, 0.77), kind, 0.5, 0);
+    b.vertex(tip.clone().add(lift), tint(c, 1.18), kind, 0.5, 1);
+    b.strip(a, a + 1, a + 2, a + 3);
+  }
+  const i = b.vertex(p.clone().add(wide), tint(c, 0.57), kind, 1, 0);
+  b.vertex(tip.clone().add(edge), tint(c, 0.96), kind, 1, 1);
+  b.strip(i - 2, i - 1, i, i + 1);
+}
+
+// Bent spruce, an open-crowned pine, blue fir, sapling and autumn aspen.
+// Keep the same trunk proportions and silhouette at all three distances.
+function highlandTree(r, k, lod, compact) {
+  const b = new Growth(r),
+    shade = new Growth(r);
+  const broad = k === 4,
+    high = k === 1,
+    young = k === 3;
+  const near = lod === 0,
+    distant = lod === 2;
+  const height = [18, 20, 14.7, 8.5, 11.8][k] * (0.96 + 0.15 * r());
+  const spread = [3.74, 4.35, 3.8, 2.4, 3.48][k];
+  const base = [0.163, 0.419, 0.075, 0.087, 0.296][k];
+  const bark = broad ? [1.73, 1.71, 1.537] : [1.263, 1.035, 0.972];
+  const color = [
+    [0.185, 0.329, 0.132],
+    [0.278, 0.399, 0.152],
+    [0.137, 0.298, 0.206],
+    [0.201, 0.371, 0.179],
+    [0.864, 0.57, 0.139]
+  ][k];
+  const bend = (r() - 0.5) * (broad ? 3.2 : 1.34);
+  const axis = (t) => point(bend * t * t + 0.094 * Math.sin(t * 7.9), height * t, 0.137 * Math.sin(t * 5.31));
+  const levels = near ? [-0.072, 0, 0.03, 0.146, 0.33, 0.52, 0.78, 1] : [-0.065, 0.11, 0.62, 1];
+  const spine = levels.map(axis);
+  const radii = levels.map((t) => height * 0.0171 * (0.034 + Math.pow(1 - t, 0.72)) * (t <= 0 ? 1.41 : 1));
+  b.stem(spine, radii, bark, 1, near ? 8 : distant ? 3 : 5);
+  if (!distant) shade.stem(spine, radii, bark, 1, 4);
+  const count = distant ? (compact ? 27 : 37) : near ? (compact ? 67 : 92) : compact ? 44 : 62;
+  for (let j = 0; j < count; j++) {
+    const t = (j + r() * 0.86) / count,
+      a = j * 2.39996 + r() * 0.612;
+    const root = axis(base + t * (1 - base));
+    const span = broad ? 0.81 + 0.34 * Math.sin(3.82 * t) : 1.08 + 0.073 * Math.sin(8 * t);
+    const length =
+      spread * (0.718 + 0.409 * r()) * span * (0.076 + Math.pow(1 - t, broad ? 0.394 : high ? 0.54 : 0.786));
+    const lift = length * ((broad ? 0.49 : high ? 0.072 : -0.26) + 0.32 * r() + 0.27 * t * t);
+    const delta = radial(length, lift, a);
+    const tip = root.clone().add(delta);
+    const elbow = root.clone().addScaledVector(delta, 0.517);
+    elbow.y -= length * (0.06 + r() * 0.094);
+    const c = tint(color, (0.75 + 0.42 * t) * (0.775 + r() * 0.448));
+    const transverse = radial(length * (broad ? 0.636 : distant ? 0.571 : 0.428), 0, a + Math.PI * 0.5);
+    transverse.y = (r() - 0.5) * length * 0.361;
+    if (near) b.stem([root, elbow, tip], [length * 0.026, length * 0.014, 0.003], bark, 1, 4);
+    if (!distant) {
+      shade.leaf(root, delta, transverse, c);
+      shade.leaf(root, delta, point(0, length * 0.254, 0), c);
+    }
+    const kind = broad ? 8 : 7;
+    spray(b, root, tip, transverse, c, kind, near);
+    const upright = point(0, length * (broad ? 0.566 : 0.341), 0).addScaledVector(transverse, r() - 0.48);
+    if (!distant || j % 2 === 0) spray(b, root, tip, upright, tint(c, 0.889), kind, false);
+    if (near || (!distant && !compact && j % 2 === 0)) {
+      for (const sign of [-1, 1]) {
+        const twig = elbow
+          .clone()
+          .addScaledVector(delta, 0.209 + r() * 0.254)
+          .addScaledVector(transverse, sign * (0.43 + 0.64 * r()));
+        twig.y += length * (r() - 0.4) * 0.47;
+        const fan = radial(length * 0.297, 0.314 * length * (r() - 0.5), a + 1.57 + sign * 0.91);
+        spray(b, elbow, twig, fan, c, kind, near && !compact);
+      }
+    }
+  }
+  return b.finish(distant ? null : shade);
+}
+
 function stand({ route, distribute, compact }) {
   const tail = route.length;
   const model = randomStream(route.seed + 146);
-  const species = [0, 1, 2, 3];
-  const tall = species.map((i) => conifer(model, i, true, compact));
-  const mid = species.map((i) => conifer(model, i, false, compact));
-  const far = [0, 1, 2].map((i) => farPine(model, i));
+  const species = route.berth ? [0, 1, 2, 3, 4] : [0, 1, 2, 3];
+  const grow = (i, lod) =>
+    route.berth
+      ? highlandTree(model, i, lod, compact)
+      : lod === 2
+        ? farPine(model, i)
+        : conifer(model, i, lod === 0, compact);
+  const tall = species.map((i) => grow(i, 0));
+  const mid = species.map((i) => grow(i, 1));
+  const far = [0, 1, 2].map((i) => grow(i, 2));
   const r = randomStream(route.seed + 45);
   function plant(kind, k, d, s, scale) {
     if (route.creek) {
@@ -385,4 +475,110 @@ export function foothills(layout) {
     }
     plant(2, i % 3, -110 - 163 * r(), s, 0.793 + r() * 0.998);
   }
+}
+
+// Keep the camera side of the line open at the departure, the long bridge and the last platform.
+export function valleyPines(layout) {
+  const { route } = layout;
+  const { plant: tree, r } = stand(layout);
+  // Set the three tracking corridors back from the crowns. Move each stand
+  // as a group so its trees and their shadows stay in place between shots.
+  function plant(kind, species, d, s, scale) {
+    if (d < 0 && d > -25 && s < 213 && (s < 51 || s > 75)) d -= 19;
+    if (d > 0 && d < 22 && s > 565 && s < 717) d += 16;
+    if (d < 0 && d > -17 && s > 708 && s < 785) d -= 12;
+    tree(kind, species, d, s, scale);
+  }
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 1493; i++) {
+      const s = -261 + r() * (route.length + 532);
+      const d = sign * (47 + r() * 181);
+      if (Math.abs(s - 355) < 141 && Math.abs(d) < 81) continue;
+      plant(2, i % 3, d, s, 0.49 + 1.188 * r());
+    }
+    for (let i = 0; i < 267; i++) {
+      const s = -57 + r() * (route.length + 182);
+      const d = sign * (18.7 + 35 * r());
+      if (
+        (s > 184 && s < 504) ||
+        (s > 28 && s < 189 && d > 0 && d < 43) ||
+        (s > 749 && s < 810 && d > 0 && d < 26)
+      )
+        continue;
+      const cluster = 1 + Math.floor(4 * r());
+      for (let j = 0; j < cluster; j++)
+        plant(1, i % 4, d + sign * 1.83 * j, s + 5.72 * r(), 0.409 + 1.02 * r());
+    }
+  }
+  // A line of copper leaves marks the last low, ice-free stretch of railway.
+  for (let i = 0; i < 77; i++) {
+    const s = 7 + r() * 214,
+      d = (i % 2 ? 1 : -1) * (12 + r() * 19);
+    if (d > 0 && s < 105) continue;
+    plant(Math.abs(d) < 21 ? 0 : 1, 4, d, s, 0.42 + 0.481 * r());
+  }
+  for (let i = 0; i < 278; i++) {
+    const d = (i % 2 ? 1 : -1) * (57 + r() * 67);
+    const s = 219 + r() * 262;
+    if (route.ground(d, s) > 6) plant(2, i % 3, d, s, 0.37 + 0.47 * r());
+  }
+  for (const [side, a, b, near] of [
+    [-1, 31, 86, 8.2],
+    [1, 115, 153, 10.6],
+    [-1, 174, 217, 9.3],
+    [1, 493, 563, 7.2],
+    [-1, 505, 696, 9.3],
+    [1, 685, 738, 8.27],
+    [-1, 727, 757, 10.3],
+    [1, 806, 855, 5],
+    [-1, 799, 867, 5]
+  ]) {
+    for (let s = a; s < b; s += 2.31 + r() * 4.21)
+      plant(0, Math.floor(r() * 4), side * (near + 6.6 * r()), s, 0.492 + 0.74 * r());
+  }
+}
+
+export function islandPines(layout) {
+  const { route } = layout,
+    { plant, r } = stand(layout);
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 693; i++) {
+      const s = -135 + r() * (route.length + 388);
+      const distance = route.shore(sign, s) + 11 + r() * 138;
+      if (distance < 63 && sign > 0 && (s < 60 || (s > 382 && s < 481))) continue;
+      plant(distance > 97 ? 2 : 1, i % 3, sign * distance, s, 0.42 + 0.881 * r());
+    }
+    for (let s = -53; s < route.length + 40; s += 1.13 + 5.45 * r()) {
+      if (sign > 0 && (s < 73 || (s > 396 && s < 479))) continue;
+      if (sign < 0 && s > 61 && s < 97) continue;
+      const d = route.shore(sign, s) + 3.62 + 8 * r();
+      plant(d < 47 ? 0 : 1, Math.floor(r() * 4), d * sign, s, 0.273 + 0.727 * r());
+    }
+  }
+  // Pines on the headland break the continuous green silhouette above the village.
+  for (let i = 0; i < 196; i++) {
+    const s = 42 + r() * 63;
+    const d = route.shore(1, s) + 6.25 + r() * 48;
+    plant(1, i % 4, d, s, 0.279 + 0.806 * r());
+  }
+  for (const [d, s, radius] of route.islands) {
+    for (let i = 0; i < 17; i++) {
+      const dx = radius * (r() - 0.5) * 1.34,
+        dz = radius * (r() - 0.5) * 1.38;
+      if (s === route.islands[0][1] && Math.hypot(dx, dz) < 4.2) continue;
+      plant(1, i % 4, d + dx, s + dz, 0.219 + r() * 0.464);
+    }
+  }
+  for (const [a, b] of [
+    [-25, 58],
+    [399, 485]
+  ]) {
+    for (let i = 0; i < 79; i++) {
+      const s = a + r() * (b - a);
+      const d = route.shore(1, s) + 12.2 + r() * 22;
+      plant(1, i % 4 === 0 ? 4 : i % 3, d, s, 0.29 + 0.57 * r());
+    }
+  }
+  for (let i = 0; i < 154; i++)
+    plant(i < 21 ? 1 : 2, i % 3, r() * 87 - 55, route.length + 38.5 + r() * 72, 0.45 + r() * 0.7);
 }

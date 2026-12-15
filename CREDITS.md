@@ -2,17 +2,19 @@
 
 ## Story, scenes and sound
 
-This original interactive short uses one modeled camper, four landscapes and a piano score. The project includes the route definitions, assembly code for the camper and soft toys, light and water shaders, vegetation generators and local picture slots. The vehicle takes its silhouette, paint, round lamps, spare wheel and roof basket from a reference photograph. The photographs of the van and toys are absent from this distribution. The camper shadow file contains surface coordinates and baked ray visibility. It contains no color images.
+This original interactive short uses a camper, a steam train, a wooden launch, six landscapes and a piano score. The project includes the route definitions, assembly code for the camper and soft toys, light and water shaders, vegetation generators and local picture slots. The vehicle takes its silhouette, paint, round lamps, spare wheel and roof basket from a reference photograph. The photographs of the van and toys are absent from this distribution. The camper shadow file contains surface coordinates and baked ray visibility. It contains no color images.
 
 The seven sample prints are original miniature illustrations made for this demo. All views and previews here use those illustrations.
 
-The paper boat, fireflies, balloon lantern and glass heart are original 3D models and effects. The lantern uses the same geometry as the balloon over the meadow. All four routes share a baked light map for the cabin. The bake used the public camper geometry with neutral colors in the frames. It stores light and visibility only. The approach to indirect lighting drew on [Building Afterlight with Astra](https://developers.openai.com/blog/building-afterlight-with-astra). All lighting and rendering code for these sequences was written for this project.
+The paper boat, fireflies, balloon lantern and glass heart are original 3D models and effects. The lantern uses the same geometry as the balloon over the meadow. All four camper routes share a baked light map for the cabin. The bake used the public camper geometry with neutral colors in the frames. It stores light and visibility only. The approach to indirect lighting drew on [Building Afterlight with Astra](https://developers.openai.com/blog/building-afterlight-with-astra). All lighting and rendering code for these sequences was written for this project.
 
 The illustrated selector, icon of the camper, twilight backdrop and canopy surface were created for this project with [OpenAI ImageGen](https://openai.com/policies/terms-of-use/). The scene uses true three-dimensional meshes for the camper, its contents, plants, road, hills and mountains. The printed artwork uses textures in actual frames. The sky shader lights cloud textures from three sky surveys. Water uses a reflected camera view.
 
 The score is an original 180-second arrangement for piano and a synthesized sustained accompaniment. The performance uses [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, distributed under [Creative Commons Attribution 3.0 Unported](https://creativecommons.org/licenses/by/3.0/). The sampled notes from the [Tone.js distribution](https://tonejs.github.io/audio/salamander/) were repitched, enveloped, filtered, mixed and given room reverberation for this recording.
 
-The first three trips use the stock Sarah voice from [elevenlabs.io](https://elevenlabs.io/) with Eleven Multilingual v2. The coastal trip uses a new synthetic narrator created with [ElevenLabs Voice Design](https://elevenlabs.io/docs/api-reference/text-to-voice/design). All optional Russian lines use the bundled script. There is no voice clone or speech service in the player. The clips are normalized, encoded as MP3 and played at reduced gain. See the [ElevenLabs publication guidance](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform) and [terms](https://elevenlabs.io/terms-of-use). The public demo credits elevenlabs.io in the page title. This is a noncommercial project.
+The first three trips use the stock Sarah voice from [elevenlabs.io](https://elevenlabs.io/) with Eleven Multilingual v2. The coastal, train and boat trips use synthetic narration created with [ElevenLabs Voice Design](https://elevenlabs.io/docs/api-reference/text-to-voice/design). All optional Russian lines use the bundled script. There is no voice clone or speech service in the player. The clips are normalized, encoded as MP3 and played at reduced gain. See the [ElevenLabs publication guidance](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform) and [terms](https://elevenlabs.io/terms-of-use). The public demo credits elevenlabs.io in the page title. This is a noncommercial project.
+
+The train, launch, buildings, dolphins, snow globe and pearl are original models. The two new route cards also use OpenAI ImageGen. The moving scenes use local 3D geometry. The sleeping car and launch use fixed surface coordinates, ambient occlusion and light maps with five bounces of indirect light. These files contain light values and geometry data only. The bake used [xatlas](https://github.com/jpcy/xatlas) for surface coordinates and [Embree](https://www.embree.org/) for ray tracing. The runtime has no dependency on either tool.
 
 ## Code and type
 
@@ -41,6 +43,17 @@ The following sky, diffuse and tangent-space normal maps come from [Poly Haven](
 | leather | [Brown Leather](https://polyhaven.com/a/brown_leather) | Rob Tuytel |
 | check | [Wool Boucle](https://polyhaven.com/a/wool_boucle) | colormass and Rico Cilliers |
 | fleece and knit | [Knitted Fleece](https://polyhaven.com/a/knitted_fleece) | colormass and Rico Cilliers |
+| enamel | [Blue Metal Plate](https://polyhaven.com/a/blue_metal_plate) | Rob Tuytel |
+| varnish | [Coated Pine 02](https://polyhaven.com/a/coated_pine_02) | Charlotte Baglioni and Jenelle van Heerden |
+| siding | [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) | Dimitrios Savva |
+| masonry | [Stone Brick Wall 001](https://polyhaven.com/a/stone_brick_wall_001) | Dimitrios Savva and Rico Cilliers |
+| slates | [Roof Slates 03](https://polyhaven.com/a/roof_slates_03) | Rob Tuytel |
+| powder | [Snow 02](https://polyhaven.com/a/snow_02) | Rob Tuytel |
+| outcrop | [Coast Land Rocks 01](https://polyhaven.com/a/coast_land_rocks_01) | Rob Tuytel and Rico Cilliers |
+
+The seven last maps pack surface detail into separate channels. The two vehicle maps also store roughness. The pine bark map above is `pine.webp`.
+
+The two leaf textures [pine.png](https://github.com/dgreenheck/ez-tree/blob/dcf309bd86bd521083d9c70f01f2de45fdc7c457/src/app/public/textures/leaves/pine.png) and [aspen.png](https://github.com/dgreenheck/ez-tree/blob/dcf309bd86bd521083d9c70f01f2de45fdc7c457/src/app/public/textures/leaves/aspen.png) come from [EZ-Tree](https://github.com/dgreenheck/ez-tree/blob/dcf309bd86bd521083d9c70f01f2de45fdc7c457/src/app/public/textures/LICENSE.md). Copyright © 2024 Daniel Greenheck. The [MIT license](assets/materials/EZ-TREE-LICENSE.txt) applies to these files.
 
 ## Alpine elevation
 
@@ -57,3 +70,6 @@ The landscape studies used photographs on Wikimedia Commons. The following pages
 - The river study used the [Arun](https://commons.wikimedia.org/wiki/File:Arun_journey_-_geograph.org.uk_-_803112.jpg), [willows on the Medway](https://commons.wikimedia.org/wiki/File:Birch_trees_and_a_Weeping_Willow_along_the_River_Medway_-_geograph.org.uk_-_1265807.jpg) and a [weeping willow canopy](https://commons.wikimedia.org/wiki/File:CBG_Lakeside_Gdns_-_Salix_alba_%27Tristis%27_Golden_Weeping_Willow_seen_from_Arch_Bridge_150623_(19708222543).jpg).
 - The forest study used [a woodland lane](https://commons.wikimedia.org/wiki/File:Forest-Road.jpg), [Iloo Forest](https://commons.wikimedia.org/wiki/File:Forst_Iloo_Waldweg.jpg) and [the Göhrde](https://commons.wikimedia.org/wiki/File:Pincerno_-_G%C3%B6hrde_-_Forstweg.JPG).
 - The alpine study used views of [Rigi](https://commons.wikimedia.org/wiki/File:141010Rigi,_Schwyz,_Switzerland3.jpg), [Stanserhorn](https://commons.wikimedia.org/wiki/File:2024-07-26_Panoramic_view_from_Stanserhorn.jpg) and [Plateau d’Emparis](https://commons.wikimedia.org/wiki/File:Plateau_Emparis-Lac_L%C3%A9ri%C3%A98-6475~2018_07_23.jpg).
+
+
+The mountain and boat studies used the [Rhaetian Railway](https://www.rhb.ch/en/nostalgic-trips/steam-snow-plough/) and a [1929 Brooke teak launch](https://hscboats.co.uk/boat_for_sale/1929-brooke-teak-launch-for-sale/). The [tree study](https://tympanus.net/codrops/2025/01/27/fractals-to-forests-creating-realistic-3d-trees-with-three-js/), [woodland scene](https://discourse.threejs.org/t/forest-environment-built-with-three-js-and-webgpu/96126), [water simulation discussion](https://discourse.threejs.org/t/make-high-performance-games-with-water-surface-simulations-with-water-bodies/74113) and [ocean demo](https://www.reddit.com/r/threejs/comments/1ylc5a9/what_threejs_and_webgpu_can_achieve_right_in_a/) informed the vegetation, reflections and wake. No code or scene assets from those demonstrations ship in this project.

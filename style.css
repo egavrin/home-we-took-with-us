@@ -119,26 +119,28 @@ h1 svg {
   position: absolute;
   left: var(--side);
   right: var(--side);
-  top: 26.3%;
-  height: 50.85%;
+  top: 24.7%;
+  height: 67.5%;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.21vw;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: min(1.38vw, 2.45dvh);
 }
 .routes button {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   border: max(1px, 0.111vw) solid #fff3dacc;
-  border-radius: 2vw;
+  border-radius: 1.64vw;
   box-shadow:
     0 1vw 1.75vw #030e1944,
     0 3px 6px #07111c42;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  padding: 0 1.04vw 1.4vw 1.21vw;
-  font-size: 1.56vw;
+  padding: 0 1.32vw min(1.2vw, 2.17dvh) 1.46vw;
+  gap: .71vw;
+  font-size: 1.76vw;
   letter-spacing: -0.017em;
   line-height: 1.35;
   white-space: nowrap;
@@ -166,21 +168,27 @@ h1 svg {
   transition: transform 1.4s ease;
 }
 [data-route="river"]::before {
-  background-image: url("assets/selector/river.webp");
+  background-image: url("assets/selector/river-wide.webp");
 }
 [data-route="forest"]::before {
-  background-image: url("assets/selector/forest.webp");
+  background-image: url("assets/selector/forest-wide.webp");
 }
 [data-route="lake"]::before {
-  background-image: url("assets/selector/lake.webp");
+  background-image: url("assets/selector/lake-wide.webp");
 }
 [data-route="sunset"]::before {
   background-image: url("assets/selector/sunset.webp");
 }
+[data-route="train"]::before {
+  background-image: url("assets/selector/train.webp");
+}
+[data-route="boat"]::before {
+  background-image: url("assets/selector/boat.webp");
+}
 .routes button::after {
   content: "";
   z-index: -1;
-  background: linear-gradient(0deg, #17160ff5 0%, #201d15bd 11%, #231a0f4d 22%, transparent 35%);
+  background: linear-gradient(0deg, #17160ff5 0%, #201d15bd 13%, #231a0f4d 29%, transparent 45%);
 }
 .routes i {
   border-radius: 50%;
@@ -403,7 +411,7 @@ body.listening.quiet #controls:not(:focus-within):not(:hover) {
 @media (min-aspect-ratio: 19/10) {
   .routes {
     top: 27%;
-    height: 57%;
+    height: 67%;
   }
   h1 {
     top: 16.8%;
@@ -449,24 +457,28 @@ body.listening.quiet #controls:not(:focus-within):not(:hover) {
     top: 12.94%;
   }
   .routes {
-    grid-template-columns: 1fr;
-    grid-template-rows: repeat(4, minmax(0, 1fr));
-    gap: 1.18dvh;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: min(2.6vw, 1.75dvh);
     top: 19.2%;
-    height: 74.4%;
+    height: 75.8%;
   }
   .routes button {
-    border-radius: 4.92vw;
-    font-size: min(5.03vw, 4dvh);
-    padding: 0 3.82vw 2.36vw;
+    border-radius: 3.9vw;
+    font-size: min(4vw, 3.08dvh);
+    white-space: normal;
+    line-height: 1.17;
+    gap: 1.2vw;
+    text-wrap: balance;
+    padding: 0 2.1vw 2.7vw 2.6vw;
     border-width: max(1px, 0.26vw);
   }
   .routes button::after {
-    background: linear-gradient(0deg, #1d180ee3, #271d117a 16%, transparent 39%);
+    background: linear-gradient(0deg, #171512ef, #251c17a3 21%, transparent 54%);
   }
   .routes i {
-    width: min(6.75vw, 6dvh);
-    height: min(6.75vw, 6dvh);
+    width: min(5.1vw, 4.2dvh);
+    height: min(5.1vw, 4.2dvh);
   }
   .routes button::before {
     background-position: center 58%;
@@ -475,13 +487,13 @@ body.listening.quiet #controls:not(:focus-within):not(:hover) {
     background-position: center 55%;
   }
   [data-route="river"]::before {
-    background-image: url("assets/selector/river-wide.webp");
+    background-image: url("assets/selector/river.webp");
   }
   [data-route="forest"]::before {
-    background-image: url("assets/selector/forest-wide.webp");
+    background-image: url("assets/selector/forest.webp");
   }
   [data-route="lake"]::before {
-    background-image: url("assets/selector/lake-wide.webp");
+    background-image: url("assets/selector/lake.webp");
   }
   #controls button:not(#leave) {
     min-width: 36px;
@@ -507,9 +519,9 @@ body.listening.quiet #controls:not(:focus-within):not(:hover) {
     top: 20%;
   }
   .routes button {
-    padding: 0 3.12vw 2.03vw;
+    padding: 0 1.8vw 1.88vw;
     border-radius: 3vw;
-    font-size: 3.25dvh;
+    font-size: min(3.2vw, 2.82dvh);
   }
   .routes button::before {
     background-position: center 61%;
@@ -525,9 +537,12 @@ body.listening.quiet #controls:not(:focus-within):not(:hover) {
   .brand {
     font-size: 2vw;
   }
+  .routes button {
+    font-size: min(2.07vw, 4.25dvh);
+  }
   .routes {
     top: 28%;
-    height: 57%;
+    height: 67%;
   }
   h1 {
     top: 17.2%;

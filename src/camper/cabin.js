@@ -19,7 +19,7 @@ import { plushPalette, cow, companions } from './plush.js';
 
 const sides = [-1, 1];
 
-function print(parent, m, photo, at, width, height, rotation) {
+export function print(parent, m, photo, at, width, height, rotation) {
   if (!photo) return;
   const g = group(parent, at, rotation);
   const k = Math.min(width / photo.image.width, height / photo.image.height);
@@ -31,7 +31,7 @@ function print(parent, m, photo, at, width, height, rotation) {
 }
 
 // The folds gather at a cloth tie and fan out below it. The backs are visible through glass.
-function curtain(parent, m, x, y, z, height, width, sign) {
+export function curtain(parent, m, x, y, z, height, width, sign) {
   function folds(u, v) {
     const tie = Math.exp(-((v - 0.41) ** 2) * 44);
     const wave = TAU * (u * 5.2 + 0.07 * Math.sin(v * 4 + u));
@@ -56,7 +56,7 @@ function curtain(parent, m, x, y, z, height, width, sign) {
   oval(parent, m.brass, [tie[0], tie[1], tie[2] - 0.041], [0.012, 0.011, 0.005], null, 12);
 }
 
-function dial(g, m, x, y, r) {
+export function dial(g, m, x, y, r) {
   disk(g, m.dark, [x, y, 0.011], r, 0.028, [H, 0, 0]);
   ring(g, m.zinc, [x, y, 0.029], r, 0.004);
   for (let i = 0; i < 19; i++) {
@@ -190,7 +190,7 @@ function lining(g, m) {
   block(g, m.oak, [0, 1.722, 2.052], [0.066, 0.688, 0.122], 0.011);
 }
 
-function bed(g, m) {
+export function bed(g, m) {
   block(g, m.walnut, [0, 0.819, 1.187], [1.747, 0.246, 1.645], 0.034);
   block(g, m.cream, [0, 0.928, 1.19], [1.739, 0.151, 1.65], 0.071);
   const folds = (u, v) =>
@@ -295,7 +295,7 @@ function galley(g, m, p) {
   }
 }
 
-function lamplight(g, m) {
+export function lamplight(g, m) {
   for (const s of sides) {
     const lamp = group(g, [s * 0.837, 1.766, 1.815], [0, 0, s * 0.14]);
     disk(lamp, m.brass, [s * 0.028, 0.005, 0], 0.056, 0.03, [0, 0, H]);

@@ -29,6 +29,17 @@ vec3 medium(vec3 col, vec3 world){
   float glare=pow(max(0.,dot(ray/d,sunDir)),14.);
   float veil=(1.-exp(-d*density*mix(.68,1.23,glare)));
   vec3 air,base;
+  #ifdef AT_SEA
+    vec3 last=mix(vec3(.942,.689,.496),vec3(.503,.421,.591),warmth);
+    vec3 haze=mix(vec3(.697,.719,.797),vec3(.303,.357,.569),warmth);
+    air=mix(haze,last,pow(max(0.,dot(ray/d,sunDir)),3.));
+    base=col*mix(vec3(.931,.901,.882),vec3(.391,.446,.706),warmth);
+    base+=vec3(.049,.031,.083)*warmth+.067*glare;
+    float fogBank=(1.-exp(-d*.021))*exp(-.101*max(0.,world.y-.5));
+    veil+=(.136+.131*fogBank)*(1.-exp(-d*.02))*(1.-veil);
+    base+=vec3(.092,.044,.014)*fogBank*glare*(1.-warmth);
+    return mix(base,air,min(.993,veil));
+  #endif
   if(coast>.5){
     float seaAir=pow(max(0.,dot(ray/d,sunDir)),3.);
     vec3 twilight=mix(vec3(.594,.624,.719),vec3(.421,.368,.544),warmth);
@@ -80,6 +91,12 @@ vec3 medium(vec3 col, vec3 world){
     base+=vec3(.113,.052,.014)*glare*(.29+.71*min(1.,d*.04));
     base+=vec3(.121,.065,.016)*toward*airlight;
     veil+=airlight*(.084+.125*evening)*(1.-veil);
+    #ifdef BY_RAIL
+      float fillLight=1.-treeShade(shadowCoordinatesFor(cameraPosition+ray*min(.517,26./d)),3.24);
+      float vapour=(1.-exp(-.018*d))*exp(-.034*max(0.,world.y-16.));
+      base+=vec3(.081,.046,.021)*vapour*fillLight*toward;
+      veil+=.096*vapour*(1.-veil);
+    #endif
     air=mix(air,mix(vec3(.48,.584,.669),high,evening),.53*smoothstep(121.,534.,d));
   }
   return mix(base,air,min(.992,veil));
@@ -155,6 +172,29 @@ vec3 daylight(vec3 ray){
   // The sky survey supplies cloud shapes. The sun and changing colours follow the route.
   float heading=atan(ray.x,-ray.z)-atan(sunDir.x,-sunDir.z);
   float lat=asin(min(1.,up))*.63661977;
+  #ifdef AT_SEA
+    vec3 peach=evening(ray,lat,d,sun);
+    float fall=smoothstep(.03,.93,warmth);
+    float west=pow(sun,6.);
+    vec3 glow=mix(vec3(.585,.516,.716),vec3(.992,.56,.487),west);
+    vec3 blueHour=mix(glow,vec3(.073,.133,.343),1.-exp(-6.3*up));
+    vec3 night=mix(peach,blueHour,fall*.776);
+    night+=vec3(.11,.033,.076)*west*exp(-9.*up);
+    vec3 moon=normalize(vec3(.393,.194,.921));
+    float disc=length(ray-moon);
+    float shade=length(ray-normalize(moon+vec3(.0127,.003,0.)));
+    float crescent=(1.-smoothstep(.021,.0226,disc))*smoothstep(.019,.0209,shade);
+    night+=vec3(.303,.234,.135)*exp(-17.*disc)*fall;
+    vec2 grid=vec2(atan(ray.x,-ray.z),asin(up))*96.;
+    vec2 cell=floor(grid);
+    vec3 h=fract(cell.xyx*vec3(.1031,.1030,.0973));
+    h+=dot(h,h.yzx+33.33);
+    h=fract((h.xxy+h.yzz)*h.zyx);
+    float pixel=max(.014,min(.33,fwidth(grid.y)));
+    float star=1.-smoothstep(.0,.064+pixel,length(fract(grid)-.16-.68*h.xy));
+    night+=vec3(1.,.945,.862)*star*(.092/pixel)*smoothstep(.047,.281,up)*smoothstep(.913,.978,h.z)*fall;
+    return mix(night,vec3(1.,.967,.813),crescent*smoothstep(.326,.755,warmth));
+  #endif
   if(coast>.5) return evening(ray,lat,d,sun);
   float dusk=smoothstep(.12,1.,warmth);
   float scatter=pow(sun,4.);
@@ -264,6 +304,9 @@ export const groundShader =
   camperShadow +
   /* glsl */ `
 uniform sampler2D ground,gravel,earth,moss,contact,puddles,pasture,hay;
+#ifdef BY_RAIL
+uniform sampler2D powder,outcrop;
+#endif
 varying vec4 ndc;
 uniform vec3 grass;
 uniform float roadWidth, waterline;
@@ -286,6 +329,13 @@ void main(){
   float rut=1.-smoothstep(.02,.126,abs(tyre-.235));
   float edge=r-roadWidth+(broad.r-.5)*1.13+(detail.g-.5)*.81+(stones.r-.47)*.76;
   float track=(1.-smoothstep(-.32,.37,edge))*(1.-smoothstep(end-13.,end+2.,ds.y+5.*(broad.g-.5)));
+  #ifdef BY_RAIL
+    track=1.-smoothstep(1.3,1.99,abs(ds.x)+.187*(broad.g-.45)+.3*(detail.g-.48));
+  #endif
+  #ifdef AT_SEA
+    if(world.y<0.)discard;
+    track=0.;
+  #endif
   float rough=.184*detail.r+.133*broad.g+.262*smoothstep(-.86,.19,edge)-.123*groove;
   float pebbles=texture2D(gravel,xz*.64,-.42).r-.525;
   vec3 lane=mix(sand,stones,rough+.21);
@@ -329,6 +379,42 @@ void main(){
   vec2 uv=vec2((xz.x+64.)/128.,(61.-xz.y)/(end+122.));
   float root=texture2D(contact,uv).r;
   color*=(1.-.49*root);
+  #ifdef BY_RAIL
+    vec3 ballast=(.12+.659*stones)*(.94+.26*pebbles+.17*(detail.b-.5));
+    float frost=.33+.72*smoothstep(462.,647.,ds.y)+.272*(soil.g-.4)+.47*(broad.g-.5);
+    float blanket=smoothstep(.193,.589,frost+.45*(detail.g-.48));
+    vec3 snow=mix(vec3(.564,.71,.854),vec3(1.,.98,.936),.184+.794*spots);
+    vec3 crust=texture2D(powder,skew*.295+.042*detail.g).rgb;
+    float flake=dot(crust.gb-.5,sunDir.xz);
+    snow+=.096*(detail.g-.5)+.071*(soil.r-.5)+.34*(crust.r-.5)+.37*flake;
+    snow*=.827+.153*clamp(lit+.421,0.,1.);
+    vec3 n=normalize(norm);
+    // Snow accumulates on the benches of the valley, leaving broken, exposed rock faces.
+    float incline=1.-abs(n.y);
+    float slope=smoothstep(.043,.417,incline+.131*(detail.r-.5));
+    float ledge=smoothstep(.109,.417,incline+.232*(detail.g-.5));
+    vec3 axis=pow(abs(n),vec3(3.));
+    axis/=max(.001,axis.x+axis.y+axis.z);
+    vec3 p=world*.076;
+    vec3 slab=texture2D(outcrop,p.zy).rgb*axis.x+texture2D(outcrop,p.xz).rgb*axis.y+
+              texture2D(outcrop,p.xy).rgb*axis.z;
+    vec3 schist=mix(vec3(.185,.174,.159),vec3(.557,.542,.514),slab.r);
+    schist*=.673+.571*smoothstep(-.21,.56,lit+dot(slab.gb-.5,sunDir.xz)*.739);
+    schist*=.663+.48*detail.g+.38*(slab.r-.5);
+    float bank=(1.-smoothstep(3.,16.,world.y))*(1.-track);
+    color=mix(color*vec3(.829,.935,.96),schist*incident,max(slope,.69*bank));
+    color=mix(color,snow,blanket*(1.-.879*ledge)*(1.-.91*bank));
+    color=mix(color,ballast*incident,track*(1.-.33*blanket));
+    color*=1.-.377*root;
+  #endif
+  #ifdef AT_SEA
+    vec3 heath=mix(vec3(.505,.411,.208),vec3(.267,.373,.172),smoothstep(.21,.733,.6*broad.r+.4*soil.r));
+    heath*=.56+.79*soil.r+.38*(detail.b-.38);
+    color=mix(color,heath*incident,smoothstep(.4,2.77,world.y)*.688);
+    color*=.559+.48*smoothstep(.0,.78,world.y+.35*(detail.g-.5));
+    color*=.697+.37*smoothstep(-.156,.41,lit);
+    color*=1.-.49*root;
+  #endif
   if(timber>0.){
     float chill=spring(world);
     float frost=chill+.34*(detail.g-.5)+.52*(broad.r-.5)+.17*(stones.g-.5)+.28*(.53-spots);
@@ -355,6 +441,10 @@ void main(){
   }
   color*=1.-.407*sunBlocked(world)*spots;
   vec2 car=underCar(xz);
+  #ifdef BY_RAIL
+    vec2 gap=max(abs(car-vec2(0.,.644))-vec2(1.1,13.2),0.);
+    color*=.35+.65*smoothstep(.01,.804,length(gap));
+  #else
   color*=contactShadow(car);
   float front=-car.y-2.36;
   if(front>0. && front<10. && abs(car.x)<4.){
@@ -363,6 +453,7 @@ void main(){
     float glow=beam*smoothstep(.12,1.57,front)*(1.-smoothstep(2.1,10.,front));
     color+=vec3(.114,.077,.034)*glow*(.21+.79*(1.-spots)+1.4*coast*warmth)*(.4+stones.r);
   }
+  #endif
   color*=mix(.57,1.,smoothstep(.0,.47,world.y-waterline));
   gl_FragColor=vec4(medium(color,world),1.);
 }`;

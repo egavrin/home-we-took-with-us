@@ -2,10 +2,11 @@ import * as T from '../../vendor/three.module.min.js';
 import { assemble, bar, block, disk, group, oval, surface, tube } from '../camper/workshop.js';
 import { randomStream } from '../routes.js';
 import { alpine } from './alpine.js';
-import { cape } from './coast.js';
+import { cape, lampGlow } from './coast.js';
 import { railway } from './viaduct.js';
 import { atmosphere, camperShadow } from './light.js';
 import { crossing, cascade, thaw } from './stream.js';
+import { mountainLine, harbour } from './ports.js';
 
 const vertexShader = /* glsl */ `
 varying vec3 world,norm;
@@ -24,10 +25,16 @@ const fragmentShader =
 uniform vec3 tint;
 uniform sampler2D oak,bark,gneiss,hay;
 uniform float barkAmount;
+#if defined(BY_RAIL) || defined(AT_SEA)
+uniform sampler2D masonry,siding,slates;
+#endif
 varying vec3 world,norm;
 varying vec2 st;
 void main(){
   if(coast>.5 && world.y<0.) discard;
+  #if defined(BY_RAIL) || defined(AT_SEA)
+  if(world.y<0.)discard;
+  #endif
   vec3 n=normalize(norm);
   float cover=mix(canopy(world,1.34),.84,smoothstep(3.,8.,world.y));
   float lit=dot(n,sunDir)*.5+.5;
@@ -42,6 +49,34 @@ void main(){
     float pointing=smoothstep(.441,.493,max(joint.x,joint.y));
     col=tint*(.352+1.21*surface)*(.836+.121*pointing);
   }
+  #if defined(BY_RAIL) || defined(AT_SEA)
+    if((barkAmount>1.5 && barkAmount<2.5)||barkAmount>6.5){
+      // Keep courses level across rotated cottages and all thirteen arches.
+      vec3 u = abs(n.y)>.998 ? vec3(1.,0.,0.) : normalize(vec3(n.z,0.,-n.x));
+      vec3 v=cross(n,u);
+      vec2 uv=vec2(dot(world,u),dot(world,v));
+      float stain=texture2D(noise,world.zy*.087+world.xy*.041).g;
+      vec3 tile;
+      if(barkAmount<2.5){
+        tile=texture2D(masonry,uv*.253+vec2(.093*floor(world.y*.253),0.)).rgb;
+        col=tint*(.126+1.49*tile.r);
+        col*=.648+.37*smoothstep(.04,1.02,world.y-.26*stain);
+        col*=.82+.31*stain;
+        #ifdef BY_RAIL
+          if(world.y<17.15) col*=.73+.27*smoothstep(.0,1.87,17.15-world.y);
+        #endif
+      }else if(barkAmount<7.5){
+        tile=texture2D(siding,uv*vec2(.376,.589)).rgb;
+        col=tint*(.258+1.41*tile.r)*(.857+.268*stain);
+      }else{
+        tile=texture2D(slates,uv*.313).rgb;
+        col=tint*(.171+1.624*tile.r);
+      }
+      n=normalize(n+(u*(tile.g-.5)+v*(tile.b-.5))*2.4);
+      lit=dot(n,sunDir)*.5+.5;
+      cover=min(cover,canopy(world,1.1)*.84+.16);
+    }
+  #endif
   col*=mix(vec3(.547,.653,.745),vec3(1.25,1.078,.848),lit*lit*cover);
   col*=.898+.193*n.y;
   if(barkAmount<.5)col*=1.11;
@@ -51,6 +86,11 @@ void main(){
     col=tint*(grain*.874+.38)*(.69+.26*band+.27*cover);
     col*=1.-.33*sunBlocked(world)*cover;
     col*=contactShadow(underCar(world.xz));
+    #ifdef AT_SEA
+      vec3 plank=texture2D(siding,world.zx*vec2(.38,.576)).rgb;
+      col*=.43+.973*plank.r+.417*plank.g;
+      col*=mix(vec3(.45,.53,.58),vec3(1.13,1.07,1.),smoothstep(.15,.83,world.y));
+    #endif
   }
   if(barkAmount>3.5&&barkAmount<4.5){
     float rim=sin(3.14159265*st.x);
@@ -58,15 +98,25 @@ void main(){
     col=tint*vec3(1.09,1.05,.961)*(.686+.196*rim+.22*sheen+.049*n.y);
     col+=vec3(.12,.06,.018)*rim*max(n.y,0.);
   }
-  if(barkAmount>4.5){
+  if(barkAmount>4.5&&barkAmount<6.5){
     float grain=texture2D(noise,st*vec2(.52,1.82)).b;
     vec3 fibre=texture2D(hay,st*vec2(1.73,.67)).rgb;
     col=tint*(grain*.325+fibre*.826+.371)*(.662+.28*lit+.2*n.y);
   }
   gl_FragColor=vec4(medium(col,world),1.);
+  #if defined(BY_RAIL) || defined(AT_SEA)
+    if(barkAmount>5.5&&barkAmount<6.5){
+      vec2 uv=2.*st-1.;
+      float shade=1.-.19*dot(uv,uv)-.11*uv.y;
+      vec3 light=mix(tint,vec3(1.,.694,.321),warmth)*shade;
+      float d=distance(world,cameraPosition);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,light*(1.+.153*warmth),(.61+.39*warmth)*exp(-.00167*d));
+    }
+  #endif
 }`;
 
-function palettes(uniforms) {
+function palettes(uniforms, route) {
+  const planks = route.berth ? 7 : 0;
   function surface(color, material = 0) {
     return new T.ShaderMaterial({
       vertexShader,
@@ -91,12 +141,14 @@ function palettes(uniforms) {
     bark: surface(0xf5dfcc, 1),
     silvery: surface(0xb8a079),
     dark: surface(0x513825),
-    paint: surface(0x3c7881),
+    paint: surface(0x3c7881, planks),
     trim: surface(0xf6e3ba),
-    oak: surface(0x805034),
-    brick: surface(0xa84628),
-    slate: surface(0x493d32),
+    oak: surface(0x805034, planks),
+    brick: surface(0xa84628, planks),
+    slate: surface(route.berth ? 0x4c5262 : 0x493d32, route.berth ? 8 : 0),
     window: surface(0xffcd6a),
+    lamp: surface(0xffdc87, 6),
+    ochre: surface(0xde8f46, planks),
     stone: surface(0xa58b70, 2),
     trimStone: surface(0xdac6a0, 2),
     bronze: surface(0xa66c38),
@@ -257,7 +309,8 @@ function homestead(g, m, route, s, d, k, angle) {
   home.scale.setScalar(k);
   block(home, m.dark, [0, 1.246, 0], [6.727, 4.291, 8.877]);
   for (let i = 0; i < 13; i++) block(home, m.oak, [0, 0.233 + i * 0.251, 0], [6.829, 0.242, 8.966]);
-  for (let i = 0; i < 8; i++) block(home, m.pine, [0, 3.54 + i * 0.266, 0], [6.771 - i * 0.891, 0.274, 8.954]);
+  for (let i = 0; i < 8; i++)
+    block(home, m.pine, [0, 3.54 + i * 0.266, 0], [6.771 - i * 0.891, 0.274, 8.954]);
   for (const sign of [-1, 1]) {
     const roof = group(home, [sign * 1.954, 4.555, 0], [0, 0, -sign * 0.557]);
     block(roof, m.brick, [0, 0, 0], [4.732, 0.217, 10.474]);
@@ -278,9 +331,17 @@ function homestead(g, m, route, s, d, k, angle) {
 
 export function details(scene, route, uniforms) {
   const r = randomStream(route.seed + 10547);
-  const materials = palettes(uniforms);
+  const materials = palettes(uniforms, route);
+  if (route.berth)
+    materials.glow = lampGlow({
+      get value() {
+        return 0.4 * uniforms.warmth.value;
+      }
+    });
   const g = group(scene);
   let advance;
+  if (route.id === 'train') advance = mountainLine(scene, g, materials, r, route, uniforms);
+  if (route.id === 'boat') advance = harbour(scene, g, materials, r, route, uniforms);
   if (route.id === 'river') {
     landing(g, materials, r, route);
     advance = railway(scene, g, materials, route);

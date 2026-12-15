@@ -133,66 +133,89 @@ const lighting = /* glsl */ `
     vec3 fill = field(vec2(0.,0.))*.84;
     vec3 sunPatch = mix(field(vec2(1.,0.)),field(vec2(0.,1.)),eveningLight.y)*.5;
     vec3 bulbs = field(vec2(1.,1.))*2.;
-    vec3 bounced = fill*mix(vec3(2.09,2.05,1.82),vec3(1.36,1.39,1.82),eveningLight.w);
+    #ifdef ON_BOARD
+      vec3 bounced=fill*mix(vec3(1.184,1.091,1.008),vec3(.236,.288,.509),eveningLight.w);
+    #else
+      vec3 bounced = fill*mix(vec3(2.09,2.05,1.82),vec3(1.36,1.39,1.82),eveningLight.w);
+    #endif
     bounced += sunPatch * eveningLight.x;
     bounced += bulbs * eveningLight.z;
     bounced += keepsakeLight(cabinPoint);
-    reflectedLight.indirectDiffuse *= .49;
-    reflectedLight.indirectSpecular *= .76;
+    #ifdef ON_BOARD
+      reflectedLight.indirectDiffuse *= .36;
+      reflectedLight.indirectSpecular *= .869;
+      reflectedLight.indirectSpecular += .083 * keepsakeLight(cabinPoint);
+    #else
+      reflectedLight.indirectDiffuse *= .49;
+      reflectedLight.indirectSpecular *= .76;
+    #endif
     reflectedLight.indirectDiffuse += material.diffuseColor*bounced*(.77+.23*ambientOcclusion);
   #else
     reflectedLight.indirectDiffuse += material.diffuseColor*keepsakeLight(cabinPoint);
   #endif
 `;
 
-export function lastLight(vehicle, cabin, maps, lamps, route) {
-  const { irradiance: atlas, bake } = maps;
+export function lightSurfaces(vehicle, receivers, atlas, route, accent) {
   atlas.flipY = false;
   atlas.wrapS = atlas.wrapT = T.ClampToEdgeWrapping;
   atlas.anisotropy = 1;
-  const accent = route.coast ? suncatcher(vehicle) : keepsake(vehicle, cabin, route);
+
   const level = { value: new T.Vector4(1, 0.3, 0.07, 0) };
-  const exterior = new Set(),
+  const lit = new Set(receivers),
+    exterior = new Set(),
     finishes = new Map();
   vehicle.traverse((o) => {
-    if (o.isMesh && !cabin.parts.includes(o.parent)) exterior.add(o.material);
+    if (o.isMesh && !lit.has(o)) exterior.add(o.material);
   });
-  for (const part of cabin.parts)
-    for (const mesh of part.children) {
-      const source = mesh.material;
-      if (!finishes.has(source)) {
-        // The wooden floor and some brass fittings also occur outside the cabin.
-        const surface = exterior.has(source) ? source.clone() : source;
-        const prepare = source.onBeforeCompile,
-          key = source.customProgramCacheKey();
-        surface.customProgramCacheKey = () => route.id + ':evening:' + key;
-        surface.onBeforeCompile = (shader, renderer) => {
-          prepare.call(surface, shader, renderer);
-          shader.uniforms.lightFields = { value: atlas };
-          shader.uniforms.eveningLight = level;
-          Object.assign(shader.uniforms, accent.uniforms);
-          shader.vertexShader =
-            'varying vec3 cabinPoint;\n' +
-            shader.vertexShader.replace(
-              '#include <begin_vertex>',
-              '#include <begin_vertex>\n cabinPoint=position;'
-            );
-          shader.fragmentShader = shader.fragmentShader
-            .replace(
-              '#include <aomap_pars_fragment>',
-              `#include <aomap_pars_fragment>
+  for (const mesh of receivers) {
+    const source = mesh.material;
+    if (!finishes.has(source)) {
+      // The wooden floor and some brass fittings also occur outside the cabin.
+      const surface = exterior.has(source) ? source.clone() : source;
+      const prepare = source.onBeforeCompile,
+        key = source.customProgramCacheKey();
+      surface.customProgramCacheKey = () => route.id + ':evening:' + key;
+      surface.onBeforeCompile = (shader, renderer) => {
+        prepare.call(surface, shader, renderer);
+        if (route.berth) shader.defines.ON_BOARD = 1;
+        shader.uniforms.lightFields = { value: atlas };
+        shader.uniforms.eveningLight = level;
+        Object.assign(shader.uniforms, accent.uniforms);
+        shader.vertexShader =
+          'varying vec3 cabinPoint;\n' +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\n cabinPoint=position;'
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <aomap_pars_fragment>',
+            `#include <aomap_pars_fragment>
               varying vec3 cabinPoint;
               #ifdef USE_AOMAP
               ${fragment}
               #endif
               ${accent.fragment}`
-            )
-            .replace('#include <aomap_fragment>', lighting);
-        };
-        finishes.set(source, surface);
-      }
-      mesh.material = finishes.get(source);
+          )
+          .replace('#include <aomap_fragment>', lighting);
+      };
+      finishes.set(source, surface);
     }
+    mesh.material = finishes.get(source);
+  }
+  return level;
+}
+
+export function lastLight(vehicle, cabin, maps, lamps, route) {
+  const { irradiance, bake } = maps;
+  const accent = route.coast ? suncatcher(vehicle) : keepsake(vehicle, cabin, route);
+  const level = lightSurfaces(
+    vehicle,
+    cabin.parts.flatMap((p) => p.children),
+    irradiance,
+    route,
+    accent
+  );
   const localSun = new T.Vector3(),
     inverse = new T.Quaternion();
   return (time, sun, dusk) => {

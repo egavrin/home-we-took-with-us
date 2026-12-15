@@ -111,7 +111,7 @@ function wildflowers(r, kind, n) {
   return b.finish();
 }
 
-function shrub(r, k) {
+function shrub(r, k, leaves = 92) {
   const b = new Growth(r);
   const c = k ? [0.386, 0.481, 0.174] : [0.313, 0.426, 0.184];
   for (let i = 0; i < 6; i++) {
@@ -119,7 +119,7 @@ function shrub(r, k) {
     const p = radial(0.37 + r() * 0.471, 0.312 + r() * 0.482, a);
     b.stem([point(0, -0.076, 0), p], [0.038, 0.011], [0.76, 0.7, 0.68], 1, 4);
     b.blob(p, point(0.358, 0.376, 0.399), tint(c, 0.888 + r() * 0.216), 2, 7, 5, 0.37);
-    for (let j = 0; j < 92; j++) {
+    for (let j = 0; j < leaves; j++) {
       const theta = r() * tau;
       const base = p.clone().add(radial(0.253 + r() * 0.163, 0.584 * r() - 0.221, theta));
       b.leaf(
@@ -197,6 +197,47 @@ export function verge({ route, distribute, compact }) {
     if (y < route.water + 0.016 || !model) return;
     distribute(model, route.path(s) + d, y, -s, size, r() * tau, range, shadow, reflect);
   }
+  if (route.viaduct) {
+    const banks = [granite(r), granite(r)];
+    for (const sign of [-1, 1]) {
+      for (let s = 193; s < 514; s += 0.91 + r() * 1.12) {
+        const d = sign * (59 + r() * 73);
+        const y = route.ground(d, s);
+        if (y < -1.5 || y > 17) continue;
+        const k = 1.37 + r() * 4.55;
+        distribute(
+          banks[Number(r() > 0.5)],
+          route.path(s) + d,
+          y - k * 0.27,
+          -s,
+          point(k * 1.41, k, k * 1.93),
+          r() * tau,
+          269,
+          false,
+          true
+        );
+        if (y > 3) place(bushes[1], d + sign * 2.14, s, 2.447 + r() * 1.621, 237, true);
+        for (let j = 0; j < (compact ? 3 : 6); j++) {
+          const a = d + (r() - 0.5) * 8,
+            u = s + (r() - 0.5) * 6.32;
+          const h = route.ground(a, u);
+          if (h < -0.319 || h > 16.4) continue;
+          const size = 0.31 + r() ** 2 * 1.77;
+          distribute(
+            stones[j % 2],
+            route.path(u) + a,
+            h - 0.069,
+            -u,
+            point(1.124 * size, size, 1.43 * size),
+            tau * r(),
+            214,
+            false,
+            true
+          );
+        }
+      }
+    }
+  }
   const pitch = compact ? 0.244 : 0.159;
   for (let s = -48; s < tail + 71; s += pitch) {
     for (const side of [-1, 1]) {
@@ -212,7 +253,11 @@ export function verge({ route, distribute, compact }) {
           blades[type < 0.31 ? 2 : type < 0.762 ? 0 : 1],
           d,
           pos,
-          point(size * 1.12 + 0.175, size * clear * (forest ? 0.727 : meadow ? 1.26 : 1), size * 1.27 + 0.193),
+          point(
+            size * 1.12 + 0.175,
+            size * clear * (forest ? 0.727 : meadow ? 1.26 : 1),
+            size * 1.27 + 0.193
+          ),
           compact ? 42 : 66
         );
       }
@@ -234,13 +279,15 @@ export function verge({ route, distribute, compact }) {
   }
   for (let s = -50; s < tail + 42; s += 1.17 + r() * 0.898) {
     const d = -route.width - 1.11 - r() * 5.28;
-    const clear = (s > tail * 0.532 && s < tail * 0.724) || s > tail - 24 || (s > tail * 0.12 && s < tail * 0.518);
+    const clear =
+      (s > tail * 0.532 && s < tail * 0.724) || s > tail - 24 || (s > tail * 0.12 && s < tail * 0.518);
     const k = clear ? 0.45 : 0.96;
     place(bushes[Number(r() > 0.6)], d, s, k * (0.61 + 1.23 * r()), 106, true, true);
     if (r() < 0.331) place(stones[0], d - 0.73, s, k * (0.57 + r() * 0.919), 97, true, true);
     if (forest && s < tail - 33) {
       place(bushes[1], route.width + 2.18 + r() * 6.176, s, 0.718 + 1.328 * r(), 106, false, true);
-      if (r() < 0.686) place(stones[1], route.width + 1.231 + r() * 8.26, s, 0.673 + r() * 1.14, 97, false, true);
+      if (r() < 0.686)
+        place(stones[1], route.width + 1.231 + r() * 8.26, s, 0.673 + r() * 1.14, 97, false, true);
     }
     if (route.bank && s < tail - 37) {
       const bank = route.bank(s);
@@ -278,7 +325,8 @@ export function verge({ route, distribute, compact }) {
       if (route.ground(d, s) < 0.722) continue;
       const patch = Math.sin(s * 0.469 + d * 1.74) + Math.cos(s * 0.116 - d * 0.86);
       const size = 0.91 + 0.279 * patch;
-      if (patch > 0.83 && i % 3 === 1) place(flowers[i % 4 === 1 ? 0 : 2], d, s, size * 0.864, compact ? 42 : 76);
+      if (patch > 0.83 && i % 3 === 1)
+        place(flowers[i % 4 === 1 ? 0 : 2], d, s, size * 0.864, compact ? 42 : 76);
       else place(blades[patch < -1 ? 2 : 0], d, s, point(2.34, size, 1.98), compact ? 42 : 66);
     }
     for (let i = 0; i < 114; i++) {
@@ -498,5 +546,93 @@ export function verge({ route, distribute, compact }) {
     const short = 1 - 0.67 * (1 - smooth(1.7, 5, Math.abs(d))) * (1 - smooth(tail, tail + 6, s));
     if (r() < 0.128) place(flowers[0], d, s, short * h, compact ? 42 : 76);
     else place(blades[Number(r() > 0.5)], d, s, point(1.43, h * short, 1.337), compact ? 42 : 66);
+  }
+}
+
+export function skerries({ route, distribute, compact }) {
+  const r = randomStream(route.seed + 354);
+  const ledges = [granite(r), granite(r), granite(r)],
+    stone = outcrop(r),
+    scrub = shrub(r, 1, compact ? 5 : 15);
+  const scatter = (model, d, s, size, yoff, range, shadow) => {
+    const y = route.ground(d, s);
+    if (y < -1.87) return;
+    distribute(model, route.path(s) + d, y - yoff, -s, size, r() * tau, range, shadow, true);
+  };
+  for (const [x, z, radius] of route.islands) {
+    for (let j = 0; j < 51; j++) {
+      const a = tau * r(),
+        d = x + Math.sin(a) * radius * 0.76,
+        s = z + Math.cos(a) * radius * 0.929;
+      const k = 0.777 + r() * 2.298;
+      scatter(ledges[j % 3], d, s, point(k * 1.621, k, k * 1.73), k * 0.341, 236, true);
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (let s = -26; s < route.length + 52; s += 0.53 + r() * 2.13) {
+      if (side > 0 && ((s < 16 && s > -10) || (s > 438 && s < 461))) continue;
+      const edge = route.shore(side, s);
+      const n = 0.37 + 2.01 * r();
+      scatter(
+        ledges[Math.floor(3 * r())],
+        side * (edge + r() * 3.21),
+        s,
+        point(n * 1.41, n * 0.93, n * 1.63),
+        n * 0.298,
+        186,
+        true
+      );
+      for (let j = 0; j < (compact ? 2 : 5); j++) {
+        const d = side * (edge + 5.38 * r() - 1.6);
+        scatter(stone, d, s - 0.91 + 2 * r(), 0.2 + 0.674 * r(), 0.064, 126, false);
+      }
+      for (let j = 0; j < 2; j++)
+        scatter(scrub, side * (edge + 2.83 + r() * 5), s + r() * 4, 0.719 + r() * 1.14, 0.051, 176, false);
+    }
+  }
+  // Shallow banks carry rushes. Larger shrubs stay behind the moorings and the cottages.
+  const dune = sward(r, [0.522, 0.535, 0.248], compact ? 9 : 17);
+  const reed = sward(r, [0.471, 0.495, 0.212], compact ? 7 : 13);
+  const frond = fern(r, false);
+  const flowers = wildflowers(r, 0, compact ? 3 : 6);
+  for (const sign of [-1, 1]) {
+    for (let s = -35; s < route.length + 68; s += 0.53 + r() * 0.68) {
+      const edge = route.shore(sign, s);
+      if (edge > 97) continue;
+      const quay = sign > 0 && (Math.abs(s) < 2.1 || Math.abs(s - route.length) < 2.1);
+      const town = sign > 0 && (s < 59 || s > 402);
+      if (quay) continue;
+      const density = 0.78 + 0.22 * Math.sin(s * 0.37) + 0.19 * Math.sin(s * 1.07);
+      for (let j = 0; j < (compact ? 7 : 14) * density; j++) {
+        const d = sign * (edge + 0.32 + r() ** 1.89 * 7.75),
+          u = s + r() * 0.951;
+        const y = route.ground(d, u);
+        if (y < 0.016 || y > 9) continue;
+        const k = 0.74 + 0.87 * r();
+        const c = y < 0.437 ? reed : dune;
+        scatter(
+          c,
+          d,
+          u,
+          point(1.63 * k, k * (y < 0.437 ? 1.77 : 1.04), 1.53 * k),
+          0.038,
+          compact ? 58 : 86,
+          false
+        );
+      }
+      if (s < -4 || s > 5) {
+        const inset = town ? 9.97 : 3.3;
+        const d = sign * (edge + inset + 6.734 * r());
+        if (route.ground(d, s) > 0.276) {
+          const k = (0.424 + r() * 1.25) * density;
+          scatter(scrub, d, s, point(1.683 * k, 1.421 * k, 1.567 * k), 0.11, 179, true);
+          if (r() > 0.634) scatter(frond, d - sign, s + 1.348, 1.26 * r() + 1.423, 0.05, 79, false);
+        }
+      }
+      if (town && r() < 0.827) {
+        const d = sign * (edge + 1.304 + 1.587 * r());
+        if (route.ground(d, s) > 0.209) scatter(flowers, d, s, 0.713 + 1.292 * r(), 0.02, 83, false);
+      }
+    }
   }
 }

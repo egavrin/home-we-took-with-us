@@ -1,5 +1,6 @@
 import { Vector3 } from '../vendor/three.module.min.js';
 import { DURATION, STILL, smooth } from './routes.js';
+import { boatCamera, railCamera, boatEdit, railEdit } from './vehicles/shots.js';
 
 // First frame of the dissolve, incoming camera and overlap in seconds.
 // Both cameras follow the same moving vehicle throughout each dissolve.
@@ -34,7 +35,9 @@ export function sequence(t, manual, transition, route) {
   }
   if (manual) return [manualViews[manual]];
   let current = 'opening';
-  for (const [at, next, overlap] of route?.coast ? seaside : edit) {
+  const shots =
+    route?.id === 'train' ? railEdit : route?.id === 'boat' ? boatEdit : route?.coast ? seaside : edit;
+  for (const [at, next, overlap] of shots) {
     if (t < at) break;
     if (t < at + overlap) return [current, next, smooth(at, at + overlap, t)];
     current = next;
@@ -58,6 +61,8 @@ export function positionCamera(camera, shot, t, route, van) {
     camera.updateProjectionMatrix();
     camera.lookAt(goal);
   };
+  if (route.id === 'train') return railCamera(shot, t, local, road, place);
+  if (route.id === 'boat') return boatCamera(shot, t, local, road, place);
   if (shot === 'seat') {
     const u = smooth(0, 170, t);
     const bay = route.coast ? 0.185 * (smooth(42, 87, t) - smooth(112, 132, t)) : 0;

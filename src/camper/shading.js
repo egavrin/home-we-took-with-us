@@ -32,8 +32,8 @@ function filterSun(vehicle, uniforms) {
   }
 }
 
-export async function occlusion() {
-  const request = await fetch('assets/materials/camper.ao');
+export async function occlusion(name = 'camper') {
+  const request = await fetch('assets/materials/' + name + '.ao');
   if (!request.ok || !window.DecompressionStream) return null;
   const stream = request.body.pipeThrough(new DecompressionStream('deflate'));
   const packed = await new Response(stream).arrayBuffer();
@@ -49,14 +49,20 @@ export async function occlusion() {
   return { data, sizes, uv: new Uint16Array(packed, 12 + count * 4, 2 * sizes.reduce((a, b) => a + b, 0)) };
 }
 
+// Group transforms can animate while each assembled body keeps the same light-map coordinates.
+export function fixedParts(vehicle) {
+  const parts = [];
+  vehicle.traverse((o) => {
+    if (o.isMesh && o.parent.userData.stationary && !o.material.transparent) parts.push(o);
+  });
+  return parts;
+}
+
 // The light map stores only texture coordinates and ray visibility. It contains no artwork.
 export function shadeCamper(vehicle, bake, uniforms) {
   filterSun(vehicle, uniforms);
   if (!bake) return;
-  const fixed = vehicle.children
-    .filter((g) => g.userData.stationary)
-    .flatMap((g) => g.children)
-    .filter((o) => o.isMesh && !o.material.transparent);
+  const fixed = fixedParts(vehicle);
   if (fixed.length !== bake.sizes.length || fixed.some((o, i) => o.geometry.index.count !== bake.sizes[i])) {
     console.warn('Model changed. Using dynamic light without the baked shadows.');
     return;

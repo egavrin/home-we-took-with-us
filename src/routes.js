@@ -285,4 +285,117 @@ const sunset = {
   }
 };
 
-export const routes = { river, forest, lake, sunset };
+const train = {
+  id: 'train',
+  seed: 79635,
+  length: 773,
+  width: 1.64,
+  water: 0,
+  gallery: ['birds', 'flower'],
+  arrival: 'train-end',
+  views: { 1: 'У окна', 4: 'В купе' },
+  berth: [0, 0.82, 2.16],
+  viaduct: [222, 482],
+  sun: [-0.69, 0.294],
+  dusk: [0.19, 0.169, 0.69],
+  haze: [0.729, 0.79, 0.863],
+  sky: [0.267, 0.518, 0.82],
+  fog: 0.00189,
+  grass: [0.62, 0.51, 0.247],
+  timber: 0,
+  mountains: 1,
+  sunlight: 3.91,
+  path(s) {
+    const bend = 17.8 * Math.sin(s / 87 - 0.26) - 7.92 * Math.cos(s / 44 + 0.32);
+    return bend + (24.96 - bend) * smooth(665, 723, s);
+  },
+  road(s) {
+    return 12.98 + 4.42 * smooth(22, 218, s) + 3.53 * smooth(493, 734, s);
+  },
+  ground(d, s) {
+    const lane = Math.abs(d);
+    const hills = 3.2 + 2.6 * Math.cos(s / 37 - d / 28) + 1.18 * Math.sin(s / 18 + d / 7);
+    const crest =
+      smooth(4.5, 26, lane) * hills + smooth(32, 155, lane) * (12 + 6 * Math.sin(s / 51 + d / 22));
+    const stations =
+      (1 - smooth(24, 56, Math.min(Math.abs(s), Math.abs(s - this.length)))) * (1 - smooth(12, 21, lane));
+    const shelf = this.road(s) - 0.276 - 0.29 * smooth(1.48, 2.4, lane);
+    const y =
+      shelf +
+      (1 - stations) *
+        (crest +
+          smooth(2.4, 6, lane) *
+            (0.24 * Math.cos(s * 0.26 + d * 0.53) + 0.183 * Math.sin(s * 0.64 - d * 0.32)));
+    const along = s + 0.18 * d + Math.min(1, lane / 21) * 8.4 * Math.sin(d * 0.144 + s * 0.029);
+    const [a, b] = this.viaduct;
+    const bend =
+      21 * Math.sin(s * 0.052 + d * 0.008) +
+      10 * Math.sin(s * 0.106 - d * 0.004) +
+      3.62 * Math.cos(s * 0.206);
+    const inlet =
+      smooth(a + 2, a + 38, along) * (1 - smooth(b - 38, b - 2, along)) * (1 - smooth(72, 153, lane + bend));
+    return y * (1 - inlet) - 3.5 * inlet;
+  }
+};
+
+const boat = {
+  id: 'boat',
+  seed: 53793,
+  length: 450,
+  width: 0,
+  water: 0,
+  gallery: ['bouquet', 'sunset'],
+  islands: [
+    [36, 106, 14, 4.7],
+    [-29, 168, 12, 4.3],
+    [56, 216, 24, 7.2],
+    [-51, 241, 16, 4.7]
+  ],
+  arrival: 'boat-end',
+  views: { 1: 'У штурвала', 4: 'В каюте' },
+  berth: [0, -0.085, 0.21],
+  sun: [-0.48, 0.135],
+  dusk: [0.11, 0.22, 0.91],
+  skyMap: 'sea-clouds',
+  haze: [0.714, 0.636, 0.733],
+  sky: [0.247, 0.429, 0.743],
+  fog: 0.00247,
+  grass: [0.41, 0.487, 0.217],
+  timber: 0,
+  mountains: 0,
+  sunlight: 3.18,
+  path(s) {
+    const bend = 10.245 * Math.sin(s / 46 + 0.26) - 6.511 * Math.cos(s / 31 - 0.26) + 7.26 * Math.sin(s / 83);
+    return bend + (-12.3 - bend) * smooth(392, 444, s);
+  },
+  road() {
+    return this.water;
+  },
+  shore(sign, s) {
+    const sea = smooth(27, 128, s) * (1 - smooth(218, 321, s));
+    const channel = 18.9 + (9.1 + 4.8 * sign) * Math.sin(s / 47) + 5.2 * Math.sin(s / 18 + sign * 0.92);
+    const land = Math.max(12.4, channel + sea * (82.4 + 33.8 * sign + 25 * Math.cos(s * 0.077)));
+    const cover = smooth(358, 424, s);
+    return land * (1 - cover) + (sign > 0 ? 14.4 : 47 + 11 * Math.cos(0.091 * s)) * cover;
+  },
+  ground(d, s) {
+    const sign = d < 0 ? -1 : 1;
+    const beyond = Math.max(Math.abs(d) - this.shore(sign, s), s - this.length - 33, -s - 68);
+    const ripple = Math.sin(0.421 * s + 0.65 * d) * 0.44 + Math.sin(0.21 * d - 0.203 * s) * 0.87;
+    const cove = beyond + 1.86 * ripple;
+    const rock =
+      smooth(1.5, 26, beyond) * (4.1 + 2.3 * Math.sin(s / 16 + d / 13) + 1.4 * Math.cos(s / 5 + d / 6));
+    const hill =
+      smooth(12, 106, beyond) * (16 + 7 * Math.cos(s / 45 - d / 21) + 4 * Math.cos(s / 22 + d / 39));
+    let y = -2.35 + 3.46 * smooth(-4.3, 4.1, cove) + (rock + 0.46 * ripple) * smooth(0, 7, beyond) + hill;
+    if (s > 87 && s < 267 && y < 1) {
+      for (const [x, z, r, h] of this.islands) {
+        const dist = Math.hypot(d - x, (s - z) * 0.81) + ripple * 1.927;
+        y = Math.max(y, -2.36 + (h + 2.36) * (1 - smooth(0.047, 1.17, dist / r)));
+      }
+    }
+    return y;
+  }
+};
+
+export const routes = { river, forest, lake, sunset, train, boat };

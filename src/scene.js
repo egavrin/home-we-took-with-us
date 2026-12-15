@@ -6,16 +6,28 @@ import { details } from './world/places.js';
 import { ground } from './world/terrain.js';
 import { instances } from './world/growth.js';
 import { riverside } from './world/trees.js';
-import { pinewood, foothills, coastline } from './world/pines.js';
-import { verge } from './world/verge.js';
+import { pinewood, foothills, coastline, islandPines, valleyPines } from './world/pines.js';
+import { verge, skerries } from './world/verge.js';
 import { buildBody } from './camper/coachwork.js';
 import { buildCabin } from './camper/cabin.js';
 import { glazing } from './camper/glass.js';
 import { finishes } from './camper/materials.js';
 import { occlusion, shadeCamper } from './camper/shading.js';
 import { lastLight } from './camper/last-light.js';
+import { berth, nightLight } from './vehicles/berth.js';
+import { buildTrain } from './vehicles/train.js';
+import { buildLaunch } from './vehicles/launch.js';
+import { weathering } from './vehicles/finishes.js';
+import { clipMirror, soundings, windSea } from './world/waves.js';
 
-const vegetation = { river: riverside, forest: pinewood, lake: foothills, sunset: coastline };
+const vegetation = {
+  river: riverside,
+  forest: pinewood,
+  lake: foothills,
+  sunset: coastline,
+  train: valleyPines,
+  boat: islandPines
+};
 const loader = new T.TextureLoader();
 const vec = (x, y, z) => new T.Vector3(x, y, z);
 
@@ -48,13 +60,23 @@ export async function pictures(route) {
         })
       : null,
     load('skyMap', 'scene/' + (route.skyMap ?? (route.id === 'river' ? 'afterlight' : 'skyMap')) + '.webp'),
-    load('irradiance', 'materials/last-light.webp'),
+    ...(route.berth
+      ? [
+          load('spruce', 'materials/pine.png'),
+          load('aspen', 'materials/aspen.png'),
+          ...['masonry', 'siding', 'slates', 'outcrop', 'enamel', 'varnish'].map((name) =>
+            load(name, 'materials/' + name + '.webp')
+          ),
+          route.viaduct ? load('powder', 'materials/powder.webp') : null
+        ]
+      : []),
+    load('irradiance', 'materials/' + (route.berth ? route.id : 'last') + '-light.webp'),
     load('knit', 'materials/knit.webp'),
     load('gneiss', 'materials/gneiss.webp'),
     load('bark', route.id === 'river' ? 'scene/bark.webp' : 'materials/pine.webp'),
     load(route.id, 'personal/' + route.id + '.jpg', true),
     ...route.gallery.map((name) => load(name, 'personal/album/' + name + '.jpg', true)),
-    occlusion().then((result) => {
+    occlusion(route.berth ? route.id : 'camper').then((result) => {
       maps.bake = result;
     })
   ]);
@@ -109,6 +131,8 @@ function eveningProbe(route) {
 }
 
 export function createTrip(renderer, route, maps, compact = false) {
+  const rail = route.id === 'train',
+    sea = route.id === 'boat';
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(53, 16 / 9, 0.029, 2960);
   camera.rotation.order = 'YXZ';
@@ -125,6 +149,7 @@ export function createTrip(renderer, route, maps, compact = false) {
     warmth: { value: 0 },
     vehicle: { value: vec(0, 0, 0) },
     course: { value: new T.Vector2() },
+    speed: { value: 0 },
     end: { value: route.length },
     roadWidth: { value: route.width },
     sunDir: { value: sunDir },
@@ -145,9 +170,22 @@ export function createTrip(renderer, route, maps, compact = false) {
   };
   for (const [k, v] of Object.entries(maps))
     if (v?.isTexture) uniforms[k === 'canopy' ? 'leafTile' : k] = { value: v };
+  const seaState = route.berth ? windSea(route.seed, compact) : null;
+  if (seaState) {
+    uniforms.swell = { value: seaState.texture };
+    uniforms.bottomChart = { value: soundings(route) };
+    if (rail) uniforms.viaduct = { value: new T.Vector2(...route.viaduct) };
+  }
+  const underwater = sea ? new T.WebGLRenderTarget(compact ? 384 : 768, compact ? 216 : 432) : null;
+  if (underwater) uniforms.submerged = { value: underwater.texture };
   const reflection = Number.isFinite(route.water)
     ? new T.WebGLRenderTarget(compact ? 384 : 768, compact ? 216 : 432)
     : null;
+  if (seaState) {
+    reflection.setSize(compact ? 528 : 1152, compact ? 296 : 648);
+    reflection.texture.minFilter = T.LinearMipmapLinearFilter;
+    reflection.texture.generateMipmaps = true;
+  }
   uniforms.reflected = { value: reflection?.texture };
   uniforms.puddles = { value: route.creek ? reflection.texture : null };
 
@@ -160,13 +198,15 @@ export function createTrip(renderer, route, maps, compact = false) {
   sun.castShadow = true;
   const resolution = compact ? 1024 : 2048;
   sun.shadow.mapSize.set(resolution, resolution);
+  const radius = rail ? 15.4 : sea ? 4.65 : 3.71;
+  const lightDistance = rail ? 22.2 : 8.48;
   Object.assign(sun.shadow.camera, {
-    left: -3.71,
-    right: 3.71,
-    bottom: -3.71,
-    top: 3.71,
+    left: -radius,
+    right: radius,
+    bottom: -radius,
+    top: radius,
     near: 1.9,
-    far: 16.5
+    far: rail ? 2 * lightDistance - 0.46 : 16.5
   });
   sun.shadow.bias = -0.00012;
   sun.shadow.normalBias = 0.0034;
@@ -178,27 +218,34 @@ export function createTrip(renderer, route, maps, compact = false) {
   };
   uniforms.camperMatrix = { value: sun.shadow.matrix };
 
-  ground(scene, route, uniforms, maps.alps);
+  ground(scene, route, uniforms, maps.alps, compact);
   const scenery = details(scene, route, uniforms);
   const { distribute, finish } = instances(scene, uniforms);
   const layout = { route, distribute, compact };
   vegetation[route.id](layout);
-  verge(layout);
+  if (sea) skerries(layout);
+  else verge(layout);
   finish();
   const shadow = canopyShadows(renderer, scene, uniforms, compact);
   scene.add(arch, sun, sun.target);
   const vehicle = new T.Group();
   scene.add(vehicle);
   const materials = finishes(maps);
-  const roll = buildBody(vehicle, materials);
+  const build = rail ? buildTrain : sea ? buildLaunch : buildBody;
+  const roll = build(vehicle, materials, route, maps, scene, uniforms);
   // Integrate the centerline length so rolling distance follows the bend and the grade.
   const length = new Float64Array(route.length + 2);
   for (let i = 1; i < length.length; i++) {
     length[i] =
       length[i - 1] + Math.hypot(1, route.path(i) - route.path(i - 1), route.road(i) - route.road(i - 1));
   }
-  const cabin = buildCabin(vehicle, materials, maps, route);
-  const evening = lastLight(vehicle, cabin, maps, materials.light, route);
+  const cabin = route.berth
+    ? berth(vehicle, materials, maps, route)
+    : buildCabin(vehicle, materials, maps, route);
+  if (route.berth) weathering(materials, maps);
+  const evening = route.berth
+    ? nightLight(cabin, materials, route, maps)
+    : lastLight(vehicle, cabin, maps, materials.light, route);
   shadeCamper(vehicle, maps.bake, uniforms);
 
   const quad = new T.PlaneGeometry(2, 2);
@@ -219,6 +266,21 @@ export function createTrip(renderer, route, maps, compact = false) {
     return item;
   }
   const sky = screen(skyVertex, skyShader);
+  if (route.berth) {
+    // Compile the wake and the snow only for the journeys that use them.
+    const defines = rail ? { BY_RAIL: 1 } : { AT_SEA: 1 };
+    sky.material.defines = defines;
+    materials.window.defines = defines;
+    scene.traverse((o) => {
+      if (o.material?.isShaderMaterial) Object.assign(o.material.defines, defines);
+    });
+    arch.layers.enable(1);
+    sun.layers.enable(1);
+    vehicle.traverse((o) => {
+      if (o.isMesh && o.parent !== cabin && o.parent?.parent !== cabin && !o.material.transparent)
+        o.layers.enable(1);
+    });
+  }
   let frame = null;
   uniforms.previous = { value: null };
   uniforms.mixRatio = { value: 0 };
@@ -233,7 +295,7 @@ export function createTrip(renderer, route, maps, compact = false) {
     uniforms.orientation.value.setFromMatrix4(eye.matrixWorld);
     uniforms.lens.value.set(1 / eye.projectionMatrix.elements[0], 1 / eye.projectionMatrix.elements[5]);
   };
-  sun.position.copy(sunDir).multiplyScalar(8.48);
+  sun.position.copy(sunDir).multiplyScalar(lightDistance);
   const windows = glazing(renderer, scene, vehicle, materials.window, sky, route, orient, compact);
   let updateShadow;
   const view = (eye, target) => {
@@ -246,7 +308,7 @@ export function createTrip(renderer, route, maps, compact = false) {
     renderer.render(scene, eye);
   };
   function render(which, t, look) {
-    windows.inside.value = which === 'seat' || which === 'room';
+    windows.inside.value = which === 'seat' || which === 'room' || which === 'footplate';
     const frame = renderer.domElement;
     camera.aspect = frame.width / frame.height;
     positionCamera(camera, which, t, route, vehicle);
@@ -266,7 +328,22 @@ export function createTrip(renderer, route, maps, compact = false) {
       mirror.rotation.set(-camera.rotation.x, camera.rotation.y, 0, 'YXZ');
       mirror.projectionMatrix.copy(camera.projectionMatrix);
       mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+      if (seaState) clipMirror(mirror, level);
       view(mirror, reflection);
+    }
+    if (underwater && uniforms.podVisible.value) {
+      // Only the submerged part of the three swimmers needs the refraction pass.
+      const alpha = renderer.getClearAlpha();
+      const layers = camera.layers.mask;
+      camera.layers.set(4);
+      uniforms.submergedView.value = true;
+      renderer.setRenderTarget(underwater);
+      renderer.setClearAlpha(0);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.setClearAlpha(alpha);
+      uniforms.submergedView.value = false;
+      camera.layers.mask = layers;
     }
     view(camera, null);
   }
@@ -278,6 +355,7 @@ export function createTrip(renderer, route, maps, compact = false) {
     const time = Math.min(t, STILL);
     const settling = route.coast ? 0 : Math.max(0, time - 169.8);
     uniforms.seconds.value = time - (settling * settling) / 2.8;
+    seaState?.update(uniforms.seconds.value);
     scenery?.(uniforms.seconds.value);
     const dusk = smooth(5, 171, t);
     uniforms.warmth.value = dusk;
@@ -287,16 +365,24 @@ export function createTrip(renderer, route, maps, compact = false) {
     vehicle.position.set(x, route.road(s) - 0.008, -s);
     const grade = ((route.road(s + 1.35) - route.road(s - 1.35)) * Math.cos(yaw)) / 2.7;
     vehicle.rotation.set(Math.atan(grade), -yaw, 0, 'YXZ');
+    if (sea) seaState.floatHull(vehicle, yaw, dusk);
     uniforms.vehicle.value.copy(vehicle.position);
     uniforms.course.value.set(Math.cos(yaw), Math.sin(yaw));
+    if (sea) uniforms.speed.value = smooth(2, 15, t) * (1 - smooth(105, 150, t));
     const curve = ((route.path(s + 2.5) + route.path(s - 2.5) - 2 * x) * Math.cos(yaw) ** 3) / 6.25;
     const i = Math.floor(s);
-    roll(T.MathUtils.lerp(length[i], length[i + 1], s - i), Math.atan(2.706 * curve));
+    roll(T.MathUtils.lerp(length[i], length[i + 1], s - i), Math.atan(2.706 * curve), uniforms.seconds.value);
     sun.target.position.copy(vehicle.position).y += 1.22;
-    sun.position.copy(sun.target.position).addScaledVector(sunDir, 8.48);
+    sun.position.copy(sun.target.position).addScaledVector(sunDir, lightDistance);
     sun.intensity = route.sunlight * (1 - attenuation * dusk);
     arch.intensity = 1.58 - 0.58 * dusk;
     scene.environmentIntensity = 0.92 - 0.33 * dusk;
+    if (sea) {
+      arch.color.setRGB(0.63, 0.762, 1);
+      arch.groundColor.setRGB(0.497, 0.49, 0.539);
+      arch.intensity = 1.72 - 0.93 * dusk;
+      scene.environmentIntensity = 0.96 - 0.515 * dusk;
+    }
     evening(uniforms.seconds.value, sunDir, dusk);
     if (route.coast) {
       sun.color.setRGB(1, 0.493 - 0.21 * dusk, 0.184 - 0.111 * dusk);
@@ -336,8 +422,11 @@ export function createTrip(renderer, route, maps, compact = false) {
         frame,
         windows,
         reflection,
+        underwater,
         shadow,
         uniforms.contact.value,
+        seaState?.texture,
+        uniforms.bottomChart?.value,
         probe,
         sun.shadow,
         sky.material,

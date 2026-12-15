@@ -27,7 +27,9 @@ export function glazing(renderer, scene, vehicle, glass, sky, route, orient, com
   vehicle.traverse((obj) => {
     if (obj.isMesh && obj.material !== glass) obj.layers.enable(3);
   });
-  const room = probe(3, 0.23, 1.7, -2.085);
+  const room = route.berth
+    ? probe(3, 0.165, route.id === 'train' ? 2.266 : 1.82, -0.311)
+    : probe(3, 0.23, 1.7, -2.085);
   for (const light of lights) light.layers.disable(3);
   sky.renderOrder = -9999;
   sky.onBeforeRender = (renderer, scene, eye) => orient(eye);
@@ -35,6 +37,14 @@ export function glazing(renderer, scene, vehicle, glass, sky, route, orient, com
   const position = route.length * 0.656;
   const landscape = probe(1, route.path(position), route.road(position) + 1.85, -position);
   scene.remove(sky);
+  // Keep the filtered panorama so we can free its render target when the trip ends.
+  let finishMap;
+  if (route.berth) {
+    const filter = new T.PMREMGenerator(renderer);
+    finishMap = filter.fromCubemap(landscape.texture);
+    filter.dispose();
+    scene.environment = finishMap.texture;
+  }
   sky.onBeforeRender = () => {};
   renderer.autoClear = old;
 
@@ -84,6 +94,12 @@ export function glazing(renderer, scene, vehicle, glass, sky, route, orient, com
           gl_FragColor=vec4(pow(warm,vec3(.4545))*vec3(.96,.97,1.)+vec3(.061,.076,.079),.078);
           gl_FragColor.rgb*=mix(vec3(.99,1.,1.04),vec3(1.47,1.04,.68),lit);
           gl_FragColor.a=.049+.091*grazing*grazing+.025*lit;
+          #if defined(AT_SEA) || defined(BY_RAIL)
+            float edge=pow(grazing,3.);
+            vec3 tint=textureCube(landscape,reflection,1.34).rgb;
+            gl_FragColor.rgb+=tint*.134;
+            gl_FragColor.a=.071+.243*edge+.031*lit;
+          #endif
         }else{
           vec3 light=textureCube(landscape,reflection,.75).rgb;
           vec3 ray=normalize(reflection);
@@ -94,6 +110,19 @@ export function glazing(renderer, scene, vehicle, glass, sky, route, orient, com
           float lamp=lit*exp(-dot(d,d))*smoothstep(1.44,2.,pane.z);
           gl_FragColor.rgb=outside*(.67-.14*front)+vec3(.034,.031,.038)+lamp*vec3(.79,.34,.081);
           gl_FragColor.a=mix(.32-.09*lit,.68,front)+.21*grazing*grazing+.07*above;
+          #if defined(AT_SEA) || defined(BY_RAIL)
+            float evening=smoothstep(.15,.923,warmth);
+            #ifdef AT_SEA
+              vec2 panePoint=vec2(front>.5?pane.x:pane.z,pane.y-1.812);
+            #else
+              vec2 panePoint=vec2(mod(pane.z+.8475,1.695)-.8475,pane.y-2.283);
+            #endif
+            float amber=(.47+.53*exp(-dot(panePoint,panePoint)*3.69))*evening;
+            float spark=pow(max(0.,dot(ray,sunDir)),97.);
+            gl_FragColor.rgb=mix(gl_FragColor.rgb*1.182,vec3(1.134,.689,.268),amber*.813);
+            gl_FragColor.rgb+=vec3(1.,.876,.593)*spark*(1.-evening);
+            gl_FragColor.a=.413+.158*evening+.313*grazing*grazing;
+          #endif
         }
       }`;
   };
@@ -101,6 +130,7 @@ export function glazing(renderer, scene, vehicle, glass, sky, route, orient, com
     inside,
     dispose() {
       room.dispose();
+      finishMap?.dispose();
       landscape.dispose();
     }
   };

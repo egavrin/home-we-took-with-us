@@ -18,8 +18,9 @@ const viewNames = ['Кино', 'В кабине', 'Следом', 'Сперед�
 const viewOrder = [0, 5, 3, 2, 1, 4];
 function describeView(index) {
   const button = $('camera');
-  button.querySelector('span').textContent = viewNames[index];
-  button.title = 'Сменить ракурс. Сейчас — ' + viewNames[index];
+  const name = routes[active.card.dataset.route].views?.[index] ?? viewNames[index];
+  button.querySelector('span').textContent = name;
+  button.title = 'Сменить ракурс. Сейчас — ' + name;
   button.setAttribute('aria-label', button.title);
 }
 function changeView(index) {
@@ -57,7 +58,8 @@ function setPhase(state) {
   $('full').hidden = home || !document.fullscreenEnabled;
   if (state === 'paused') icon('pause', 'play-icon', 'Продолжить');
   else icon('pause', 'pause-icon', 'Пауза');
-  $('notice').textContent = state === 'ended' ? 'Мы приехали' : state === 'paused' ? 'Пауза' : '';
+  const arrived = active?.card.dataset.route === 'boat' ? 'Мы приплыли' : 'Мы приехали';
+  $('notice').textContent = state === 'ended' ? arrived : state === 'paused' ? 'Пауза' : '';
   wake();
 }
 function size() {
@@ -128,7 +130,7 @@ async function start(card) {
   const trip = { card, camera: 0, look: { x: 0, y: 0, time: 0 } };
   active = trip;
   describeView(0);
-  canvas.setAttribute('aria-label', card.textContent.trim() + '. Вид из домика на колёсах.');
+  canvas.setAttribute('aria-label', card.textContent.trim() + '. Путешествие.');
   setPhase('loading');
   try {
     const audio = (trip.audio = soundtrack(route, () => {
@@ -209,7 +211,7 @@ $('leave').onclick = leave;
 $('pause').onclick = pause;
 $('camera').onclick = () => changeView(viewOrder[(viewOrder.indexOf(active.camera) + 1) % viewOrder.length]);
 controls.addEventListener('click', (e) => {
-  if (e.detail) document.activeElement.blur();
+  if (e.detail && controls.contains(document.activeElement)) document.activeElement.blur();
 });
 window.addEventListener('resize', size);
 document.addEventListener('visibilitychange', () => {
@@ -230,7 +232,9 @@ window.addEventListener('keydown', (e) => {
   if (!active && ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'].includes(e.key)) {
     e.preventDefault();
     const current = cards.indexOf(document.activeElement);
-    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+    const across = e.key === 'ArrowRight' || e.key === 'ArrowLeft';
+    const columns = getComputedStyle(cards[0].parentNode).gridTemplateColumns.split(' ').length;
+    const step = (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) * (across ? 1 : columns);
     cards[current < 0 ? 0 : (current + step + cards.length) % cards.length].focus();
     return;
   }

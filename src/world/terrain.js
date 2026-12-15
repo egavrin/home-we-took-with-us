@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three.module.min.js';
 import { smooth } from '../routes.js';
+import { lakeVertex, lakeShader } from './waves.js';
 import { groundVertex, groundShader, waterVertex, waterShader } from './light.js';
 
 function grid(rows, cols, point) {
@@ -56,6 +57,12 @@ function terrain(route) {
     313,
     442
   );
+  if (route.berth) {
+    // Sample the changing shore closely enough to seat rocks and timber piles on both banks.
+    for (let d = -158; d <= 158; d += 3.18)
+      if (Math.abs(d) > 21 && samples.every((x) => Math.abs(x - d) > 0.83)) samples.push(d);
+    samples.sort((a, b) => a - b);
+  }
   const section = [];
   for (let s = -600; s < -60; s += 18) section.push(s);
   for (let s = -60; s < route.length + 84; s += 0.91) section.push(s);
@@ -146,7 +153,13 @@ function mountains(route, alps) {
       const a = (i / columns) * 2 * Math.PI;
       const r = 730 + (j / (rows - 1)) * 1780;
       const y = alps[2 + j * columns + (i % columns)] / 80;
-      return [r * Math.sin(a), y * 1.155, -r * Math.cos(a) - route.length * 0.5, i / columns, j / (rows - 1)];
+      return [
+        r * Math.sin(a),
+        y * (route.id === 'train' ? 1.924 : 1.155),
+        -r * Math.cos(a) - route.length * 0.5,
+        i / columns,
+        j / (rows - 1)
+      ];
     });
   }
   const rings = [880, 1160, 1450, 1900];
@@ -168,7 +181,7 @@ function mountains(route, alps) {
   });
 }
 
-export function ground(scene, route, uniforms, alps) {
+export function ground(scene, route, uniforms, alps, compact) {
   function add(geo, material) {
     const mesh = new T.Mesh(geo, material);
     mesh.layers.enable(1);
@@ -190,7 +203,15 @@ export function ground(scene, route, uniforms, alps) {
         side: T.DoubleSide
       })
     );
-  if (Number.isFinite(route.water)) {
+  if (route.berth) {
+    const divisions = compact ? 106 : 184;
+    const mesh = new T.Mesh(
+      new T.PlaneGeometry(2, 2, divisions, divisions),
+      new T.ShaderMaterial({ uniforms, vertexShader: lakeVertex, fragmentShader: lakeShader })
+    );
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+  } else if (Number.isFinite(route.water)) {
     const plane = route.creek
       ? new T.PlaneGeometry(92, 30)
       : route.coast

@@ -11,6 +11,11 @@ class PlayerFiles(SimpleHTTPRequestHandler):
                       ".js": "text/javascript", ".webp": "image/webp",
                       ".woff": "font/woff", ".ao": "application/octet-stream"}
 
+    def end_headers(self):
+        # Revalidate scripts and replaceable keepsakes when this port is reused.
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def send_head(self):
         path = Path(self.translate_path(self.path)).resolve()
         root = Path(self.directory)

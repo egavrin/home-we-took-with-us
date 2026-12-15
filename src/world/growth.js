@@ -47,17 +47,35 @@ const natureShader =
   camperShadow +
   /* glsl */ `
 uniform sampler2D bark, moss, leafTile, gneiss;
+#if defined(AT_SEA) || defined(BY_RAIL)
+uniform sampler2D spruce, aspen, outcrop;
+#endif
 varying vec3 world,norm;
 varying vec2 coords;
 varying vec4 dye;
 void main(){
   // The reflection camera is below the water. Submerged rocks must stay out of its view.
   if(coast>.5 && world.y<0.) discard;
+  #if defined(AT_SEA) || defined(BY_RAIL)
+    if(world.y<0.)discard;
+  #endif
   vec3 n=normalize(norm);
   float d=length(world-cameraPosition);
   vec3 ray=normalize(world-cameraPosition);
   vec3 c=dye.rgb;
   float kind=dye.a;
+  #if defined(AT_SEA) || defined(BY_RAIL)
+    if(kind>6.5){
+      vec4 twig=kind<7.5?texture2D(spruce,coords,-.52):texture2D(aspen,coords,-.4);
+      float cover=twig.a;
+      if(cover<mix(.423,.162,smoothstep(12.,165.,d)))discard;
+      // Preserve the veins and needles while varying species and the age of each whorl.
+      n.y=abs(n.y);
+      float grain=dot(twig.rgb,vec3(.21,.72,.07));
+      c*=kind<7.5 ? .139+2.07*grain : .062+1.314*grain;
+      c*=vec3(1.+.139*coords.y,1.,1.-.206*coords.y);
+    }
+  #endif
   float nl=dot(n,sunDir);
   float ambient=.79+.23*n.y;
   float shade=canopy(world,1.48);
@@ -84,6 +102,23 @@ void main(){
       float fleck=texture2D(noise,world.xy*.091+world.zy*.158).g;
       stone=mix(granite*vec3(.974,.991,1.037),stone,smoothstep(.47,.81,fleck)*.562);
     }
+    #if defined(BY_RAIL) || defined(AT_SEA)
+      vec3 a=pow(abs(n),vec3(4.));
+      a/=max(.001,a.x+a.y+a.z);
+      vec3 q=world*.112;
+      vec3 x=texture2D(outcrop,q.zy).rgb, y=texture2D(outcrop,q.xz).rgb, z=texture2D(outcrop,q.xy).rgb;
+      float cracks=dot(a,vec3(x.r,y.r,z.r));
+      vec3 lichen=texture2D(moss,q.xz*1.52+q.zy*.35).rgb;
+      vec3 rock=texture2D(gneiss,q.zy+q.xz*.61).rgb;
+      float mat=smoothstep(.57,.84,n.y+.49*(lichen.g-.52));
+      vec3 rough=a.x*vec3(0.,x.b-.5,x.g-.5)+a.y*vec3(y.g-.5,0.,y.b-.5)+a.z*vec3(z.g-.5,z.b-.5,0.);
+      n=normalize(n+rough*.862);
+      nl=dot(n,sunDir);
+      stone=mix(rock*vec3(.864,.918,1.04),lichen,mat*.77)*(.332+1.144*cracks);
+      float dry=smoothstep(.06,.753,world.y+.187*(x.r+z.r-1.));
+      stone*=mix(vec3(.373,.411,.474),vec3(.88,.9,.931),dry);
+      stone+=vec3(.18,.16,.13)*pow(max(0.,dot(reflect(ray,n),sunDir)),13.)*(1.-dry);
+    #endif
     c*=stone*(.67+.61*max(0.,nl));
     c*=mix(vec3(.63,.691,.776),vec3(1.34,1.23,1.11),shade);
   }else{
@@ -97,7 +132,7 @@ void main(){
     float canopyLight=mix(shade,.49+.41*light,high*.73);
     vec3 incident=mix(shadeColor,vec3(1.154,1.042,.823),canopyLight);
     float detail=texture2D(noise,world.xz*.056+world.zy*.117).g;
-    if(kind>5.5){
+    if(kind>5.5&&kind<6.5){
       vec2 uv=world.xy*vec2(.249,.433)+world.zy*vec2(.153,-.294)+world.xz*vec2(.102,.369);
       float needles=texture2D(leafTile,uv,-.96).g;
       float branch=texture2D(leafTile,world.zy*.146+world.xz*.243,-.58).g;
@@ -123,11 +158,20 @@ void main(){
     c+=vec3(.028,.028,.021);
   }
   if(kind>3.5&&kind<5.5)c*=vec3(1.)+glade*vec3(.536,.288,.062);
+  #ifdef BY_RAIL
+  {
+    float frost=.26+.84*smoothstep(435.,635.,-world.z);
+    if(kind>5.5&&kind<7.5) c=mix(c,c*vec3(1.34,1.14,.79),1.-smoothstep(127.,239.,-world.z));
+  #else
   if(timber>0. && -world.z < 170.){
     float frost=spring(world);
+  #endif
     float fleck=texture2D(noise,world.xz*.29+world.yz*.087).g;
     float cup=kind>3.5&&kind<5.5?.71:kind>5.5?.28+.48*n.y:kind>2.5?.88*n.y:.15+.487*n.y;
     float ice=frost*smoothstep(.437,.926,cup+.768*fleck-.194*shade);
+    #ifdef BY_RAIL
+      if(kind>6.5)ice*=smoothstep(.064,.823,fleck+.28*n.y+.12*coords.y);
+    #endif
     if(kind>.5&&kind<1.5) ice*=.07;
     vec3 powder=mix(vec3(.558,.697,.812),vec3(1.,.976,.896),.17+.47*shade+.29*max(0.,nl));
     c=mix(c,powder+vec3(.089)*(fleck-.5),ice);
