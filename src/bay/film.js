@@ -219,10 +219,19 @@ export function createBay(renderer, route, maps, compact, probe) {
     draw,
     subjectAt: shots.subjectAt,
     warmUp() {
-      if (route.endless || route.id === 'dive') draw(2, 1, null, null, 'dive');
-      // Preload the high canopy and the instruments before the playback clock starts.
-      if (route.endless || route.id === 'plane') draw(74, 1, null, null, 'plane');
-      draw(154.67);
+      // Compile close-up materials and the first dissolve before starting the audio clock.
+      if (route.endless) {
+        for (const id of Object.keys(crew.subject)) draw(14, 1, null, null, id);
+        draw(1, 4, null, { time: 0, from: 0 });
+      } else {
+        draw(14);
+        if (route.id === 'aurora') draw(34);
+        if (route.id === 'plane') draw(60);
+        draw(154.67);
+        if (route.id === 'dive') draw(STILL);
+      }
+      // A flying view can see vehicles that were outside every earlier frame.
+      if (route.endless || route.id === 'plane') renderer.compile(scene, camera);
       draw(0);
     },
     dispose() {
