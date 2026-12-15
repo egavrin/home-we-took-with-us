@@ -159,7 +159,7 @@ export function createBay(renderer, route, maps, compact, probe) {
     renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(background, eye);
-    renderer.shadowMap.needsUpdate = !target && background === sky;
+    renderer.shadowMap.needsUpdate = target === reflection;
     renderer.render(scene, eye);
   }
   function view(take, t, look) {
@@ -185,10 +185,11 @@ export function createBay(renderer, route, maps, compact, probe) {
     mirror.projectionMatrix.copy(camera.projectionMatrix);
     mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     clipMirror(mirror, 0);
+    // Both views need this subject’s shadows, even when the clock is paused.
     trees(mirror, true);
+    shadow.update();
     paint(mirror, sky, reflection);
     trees(camera);
-    shadow.update();
     paint(camera, sky, null);
   }
   function draw(time, manual = 0, look = null, change = null, who = 'auto') {

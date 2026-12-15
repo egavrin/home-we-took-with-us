@@ -80,7 +80,9 @@ export function fleet(scene, map, route, maps, u, sea) {
         const geo = o.geometry;
         if (!geo.boundingSphere) geo.computeBoundingSphere();
         const radius = geo.boundingSphere.radius;
-        if (!o.material.transparent && radius > 0.226 && !interior.includes(o.parent)) o.layers.enable(1);
+        // The reflection pass also builds the shadow map for the cabin.
+        const reflect = !o.material.transparent && radius > 0.226 && !interior.includes(o.parent);
+        if (o.castShadow || reflect) o.layers.enable(1);
         if (radius < 1.12) detail.push([o, name, radius]);
       }
     });

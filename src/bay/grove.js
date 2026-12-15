@@ -463,7 +463,8 @@ function batches(scene, u, compact) {
       if (reflection) viewer.value.y = -viewer.value.y;
       sight.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const { mesh, range, shadow, mirror, tiles } of layers.values()) {
-        if (reflection && !mirror) continue;
+        // Cast once in the first pass. The main view reuses the same canopy map.
+        if (reflection ? !mirror && !shadow : shadow) continue;
         const array = mesh.instanceMatrix.array;
         let n = 0;
         for (const { values, sphere } of tiles.values()) {
