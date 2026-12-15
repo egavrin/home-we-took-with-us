@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, Vector3 } from '../../vendor/three.module.min.js';
-import { distance, smooth } from '../routes.js';
+import { distance, ramp, smooth } from '../routes.js';
 import { relief } from '../world/terrain.js';
 
 const { sin, cos, abs, atan2, hypot, PI } = Math;
@@ -139,7 +139,100 @@ function loop(knots, clampWater = false) {
 export function breathing(t) {
   return smooth(0.803, 0.993, Math.cos((t - 159.7) * 0.0371));
 }
-export function bay() {
+export const DAY = tau / 0.01291;
+export const pasture = [210, 17.28, 94];
+export const gardenPlot = [134.74, 5.779, -180.812];
+
+// Local time relative to the camper passing the cottage. It runs on its own clock.
+function nearestPass(offset, period) {
+  return offset - period * Math.round(offset / period);
+}
+export function gardenTime(paths, t) {
+  return nearestPass(t - 453, paths.camper.length / 7.12);
+}
+export function letterTime(paths, t) {
+  return nearestPass(t - 179.33, paths.camper.length / (2 * 7.12));
+}
+
+// At the pier the lighthouse can hide the balloon on a different part of its circuit.
+export function pierFlyby(map, start) {
+  const balloon = map.actor('balloon', start + 312, 'world').point;
+  return hypot(balloon.x + 114.6, balloon.z - 3.1) < 8.6;
+}
+
+// Integral of smoothstep. Joining two legs leaves both speed and acceleration at zero.
+function leg(elapsed, duration, rise, fall) {
+  const length = duration - 0.5 * (rise + fall);
+  if (elapsed < rise) return (rise * ramp(elapsed / rise)) / length;
+  if (elapsed > duration - fall) return 1 - (fall * ramp((duration - elapsed) / fall)) / length;
+  return (elapsed - 0.5 * rise) / length;
+}
+
+export const POST_CAR = 16.85;
+function mailRun(paths) {
+  const pier = paths.boat.station(12 / 22);
+  const rail = paths.train;
+  // At both stops, align the crane on the last car with the receiving platform.
+  const viaduct = 17.17;
+  const toStation = rail.length * 2 + rail.station(0.356) + 8.4 + POST_CAR - viaduct;
+  return (id, t) => {
+    // Keep unwrapped wheel distances even on the first frame of the next day.
+    if (id === 'train') {
+      const n = Math.floor((t - 35) / DAY);
+      const elapsed = t - n * DAY;
+      const start = viaduct + n * rail.length * 3;
+      const rest = rail.length * 3 - toStation;
+      if (elapsed < 399.1) return start + toStation * leg(elapsed - 35, 364.1, 7, 7);
+      if (elapsed < 406.74) return start + toStation;
+      if (elapsed < DAY + 14) return start + toStation + rest * leg(elapsed - 406.74, DAY - 392.74, 7, 7.556);
+      return start + rail.length * 3;
+    }
+    if (id === 'plane') {
+      const n = Math.floor((t - 118) / DAY);
+      const elapsed = t - 118 - n * DAY;
+      const flight = DAY - (118 - 99);
+      const progress = elapsed < flight ? leg(elapsed, flight, 10, 11) : 1;
+      return 40 + paths.plane.length * 4 * (n + progress);
+    }
+    const n = Math.floor((t - 31) / DAY);
+    const elapsed = t - n * DAY;
+    const arch = 7.75,
+      travel = paths.boat.length * 2;
+    const here = arch + n * travel;
+    if (elapsed < 99) return here + (pier - arch) * leg(elapsed - 31, 68, 9, 10);
+    if (elapsed < 117) return pier + n * travel;
+    if (elapsed > DAY + 14.5) return here + travel;
+    return pier + n * travel + (travel + arch - pier) * leg(elapsed - 117, DAY - 102.5, 9, 7);
+  };
+}
+
+// The train rounds the high pasture. Keep a window to the farm between the two wooded spurs.
+export function glade(x, z) {
+  return hypot((x - 242) / 37, (z - 111) / 45);
+}
+function farmHill(x, z) {
+  const d = hypot(x - pasture[0], z - pasture[2]);
+  if (d < 13) return pasture[1];
+  let y = height(x, z);
+  if (abs(x - gardenPlot[0]) < 4.2 && abs(z - gardenPlot[2]) < 4.2) {
+    const radius = hypot(x - gardenPlot[0], z - gardenPlot[2]);
+    y += (gardenPlot[1] - y) * (1 - smooth(2.84, 4.2, radius));
+  }
+  const k = glade(x, z);
+  if (k < 1.17) {
+    const a = bearing(x, z),
+      r = radius(x, z);
+    const open =
+      (1 - smooth(0.71, 1.17, k)) *
+      smooth(3.684, 12.76, railRadius(a) - r) *
+      smooth(4, 11, r - roadRadius(a));
+    const meadow = 18.238 + 1.489 * sin(0.137 * x) * cos(0.083 * z) + 0.039 * (z - 91);
+    y += open * (Math.min(meadow, y) - y);
+  }
+  return pasture[1] + (y - pasture[1]) * smooth(13, 21, d);
+}
+
+export function bay(live = false) {
   const paths = {
     camper: course((t) => polar(t * tau, roadRadius(t * tau), streetLevel(t * tau))),
     train: course((t) => polar(t * tau, railRadius(t * tau), railLevel(t * tau))),
@@ -153,8 +246,19 @@ export function bay() {
       [-103, 0, -61],
       [-157, 0, -28],
       [-151, 0, 23],
-      [-108, 0, 53],
-      [-36, 0, 52],
+      ...(live
+        ? [
+            [-112, 0, 59],
+            [-93, 0, 76],
+            [-74, 0, 77.5],
+            [-58, 0, 77.5],
+            [-39, 0, 77.5],
+            [-12, 0, 59]
+          ]
+        : [
+            [-108, 0, 53],
+            [-36, 0, 52]
+          ]),
       [41, 0, 39],
       [65, 0, 16],
       [100, 0, 4],
@@ -208,7 +312,7 @@ export function bay() {
       [10, -12, 56]
     ])
   };
-  // The launch passes under the first coach nine seconds into the shared film.
+  // Regular services pass the first coach nine seconds into the opening shot.
   const voyages = {
     train: [8.6, -9 * 8.6],
     boat: [4.33, -9 * 4.33],
@@ -224,7 +328,10 @@ export function bay() {
     aurora: ['train', -485, 485 + paths.train.station(0.356)],
     emerald: ['camper', -608, 608 + paths.camper.station(0.194)]
   };
+  const service = live && mailRun(paths);
   function meters(id, t, story) {
+    if (service && story === 'world' && (id === 'boat' || id === 'train' || id === 'plane'))
+      return service(id, t);
     const target = stories[story];
     if (target?.[0] === id) return target[1] + distance(t, { length: target[2] });
     if (id === 'camper' && story === 'balloon') {
@@ -237,7 +344,12 @@ export function bay() {
       return start + distance(t, { length: mooring - start });
     }
     const [speed, offset] = voyages[id];
-    return t * speed + offset;
+    let travelled = t * speed + offset;
+    if (service && story === 'world' && id === 'camper') {
+      const dt = gardenTime(paths, t);
+      travelled -= 4.488 * dt * Math.exp((-dt * dt) / 48);
+    }
+    return travelled;
   }
   function actor(id, t, story) {
     const s = meters(id, t, story),
@@ -252,5 +364,5 @@ export function bay() {
     const bend = (across.x * forward.z - across.z * forward.x) / (delta * delta);
     return { point, forward, meters: s, bend };
   }
-  return { paths, height, actor, meters };
+  return { paths, height: live ? farmHill : height, actor, meters, live };
 }

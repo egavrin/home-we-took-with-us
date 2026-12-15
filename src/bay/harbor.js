@@ -16,7 +16,7 @@ import {
   TAU
 } from '../camper/workshop.js';
 import { randomStream } from '../routes.js';
-import { roadRadius, railRadius as railAt, polar } from './map.js';
+import { pasture, roadRadius, railRadius as railAt, polar } from './map.js';
 
 const side = [-1, 1];
 function along(course, s) {
@@ -153,11 +153,13 @@ function mill(g, m, spinners, scale) {
   g.scale.setScalar(scale);
 }
 // Some slopes expose a full stone storey beneath the timber house.
-function chalet(g, m, paint, snow, variant) {
+function chalet(g, m, paint, snow, variant, live) {
   const upper = variant === 1;
   const level = upper ? 2.54 : 0;
   villageHouse(group(g, [0, level, 0]), m, paint, snow);
-  block(g, m.stone, [0, -1.482 + level * 0.5, 0], [7.887, 3.54 + level, 5.97]);
+  // The garden lens looks uphill at the downhill side of the foundations.
+  const footing = live ? 5.54 : 3.54;
+  block(g, m.stone, [0, 0.288 + (level - footing) * 0.5, 0], [7.887, footing + level, 5.97]);
   if (variant === 0) return;
   if (upper) {
     block(g, m.oak, [0, 1.437, 3.047], [1.274, 2.447, 0.263]);
@@ -320,7 +322,9 @@ export function harbour(scene, map, u, story) {
   assemble(point, 'Headland light');
   const homes = group(root),
     hulls = group(root);
+  /** @type {Array<[number,number,number,T.Vector3?,T.Vector3?,boolean?]>} Plot, clearance, path and field. */
   const sites = [[-224, 46, 5.347]];
+  if (story === 'world') sites.push([pasture[0], pasture[2], 14.5, null, null, true]);
   terrace(homes, m);
   towers(root, m, sites);
   function plot(x, z, size) {
@@ -346,7 +350,7 @@ export function harbour(scene, map, u, story) {
       const scale = 0.846 + r() * 0.292;
       g.scale.set(scale * (1 + 0.141 * Math.sin(b * 76)), scale, scale);
       const variant = Math.abs(Math.floor(b * 134.17)) % 4;
-      chalet(g, m, colors[Math.floor(r() * colors.length)], story === 'aurora', variant);
+      chalet(g, m, colors[Math.floor(r() * colors.length)], story === 'aurora', variant, map.live);
       const h = variant === 1 ? 7.04 : 4.683;
       const house = block(
         hulls,

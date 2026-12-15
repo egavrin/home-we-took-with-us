@@ -11,10 +11,10 @@ export function soundtrack({ id, arrival = 'end', endless }, onEnd) {
     lines = [],
     selected = false,
     muted = false,
-    paused = false,
+    pausedAt = null,
     closed = false,
     fade;
-  const volume = () => (muted || paused || closed ? 0 : 1);
+  const volume = () => (muted || pausedAt !== null || closed ? 0 : 1);
   function level(bus, value) {
     const t = ctx.currentTime;
     bus.gain.cancelScheduledValues(t);
@@ -45,7 +45,8 @@ export function soundtrack({ id, arrival = 'end', endless }, onEnd) {
     } else source.start(epoch + at, 0, duration);
     return source;
   }
-  const time = () => Math.min(endless ? Infinity : DURATION, Math.max(0, ctx.currentTime - epoch));
+  const time = () =>
+    Math.min(endless ? Infinity : DURATION, Math.max(0, (pausedAt ?? ctx.currentTime) - epoch));
   // A change during a line can silence it. Enabling speech waits for the next full line.
   function narrate(enabled) {
     selected = enabled;
@@ -96,7 +97,8 @@ export function soundtrack({ id, arrival = 'end', endless }, onEnd) {
       level(output, volume());
     },
     pause(value) {
-      paused = value;
+      // Keep every paused view at the same instant while the music fades for 45 ms.
+      pausedAt = value ? ctx.currentTime : null;
       clearTimeout(fade);
       level(output, volume());
       if (value) fade = setTimeout(() => ctx.suspend(), 45);

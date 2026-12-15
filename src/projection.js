@@ -49,6 +49,7 @@ export function projection(renderer, camera, quad, view) {
         if (!item.geometry) return;
         owned.add(item.geometry);
         owned.add(item.material);
+        if (item.isSkinnedMesh) owned.add(item.skeleton);
         if (item.isInstancedMesh) owned.add(item);
         collect(item.material);
       });

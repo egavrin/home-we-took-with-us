@@ -12,7 +12,16 @@ import { weathering } from '../vehicles/finishes.js';
 import { aircraft, aerostat } from './flight.js';
 import { submersible } from './undersea.js';
 import { routes, smooth } from '../routes.js';
-import { group } from '../camper/workshop.js';
+import { group, V } from '../camper/workshop.js';
+
+// Both the load and the camera use the same metre-scale offsets before the renderer updates world matrices.
+export const rigPoint = (rig, x, y, z) => V(x, y, z).applyQuaternion(rig.quaternion).add(rig.position);
+
+export function flightAngle({ forward, point, bend }) {
+  const pitch = Math.asin(forward.y) * 0.51 * smooth(0.02, 4, point.y);
+  const bank = Math.atan(25 * bend) * smooth(2, 34, point.y);
+  return new T.Euler(pitch, Math.atan2(-forward.x, -forward.z), bank * 0.65, 'YXZ');
+}
 
 export function fleet(scene, map, route, maps, u, sea) {
   const photo = maps[route.id];
@@ -95,12 +104,10 @@ export function fleet(scene, map, route, maps, u, sea) {
         id === 'balloon'
           ? 0.05 - (2 * Math.PI * meters) / map.paths.balloon.length
           : Math.atan2(-forward.x, -forward.z);
-      const bank = id === 'plane' ? Math.atan(25 * bend) * smooth(2, 34, point.y) : 0;
       g.position.copy(point);
       g.userData.meters = meters;
-      const pitch =
-        id === 'plane' ? Math.asin(forward.y) * 0.51 * smooth(0.02, 4, point.y) : Math.asin(forward.y);
-      g.rotation.set(id === 'balloon' ? 0 : pitch, yaw, bank * 0.65, 'YXZ');
+      if (id === 'plane') g.rotation.copy(flightAngle({ forward, point, bend }));
+      else g.rotation.set(id === 'balloon' ? 0 : Math.asin(forward.y), yaw, 0, 'YXZ');
       if (id === 'boat') {
         sea.floatHull(g, -yaw, u.warmth.value);
         u.speed.value = smooth(
@@ -128,7 +135,8 @@ export function fleet(scene, map, route, maps, u, sea) {
         u.thrust.value = smooth(2, 14, speed) * (1 - smooth(0.04, 1.31, point.y));
       }
       if (id === 'dive') u.capsule.value.copy(point);
-      if (id === 'plane' || id === 'balloon' || id === 'dive') turns[id](t);
+      if (id === 'plane' && route.endless) turns[id](meters / 18);
+      else if (id === 'plane' || id === 'balloon' || id === 'dive') turns[id](t);
       else turns[id](meters, -Math.atan(bend * 2.7), t);
     }
     settle(t, u.sunDir.value, u.warmth.value);

@@ -6,6 +6,7 @@ import { clipMirror, windSea, lakeVertex, lakeShader } from '../world/waves.js';
 import { bay } from './map.js';
 import { daylight, land, makeSky } from './land.js';
 import { wonders } from './wonders.js';
+import { stories } from './stories.js';
 import { falls } from './falls.js';
 import { grove } from './grove.js';
 import { harbour } from './harbor.js';
@@ -51,7 +52,7 @@ function ocean(scene, u, compact) {
   scene.add(surface);
 }
 export function createBay(renderer, route, maps, compact, probe) {
-  const map = bay(),
+  const map = bay(route.endless),
     scene = new T.Scene();
   scene.environment = probe;
   const camera = new T.PerspectiveCamera(54, 16 / 9, 0.029, 3200);
@@ -151,6 +152,7 @@ export function createBay(renderer, route, maps, compact, probe) {
   const wildlife = shoal(scene, u, compact);
   const garden = reef(scene, map, u, compact);
   const events = wonders(scene, map, u, port, wildlife, compact);
+  if (route.endless) events.tales = stories(scene, map, port, crew, maps);
   const shadow = canopyShadows(renderer, scene, u, compact);
   const shots = director(map, route, Math.floor(Math.random() * 4294967296));
   const screen = projection(renderer, camera, quad, view);
@@ -175,7 +177,10 @@ export function createBay(renderer, route, maps, compact, probe) {
       garden.view(camera.position);
       return paint(camera, submerged, null);
     }
-    u.vehicle.value.copy(crew.subject[room ? crew.cabinId : take.id].position);
+    events.tales?.view(camera);
+    u.vehicle.value.copy(
+      take.story ? events.tales.focus : crew.subject[room ? crew.cabinId : take.id].position
+    );
     sun.target.position.copy(u.vehicle.value).y += 1.55;
     sun.position.copy(sun.target.position).addScaledVector(u.sunDir.value, 32);
 
@@ -213,6 +218,7 @@ export function createBay(renderer, route, maps, compact, probe) {
     crew.update(t);
     wildlife.update(t);
     events.update(t);
+    events.tales?.update(t);
     screen.show(shots.take(t, manual, who, change), t, look);
     return !route.endless && time >= STILL && !look?.x && !look?.y;
   }

@@ -10,7 +10,7 @@ export function smooth(a, b, x) {
 }
 
 // The integral of smoothstep keeps velocity and acceleration continuous at every join.
-function ramp(x) {
+export function ramp(x) {
   if (x <= 0) return 0;
   if (x >= 1) return x - 0.5;
   return x ** 3 * (1 - 0.5 * x);

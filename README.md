@@ -6,13 +6,33 @@
 
 The demo uses seven original sample prints. Load it in a recent browser and tap a picture. The page loads the selected route from this site. It needs no account or external service. For fully offline use, download and extract this repository and use the local launcher.
 
+## The parcel at the lighthouse
+
+Choose **Большой мир → Бесконечный мир** and leave the camera on **Кино**. In the first ten seconds, a launch draws up to a viaduct. The last carriage has a little crane. Follow the parcel with the star seal.
+
+| ![The guard lifts the parcel](stills/post-rail.jpg) | ![A collie brings a lamb back](stills/post-lamb.jpg) | ![A courier crosses the pier](stills/post-pier.jpg) |
+| --- | --- | --- |
+| The guard lowers the parcel onto the launch. | A shepherd opens the gate for a lost lamb. | The courier carries the parcel to a floatplane. |
+
+A striped [parachute](stills/post-drop.jpg) lands near the farmhouse. The child opens the box with the collie at her side. The [star inside](stills/post-star.jpg) lights up. The lighthouse keeper answers. A cat watches the courier launch a [paper boat](stills/post-boats.jpg) with another star.
+
+[![The collie comes back to the porch](stills/post-porch.jpg)](stills/post-porch.jpg)
+
+While the child strokes the collie, the little boat crosses the bay. A grandfather fishes the star out of the water. Another [child on the pier](stills/post-shore.jpg) holds it up to a [passing balloon](stills/post-signal.jpg). In the morning, the parcel ribbon becomes a [kite tail](stills/post-kite.jpg). The guard waves as the train rounds the hill. At the [station](stills/post-station.jpg), a new parcel is waiting. The ribbon has changed colour.
+
+There are other lives along the road. Two [rabbits visit a garden](stills/post-garden.jpg). A gardener offers a carrot and waves to the camper. Neighbours walk down to their postboxes.
+
+One turn of daylight lasts about eight minutes. The first day shows the full delivery. On later days the camera follows different parts of these stories and other encounters. The people and vehicles keep moving when they are out of frame. Pause, change seats and choose **Кино** again to return to the same moment. Use the back arrow or **Escape** to finish.
+
+[Watch two minutes of the story](https://egavrin.github.io/home-we-took-with-us/post.mp4)
+
 ## One bay, six ways to travel
 
 **Большой мир** opens on six picture cards. Choose **Бесконечный мир** to follow the whole bay. A train crosses a stone viaduct just as a boat passes below. A floatplane lifts off the lake. Gulls turn above a sailboat. A whale surfaces off the island. After sunset, the lamps in the village come on and the lighthouse sweeps the water.
 
 Tap the picture to see the controls. Pick a vehicle icon to take its seat. You can pause, switch vehicles and see the same instant from a different window. Choose **Кино** to follow events again. The camera considers the time of day, the positions of the vehicles and the views it has shown recently. The vehicles revisit places on their circuits. The sequence of shots can vary each time you enter.
 
-[Watch one minute of the new journeys](shared-world.mp4)
+[Watch one minute of the five short journeys](shared-world.mp4)
 
 [![The train and the launch meet at the viaduct](stills/world.jpg)](stills/world.jpg)
 
@@ -104,6 +124,12 @@ Use a separate local copy outside any public repository. Close and reopen the lo
 ## Inside the project
 
 The Three.js scene renders the journey in real time. [Camera direction](src/direction.js) defines the sequence and the paths of the cameras. Each definition in [routes.js](src/routes.js) sets the road, terrain, light, water and stopping place. Each of the six familiar trips has 15 seconds of departure, 90 seconds of travel, 45 seconds of progressively slower approach and 30 seconds at rest. A single audio clock drives the camera and vehicle motion. Screen updates stop at the end. The [river preview](preview.mp4) and [sunset preview](sunset-preview.mp4) use frames captured from this renderer. The illustrated route cards are separate from the 3D scenes.
+
+### V9 · The parcel
+
+The [timetable](src/bay/director.js) reserves time for a handoff or a reply and leaves other shots open. The [routes](src/bay/map.js) bring the train, launch and plane to the same places at the right time. A [single parcel](src/bay/post.js) changes hands. The [cameras](src/bay/stories.js), [pasture](src/bay/farm.js), [lanterns](src/bay/replies.js), [kite](src/bay/kite.js), [gardener](src/bay/garden.js) and [neighbours](src/bay/village.js) all use the same playback clock.
+
+The [people](src/bay/figures.js) and [animals](src/bay/animals.js) use articulated meshes. Each figure combines its moving parts in one skinned mesh. The player builds these models locally. The short journeys use their original routes and endings.
 
 ### V8 · The shared world
 

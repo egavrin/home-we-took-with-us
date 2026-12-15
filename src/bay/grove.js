@@ -4,7 +4,18 @@ import { granite, sward, wildflowers } from '../world/verge.js';
 import { relief } from '../world/terrain.js';
 import { shadowCoordinates } from '../world/light.js';
 import { randomStream, smooth } from '../routes.js';
-import { bearing, cascadeBed, coast, islands, polar, radius, railRadius, roadRadius } from './map.js';
+import {
+  bearing,
+  cascadeBed,
+  coast,
+  gardenPlot,
+  glade,
+  islands,
+  polar,
+  radius,
+  railRadius,
+  roadRadius
+} from './map.js';
 import { air } from './land.js';
 
 const vertex = /* glsl */ `
@@ -397,7 +408,7 @@ function shrub(r, k) {
 
 // An aligned set of plant clusters, from the distant crowns to the shoots by the wheels.
 // Drawing a nearer layer adds detail to the same branches without swapping the silhouette.
-function batches(scene, u, compact) {
+function batches(scene, u, compact, live) {
   const layers = new Map(),
     finishes = new Map(),
     caster = new T.MeshBasicMaterial();
@@ -408,6 +419,8 @@ function batches(scene, u, compact) {
   const sight = new T.Frustum(),
     vp = new T.Matrix4();
   function add(geo, x, y, z, scale, angle, range, mirror = false, shadow = false) {
+    if (live && Math.abs(x - gardenPlot[0]) < 2.64 && Math.hypot(x - gardenPlot[0], z - gardenPlot[2]) < 2.64)
+      return;
     let batch = layers.get(geo);
     if (!batch) {
       batch = { geo, range, mirror, shadow, tiles: new Map(), count: 0 };
@@ -503,7 +516,7 @@ function shade(bank, x, z, w, factor, component) {
 export function grove(scene, map, u, sites, compact) {
   const r = randomStream(9184437),
     bank = u.contact.value;
-  const { add, finish } = batches(scene, u, compact);
+  const { add, finish } = batches(scene, u, compact, map.live);
   const species = Array.from({ length: 5 }, (_, k) => tree(r, k, compact));
   const ferns = fern(r, compact),
     heather = shrub(r, 7),
@@ -524,19 +537,24 @@ export function grove(scene, map, u, sites, compact) {
     return Math.min(Math.abs(d - roadRadius(a)) - 3.72, Math.abs(d - railRadius(a)) - 3.15);
   };
   const flight = map.paths.balloon;
-  const envelope = Array.from({ length: 140 }, (_, j) => flight.at((j * flight.length) / 140)).filter(
+  // Include both axes of a rotated crown and half a path sample near the mooring.
+  const samples = map.live ? 420 : 140;
+  const envelope = Array.from({ length: samples }, (_, j) => flight.at((j * flight.length) / samples)).filter(
     (p) => p.y < 45
   );
   const plant = (k, x, z, y, s) => {
     const angle = r() * tau,
       model = species[k];
     const scale = point(s * (0.827 + 0.37 * r()), s * (0.87 + 0.351 * r()), s * (0.833 + 0.371 * r()));
+    if (map.live && glade(x, z) < 0.942 && radius(x, z) < railRadius(bearing(x, z)) + 2) {
+      add(heather, x, y - 0.171, z, s * 1.56, angle, 158, true);
+      return;
+    }
+    const width = map.live ? 10.96 + model.width * Math.max(scale.x, scale.z) : 9.8 + model.width * scale.x;
     if (
       x < -123 &&
       envelope.some(
-        (p) =>
-          y + scale.y * model.height > p.y - 1.6 &&
-          (x - p.x) ** 2 + (z - p.z) ** 2 < (9.8 + model.width * scale.x) ** 2
+        (p) => y + scale.y * model.height > p.y - 1.6 && (x - p.x) ** 2 + (z - p.z) ** 2 < width ** 2
       )
     )
       return;
@@ -561,7 +579,34 @@ export function grove(scene, map, u, sites, compact) {
     shade(bank, x - 0.25 * size, z + 0.41 * size, size * 1.97, 0.83, 1);
     shade(bank, x - 0.457 * size, z + 0.35 * size, size * 2.3, 0.52, 0);
   };
-  for (const [x, z, w, door, lane] of sites) {
+  for (const [x, z, w, door, lane, open] of sites) {
+    if (open) {
+      const field = randomStream(4639);
+      const daisies = wildflowers(field, 0, compact ? 3 : 6);
+      shade(bank, x + 4.25, z - 7.15, 6.53, 0.842, 1);
+      const range = compact ? 30 : 62;
+      for (let i = 0; i < (compact ? 1200 : 2510); i++) {
+        const a = i * 2.399 + field() * 0.45,
+          d = 13.87 * Math.sqrt(field());
+        const dx = d * Math.sin(a),
+          dz = d * Math.cos(a);
+        if (dx > 0.07 && dx < 9 && dz < -4.13) continue;
+        const path = Math.abs(dx + 0.913 * dz - 0.533);
+        const shade = relief(dx * 0.733, dz * 0.731);
+        const high = smooth(2.4, 8.35, d);
+        const size = (0.247 + high * 0.41 + 0.212 * field()) * (0.57 + shade);
+        const h = map.height(x + dx, z + dz);
+        const k = smooth(0.41, 1.79, path + shade * 0.36);
+        if (k < 0.1) continue;
+        const scale = size * (0.41 + 0.59 * k);
+        add(blades, x + dx, h - 0.009, z + dz, point(scale * 1.48, scale * 0.79, scale * 1.41), a, range);
+        if (d > 2.41 && shade > 0.367 && field() < 0.068 && Math.abs(dx + 2.35) > 0.56)
+          add(field() > 0.62 ? flowers : daisies, x + dx, h, z + dz, 0.432 + scale * 0.65, a, range);
+        if (d > 10.743 && field() < 0.106)
+          add(ferns, x + dx, h - 0.042, z + dz, 0.43 + field() * 0.97, a, range);
+      }
+      continue;
+    }
     shade(bank, x, z, 1.647 * w, 0.868, 1);
     shade(bank, x - 0.67 * w, z + 0.55 * w, w * 1.39, 0.773, 0);
     if (!lane) continue;
