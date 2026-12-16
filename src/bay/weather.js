@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three.module.min.js';
-import { smooth, randomStream } from '../routes.js';
+import { smooth, ramp, randomStream } from '../routes.js';
+import { DAY } from './map.js';
 
 // Both cameras in a dissolve see the same falling drops. Tile a small volume
 // around the observer, with transparent seams and a dry space inside the cabin.
@@ -90,19 +91,64 @@ function flurries(scene, u, compact, polar) {
     points.material.uniforms.pixelHeight.value = renderer.domElement.height;
   };
   scene.add(points);
-  return (t) => {
-    strength.value = polar ? 0.79 * (1 - smooth(54, 91, t)) : smooth(79, 106, t) * (1 - smooth(140, 159, t));
+  return (t, fall) => {
+    strength.value =
+      fall ?? (polar ? 0.79 * (1 - smooth(54, 91, t)) : smooth(79, 106, t) * (1 - smooth(140, 159, t)));
     points.visible = strength.value > 0.001;
   };
 }
 
-export function weather(scene, u, compact, seed, route) {
-  if (route.subject === 'train') return flurries(scene, u, compact, route.id === 'aurora');
-  if (!route.endless) return null;
-  const drops = drizzle(u, compact);
-  scene.add(drops);
+export function weather(scene, u, compact, seed, route, map) {
+  const { id, endless } = route;
+  const snowy = endless || id === 'depot' || route.subject === 'train';
+  const flakes = snowy && flurries(scene, u, compact, id === 'aurora');
+  const drops = (endless || id === 'rain' || id === 'paint') && drizzle(u, compact);
+  if (drops) scene.add(drops);
   const offset = (seed / 4294967296) * Math.PI * 2;
+  const season = u.season.value;
+  if (id === 'depot') season.set(0, 0, 1, 0);
+  if (id === 'apples') season.set(0, 1, 0, 0);
+  if (id === 'paint') season.set(0, 0, 0, 1);
   return (t) => {
+    u.windTime.value = t;
+    if (id === 'depot') {
+      flakes(t, 0.79 - 0.465 * smooth(95, 161, t));
+      u.haze.value = 0.22 + 0.201 * Math.sin(0.023 * t);
+      return;
+    }
+    if (id === 'apples') {
+      u.haze.value = 0.59 - 0.461 * smooth(11, 54, t);
+      return;
+    }
+    if (id === 'rain' || id === 'paint') {
+      u.rain.value = 0.94 * (1 - smooth(18, 53, t));
+      u.overcast.value =
+        id === 'rain'
+          ? 0.88 - 0.466 * smooth(33, 43, t) - 0.414 * smooth(43, 89, t)
+          : 0.88 * (1 - smooth(22, 89, t));
+      u.wet.value = 1 - 0.26 * smooth(72, 152, t);
+      u.haze.value = 0.22 + 0.56 * smooth(22, 45, t) * (1 - smooth(57, 91, t));
+      drops.visible = u.rain.value > 0.001;
+      return;
+    }
+    if (!endless) {
+      if (flakes) flakes(t);
+      return;
+    }
+    // A season lasts a whole visit. Blend the next one in at dawn. The mill
+    // shaft uses integrated wind so stopping the breeze cannot rewind it.
+    const hour = t - DAY * Math.floor(t / DAY),
+      day = map.day(t) % 4;
+    const change = smooth(DAY - 83, DAY - 3, hour);
+    season.set(0, 0, 0, 0);
+    season.setComponent(day, 1 - change);
+    season.setComponent((day + 1) % 4, change);
+    const { still, herd, fog } = map.sightings(t);
+    const startCalm = still ? 216 : 169 + 13 * Math.cos(map.day(t) * 1.871 + offset);
+    const wind = hour - startCalm;
+    const lull = smooth(0, 24, wind) - smooth(67, 91, wind);
+    u.breeze.value = 1 - lull;
+    u.windTime.value = t - (67 * Math.floor(t / DAY) + 24 * (ramp(wind / 24) - ramp((wind - 67) / 24)));
     // The front moves independently of the mail run. Pavement stays dark
     // and mist lifts off the water long after the last drops fall.
     const clock =
@@ -119,9 +165,31 @@ export function weather(scene, u, compact, seed, route) {
     const fall = smooth(23, 43, x) * (1 - smooth(length - 21, length, x));
     const clearing = smooth(length - 26, length + 10, x) * (1 - smooth(length + 22, length + 67, x));
     u.overcast.value = bank * (0.72 + 0.27 * shower);
-    u.rain.value = shower * fall;
+    const chill = season.z + season.y * smooth(344, 405, hour) * (1 - smooth(414, 480, hour));
+    u.rain.value = shower * fall * (1 - chill);
+    flakes(
+      t,
+      chill * (0.128 + 0.768 * fall + 0.144 * bank) +
+        0.443 * season.y * smooth(345, 365, hour) * (1 - smooth(381, 401, hour))
+    );
     u.haze.value = 0.47 * bank + (0.51 + 0.49 * r()) * clearing;
-    u.wet.value = shower * smooth(25, 52, x) * (1 - smooth(length, length + 63, x));
+    u.haze.value +=
+      season.y * (0.14 + 0.321 * (1 - smooth(0, 76, hour) + smooth(422, 480, hour))) + 0.12 * season.w;
+    u.wet.value = (1 - chill) * shower * smooth(25, 52, x) * (1 - smooth(length, length + 63, x));
+    const showers = season.w * (smooth(257, 297, hour) - smooth(312, 325, hour));
+    u.rain.value = Math.max(u.rain.value, 0.745 * showers);
+    u.overcast.value = Math.max(u.overcast.value, 0.842 * showers);
+    u.wet.value = Math.max(
+      u.wet.value,
+      season.w * (0.78 - 0.57 * (smooth(64, 196, hour) - smooth(263, 311, hour)))
+    );
+    if (herd)
+      u.haze.value = Math.max(u.haze.value, 0.768 * (smooth(395, 422, hour) - smooth(437, 463, hour)));
+    if (fog) u.haze.value = Math.max(u.haze.value, 0.949 * (smooth(235, 258, hour) - smooth(287, 342, hour)));
+    u.mirrorNight.value = still ? lull : 0;
+    u.rain.value *= 1 - u.mirrorNight.value;
+    u.overcast.value *= 1 - u.mirrorNight.value;
+    u.haze.value *= 1 - u.mirrorNight.value;
     drops.visible = u.rain.value > 0.001;
   };
 }

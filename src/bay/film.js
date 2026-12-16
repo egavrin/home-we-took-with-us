@@ -6,6 +6,7 @@ import { clipMirror, windSea, lakeVertex, lakeShader } from '../world/waves.js';
 import { bay } from './map.js';
 import { pod } from '../world/pod.js';
 import { daylight, land, makeSky } from './land.js';
+import { episodes } from './episodes.js';
 import { weather } from './weather.js';
 import { wonders } from './wonders.js';
 import { stories } from './stories.js';
@@ -19,6 +20,12 @@ import { director, compose } from './director.js';
 
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const value = (value) => ({ value });
+
+// Three reuses its depth material across trips. Opaque casters need no
+// colour sampler. Leaving it bound can re-upload a texture from the last trip.
+function shadowSurface(renderer, object, eye, light, geometry, depth) {
+  if (!depth.alphaTest) depth.map = null;
+}
 
 function chart(map, compact) {
   const size = compact ? 512 : 1024;
@@ -54,7 +61,7 @@ function ocean(scene, u, compact) {
 }
 export function createBay(renderer, route, maps, compact, probe) {
   const seed = route.endless ? Math.floor(Math.random() * 4294967296) : 0;
-  const map = bay(route.id, seed),
+  const map = bay(route.id, seed, route.visit),
     scene = new T.Scene();
   scene.environment = probe;
   const camera = new T.PerspectiveCamera(54, 16 / 9, 0.029, 3200);
@@ -68,7 +75,7 @@ export function createBay(renderer, route, maps, compact, probe) {
     minFilter: T.LinearMipmapLinearFilter,
     generateMipmaps: true
   });
-  const refraction = new T.WebGLRenderTarget(compact ? 288 : 560, compact ? 162 : 315);
+  const refraction = new T.WebGLRenderTarget(compact ? 384 : 768, compact ? 216 : 432);
   const arch = new T.HemisphereLight(0xe4eeff, 0xd4be9e, 1.52);
   const sun = new T.DirectionalLight(0xffcd86, 2.42);
   arch.layers.enable(1);
@@ -93,7 +100,13 @@ export function createBay(renderer, route, maps, compact, probe) {
     rain: value(0),
     haze: value(0),
     wet: value(0),
+    rainbow: value(0),
     snow: value(0),
+    season: value(new T.Vector4(1, 0, 0, 0)),
+    breeze: value(1),
+    mirrorNight: value(0),
+    showLight: value(new T.Vector4()),
+    windTime: value(0),
     aurora: value(0),
     sunDir: value(vec(1, 0.48, -1).normalize()),
     blue: value(vec(0.339, 0.549, 0.783)),
@@ -127,8 +140,11 @@ export function createBay(renderer, route, maps, compact, probe) {
     swell: value(sea.texture),
     reflected: value(reflection.texture),
     submerged: value(refraction.texture),
+    underWings: value(false),
     capsule: value(vec()),
     surfacing: value(new T.Vector4()),
+    calf: value(new T.Vector4()),
+    whaleHeading: value(new T.Vector2()),
     swans: value(Array.from({ length: 4 }, () => new T.Vector4()))
   };
   for (const [key, texture] of Object.entries(maps))
@@ -156,11 +172,23 @@ export function createBay(renderer, route, maps, compact, probe) {
   ocean(scene, u, compact);
   const trees = grove(scene, map, u, port.sites, compact);
   const crew = fleet(scene, map, route, maps, u, sea);
+  // Only one side of the water needs a transmission image at a time. From
+  // below, render the actual aircraft from underneath into the same buffer.
+  const up = new T.OrthographicCamera(-16, 16, 9, -9, 0.02, 125);
+  up.layers.set(7);
+  up.rotation.x = Math.PI / 2;
+  crew.subject.plane.traverse((o) => {
+    if (o.isMesh) o.layers.enable(7);
+  });
   const wildlife = shoal(scene, u, compact);
   const garden = reef(scene, map, u, compact);
   const events = wonders(scene, map, u, port, wildlife, compact);
   events.tales = stories(scene, map, port, crew, maps, u.swans.value, sea.height);
-  const forecast = weather(scene, u, compact, seed, route);
+  events.films = episodes(scene, route, map, u, crew, events, port, maps, compact, wildlife, sea.height);
+  const forecast = weather(scene, u, compact, seed, route, map);
+  scene.traverse((o) => {
+    if (o.isMesh && o.castShadow && o.material.map) o.onBeforeShadow = shadowSurface;
+  });
   const shadow = canopyShadows(renderer, scene, u, compact);
   const shots = director(map, route, seed);
   const screen = projection(renderer, camera, quad, view);
@@ -172,6 +200,14 @@ export function createBay(renderer, route, maps, compact, probe) {
     renderer.shadowMap.needsUpdate = target === reflection;
     renderer.render(scene, eye);
   }
+  function transmit(eye) {
+    const alpha = renderer.getClearAlpha();
+    renderer.setRenderTarget(refraction);
+    renderer.setClearAlpha(0);
+    renderer.clear();
+    renderer.render(scene, eye);
+    renderer.setClearAlpha(alpha);
+  }
   function view(take, t, look) {
     const room = take.shot === 'room',
       deep = take.id === 'dive' && !room;
@@ -182,12 +218,18 @@ export function createBay(renderer, route, maps, compact, probe) {
     camera.layers.set(deep ? 3 : 0);
     scene.fog = deep ? deepFog : islandFog;
     events.tales.view(camera);
+    const plane = u.plane.value;
+    u.underWings.value = deep && plane.y > 1.3 && camera.position.distanceToSquared(plane) < 5184;
     if (deep) {
+      if (u.underWings.value) {
+        up.position.set(plane.x, -0.34, plane.z);
+        transmit(up);
+      }
       garden.view(camera.position);
       return paint(camera, submerged, null);
     }
     u.vehicle.value.copy(
-      take.story ? events.tales.focus : crew.subject[room ? crew.cabinId : take.id].position
+      take.story || take.relay ? events.tales.focus : crew.subject[room ? crew.cabinId : take.id].position
     );
     sun.target.position.copy(u.vehicle.value).y += 1.55;
     sun.position.copy(sun.target.position).addScaledVector(u.sunDir.value, 32);
@@ -202,21 +244,30 @@ export function createBay(renderer, route, maps, compact, probe) {
     trees(mirror, true);
     shadow.update();
     paint(mirror, sky, reflection);
-    // Refract just the portions of the three swimmers below the waterline.
+    // Refract the visible parts of the dolphins and the humpback family.
     if (u.podVisible.value) {
-      const alpha = renderer.getClearAlpha();
       camera.layers.set(4);
       u.submergedView.value = true;
-      renderer.setRenderTarget(refraction);
-      renderer.setClearAlpha(0);
-      renderer.clear();
-      renderer.render(scene, camera);
-      renderer.setClearAlpha(alpha);
+      transmit(camera);
       u.submergedView.value = false;
       camera.layers.set(0);
     }
+    const pool = events.films.rain?.pool;
+    if (pool?.near(camera)) {
+      mirror.position.y += 2 * pool.level;
+      mirror.projectionMatrix.copy(camera.projectionMatrix);
+      clipMirror(mirror, pool.level);
+      paint(mirror, sky, pool.image);
+    }
+    const lens = take.shot === 'bead' && events.films.rain.lens;
+    if (lens) {
+      trees(lens.scope);
+      paint(lens.scope, sky, lens.image);
+      lens.glass.visible = true;
+    }
     trees(camera);
     paint(camera, sky, null);
+    if (lens) lens.glass.visible = false;
   }
   function draw(time, manual = 0, look = null, change = null, who = 'auto') {
     const t = route.endless ? map.clock(time) : Math.min(time, STILL);
@@ -237,19 +288,28 @@ export function createBay(renderer, route, maps, compact, probe) {
     scene.environmentIntensity = 0.991 - 0.147 * dusk - 0.356 * night;
     islandFog.density = 0.00144 + 0.00282 * u.haze.value + 0.00087 * sky;
     islandFog.color.setRGB(...u.mist.value.toArray()).convertSRGBToLinear();
-    sea.update(t);
-    port.update(t);
+    sea.update(t, u.breeze.value);
+    port.update(u.windTime.value);
     crew.update(t);
     swim(t, crew.subject.boat.userData.meters);
-    wildlife.update(t);
-    events.update(t);
+    const tideTime = route.id === 'wings' ? 104.9 + t * 0.721 : t;
+    wildlife.update(t, tideTime);
+    events.update(t, tideTime);
     events.tales.update(t);
+    for (const film of Object.values(events.films)) film.update(t);
+    events.films.cinema?.project(renderer);
     const cut = change && route.endless ? { ...change, time: map.clock(change.time) } : change;
-    screen.show(shots.take(t, manual, who, cut), t, look);
+    screen.show(
+      shots.take(t, manual, who, cut),
+      t,
+      look,
+      !manual && who === 'auto' ? events.films.paint?.pencil : 0
+    );
     return !route.endless && time >= STILL && !look?.x && !look?.y;
   }
   return {
     draw,
+    calendarDay: (time) => map.day(map.clock(time)),
     subjectAt: (time) => shots.subjectAt(map.clock(time)),
     warmUp() {
       // Compile close-up materials and the first dissolve before starting the audio clock.
@@ -271,6 +331,9 @@ export function createBay(renderer, route, maps, compact, probe) {
       screen.dispose(scene, maps, [
         reflection,
         refraction,
+        events.films.rain?.pool.image,
+        events.films.rain?.lens?.image,
+        ...(events.films.cinema?.saved ?? []),
         bank,
         garden.shade,
         shadow,

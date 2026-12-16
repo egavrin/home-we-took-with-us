@@ -15,13 +15,20 @@ export const air =
   /* glsl */ `
 uniform vec3 sunDir, mist;
 uniform float warmth,snow,wet;
+uniform vec4 season,showLight;
+vec3 amberPool(vec3 p){
+  if(showLight.w<.001)return vec3(0.);
+  vec3 d=showLight.xyz-p;
+  float r=dot(d,d);
+  return vec3(.939,.61,.215)*showLight.w*(.24*exp(-r*.319)+.419*exp(-1.672*r));
+}
 uniform sampler2D noise;
 ` + bayAir;
 
 const heavens =
   skyColour +
   /* glsl */ `
-uniform float night, aurora, overcast, haze;
+uniform float night, aurora, overcast, haze, rainbow, mirrorNight;
 uniform sampler2D noise;
 varying vec3 direction;
 vec3 ribbon(vec3 d,float k){
@@ -51,6 +58,14 @@ void main() {
   float pixel=min(.56,.47*length(fwidth(st)));
   float star=(1.-smoothstep(0.,.048+pixel,length(fract(st)-.16-h.xy*.68)));
   dark+=vec3(.989,.934,.79)*star*(.089/max(.087,pixel))*smoothstep(.04,.31,y)*smoothstep(.913,.978,h.z);
+  if(mirrorNight>.01){
+    // Larger points survive the downsampling of the mirrored sky.
+    vec2 cell=dome*68.2;
+    vec3 anchor=texture2D(noise,(floor(cell)+.5)/256.).rgb;
+    float size=length(fract(cell)-.21-anchor.xy*.54);
+    float pulse=smoothstep(.695,.879,anchor.z)*(1.-smoothstep(.021,.104,size));
+    dark+=mirrorNight*vec3(2.237,1.756,1.484)*pulse*smoothstep(.071,.316,y);
+  }
   dark+=vec3(.067,.093,.149)*texture2D(noise,dome*1.63).r;
   // The train, launch and hillside see the very same trail at the same instant.
   if(night>.08&&d.z<-.34){
@@ -85,6 +100,16 @@ void main() {
     sky=mix(sky,silver,cover);
     sky=mix(sky,mist,.498*haze*exp(-9.8*y));
   }
+  if(rainbow>.001){
+    // Colour follows the angular radius in the sky and its water reflection.
+    vec3 axis=normalize(vec3(.864,-.206,-.462));
+    float a=acos(clamp(dot(axis,d),-.999,.999));
+    float band=(a-.713)*33.;
+    vec3 c=vec3(.997,.956,1.)*exp(-5.3*pow(abs(vec3(.64,.02,-.64)-band),vec3(2.)));
+    float fade=smoothstep(.02,.128,y)*rainbow;
+    sky+=fade*(vec3(.056,.05,.035)*(1.-smoothstep(.68,.76,a)) + .344*c*(1.-.52*sky));
+    sky+=.027*fade*exp(-8.*abs(length(band)-1.04));
+  }
   gl_FragColor=vec4(sky,1.);
 }`;
 
@@ -104,7 +129,13 @@ export function makeSky(u, quad) {
   return mesh;
 }
 const evening = {
+  wings: [-1.385, 0.413],
   river: [-2.711, 0.243],
+  rain: [-2.825, 0.162],
+  apples: [1.893, 0.296],
+  depot: [1.672, 0.185],
+  cinema: [-1.738, 0.145],
+  paint: [-1.992, 0.198],
   forest: [-1.135, 0.245],
   lake: [-1.55, 0.19],
   sunset: [1.71, 0.196]
@@ -112,14 +143,26 @@ const evening = {
 export function daylight(u, story, t) {
   const cycle = hourAngle(t);
   const live = story === 'world';
-  const dim = live ? 0.5 - 0.5 * Math.cos(cycle) : smooth(18, 158, t);
+  const morning = story === 'paint' ? smooth(159, 168, t) : 0;
+  const dim = live ? 0.5 - 0.5 * Math.cos(cycle) : smooth(18, 158, t) * (1 - morning);
   const polar = story === 'aurora';
+  const fireside = story === 'depot' || story === 'cinema';
   const night = live
-    ? smooth(0.62, 0.992, dim)
+    ? Math.max(smooth(0.62, 0.992, dim), u.mirrorNight.value)
+    : story === 'paint'
+      ? 0.932 * smooth(142, 156, t) * (1 - morning)
+      : fireside
+        ? 0.137 + 0.855 * smooth(22, 112, t)
+        : polar
+          ? 0.18 + 0.82 * smooth(12, 82, t)
+          : (evening[story] ? 0.112 : 0.33) * smooth(112, 162, t);
+  const dusk = fireside
+    ? 0.576 + 0.413 * smooth(4, 77, t)
     : polar
-      ? 0.18 + 0.82 * smooth(12, 82, t)
-      : (evening[story] ? 0.112 : 0.33) * smooth(112, 162, t);
-  const dusk = polar ? 0.865 : live ? smooth(0.07, 0.82, dim) : 0.074 + 0.82 * dim;
+      ? 0.865
+      : live
+        ? smooth(0.07, 0.82, dim)
+        : 0.074 + 0.82 * dim;
   const light = evening[story];
   // Long eastern shadows after dawn, a low western sun, then soft light from the moon.
   const a = live
@@ -132,9 +175,12 @@ export function daylight(u, story, t) {
   u.aurora.value = polar
     ? smooth(31, 83, t)
     : live
-      ? smooth(0.45, 0.97, night) * (0.793 + 0.206 * Math.sin(t * 0.062))
+      ? smooth(0.45, 0.97, night) *
+        (0.793 + 0.206 * Math.sin(t * 0.062)) *
+        (0.197 + 0.803 * u.season.value.z) *
+        (1 - u.mirrorNight.value)
       : 0;
-  u.snow.value = polar ? 0.96 : story === 'train' ? 0.22 * smooth(102, 155, t) : 0;
+  u.snow.value = polar ? 0.96 : story === 'train' ? 0.22 * smooth(102, 155, t) : 0.958 * u.season.value.z;
   u.mist.value.set(
     0.754 + 0.074 * dusk - 0.545 * night,
     0.792 - 0.124 * dusk - 0.317 * night,
@@ -208,8 +254,16 @@ void main(){
   float talus=1.-smoothstep(.47,3.54,p.y+(flecks-.45)*2.1);
   c=mix(c,mix(cliff,pebble*vec3(1.1,1.06,1.),.43),talus);
   c*=1.-.39*shoreline;
+  float leaves=season.y*facet*smoothstep(.03,.89,.53*wide+.57*flecks+.16*dapple);
+  c=mix(c,c*vec3(1.38,.792,.476)+vec3(.128,.032,.006),leaves);
+  c=mix(c,c*vec3(.897,1.116,.681)+vec3(.021,.017,.007),season.w*facet);
+  c*=1.-.214*wet*(1.-smoothstep(.65,.97,n.y)*.45);
+  c=mix(c,c*vec3(.655,.543,.389),season.w*talus*(.39+.61*wide));
+  float meadow=1.-smoothstep(2.2,5.9,length(st-vec2(3.43,-204.23)));
+  c=mix(c,lawn*vec3(.943,.866,.553)*(.63+.86*grain.r),meadow*facet);
   float snowline=smoothstep(147.,204.,p.y+(n.y-.51)*58.+(rock.r-.47)*45.+56.*(dapple-.54));
-  float frost=max(snow,snowline)*smoothstep(.321,.785,n.y+.615*(flecks-.46));
+  float thaw=season.w*.82*smoothstep(.65,.81,.56*wide+.39*dapple+.26*flecks);
+  float frost=max(snow+thaw,snowline)*smoothstep(.321,.785,n.y+.615*(flecks-.46));
   c=mix(c,vec3(.867,.918,.963)*(.757+.43*pebble.r),frost);
   vec2 drops=texture2D(contact,st/860.+.5).rg*(1.-smoothstep(396.,428.,max(abs(st.x),abs(st.y))));
   float field=mix(1.,1.-drops.r,smoothstep(.0,.036,.5-max(abs(st.x),abs(st.y))/860.));
@@ -271,7 +325,7 @@ void main(){
     c*=mix(vec3(1.),vec3(1.05,.679,.653),warmth*light);
     gl_FragColor=vec4(mix(c*mix(vec3(1.),vec3(.351,.497,.681),night),mist,.27+.71*(1.-exp(-dist*(.000608+.00251*haze+.0009*overcast)))),1.);
   #else
-    vec3 surface=airlight(c,p);
+    vec3 surface=airlight(c,p)+amberPool(p)*(.62+1.713*c.r);
     if(night>.37 && p.y>1.){
       vec2 local=underCar(st);
       float van=lamp(vec2(local.x,-local.y-2.27),.72)*(1.-smoothstep(1.3,2.54,abs(p.y-vehicle.y)));
@@ -381,7 +435,7 @@ export function land(scene, map, u, alps, compact) {
     const d = cols[i] - inset * smooth(0, 3.1, -cols[i]),
       x = p.x - side.z * d,
       z = p.z + side.x * d;
-    const y = map.height(x, z) + 0.059;
+    const y = map.roadSurface(x, z);
     insets[j * cols.length + i] = inset;
     return [x, y, z, d, s];
   });

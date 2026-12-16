@@ -28,9 +28,7 @@ const stop = V(pasture[0] + 0.26, pasture[1] + 0.027, pasture[2] - 0.93);
 const apron = [-1.343, 1.446, 1.977];
 const rack = [1.296, 1.504, 2.911];
 
-function postalVan(root, m) {
-  const wagon = group(root),
-    van = group(wagon);
+export function flatbed(van, m) {
   block(van, m.charcoal, [0, 0.55, 0], [4.42, 0.357, 1.934], 0.071);
   block(van, m.deck, [0, 0.826, 0], [4.608, 0.183, 2.44], 0.036);
   for (const s of sides) {
@@ -52,6 +50,11 @@ function postalVan(root, m) {
     for (const z of [-1.106, 1.106]) bar(van, m.brass, [2.141 * s, 0.9, z], [2.141 * s, 1.77, z], 0.024);
     for (const h of [1.32, 1.76]) bar(van, m.brass, [2.141 * s, h, -1.106], [2.141 * s, h, 1.106], 0.026);
   }
+}
+function postalVan(root, m) {
+  const wagon = group(root),
+    van = group(wagon);
+  flatbed(van, m);
   const shed = group(van, [1.461, 0, 0.089]);
   block(shed, m.brick, [0, 1.939, 0], [1.257, 2.053, 1.984], 0.047);
   for (let i = 0; i < 9; i++)

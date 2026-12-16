@@ -19,7 +19,24 @@ function leaves(b, center, size, color, n, scale = 0.24) {
   }
 }
 
-export function willow(r, compact) {
+// Curled, narrow willow blades. Signed texture coordinates keep the central vein
+// and the drops of water attached to the blade as its branch moves.
+function blade(b, base, yaw, scale, c) {
+  const at = (d, h, w) =>
+    base
+      .clone()
+      .add(radial(d * scale, -h * scale, yaw))
+      .add(radial(w * scale, 0, yaw + 1.57));
+  const k = b.vertex(base, tint(c, 0.647), 7, 0, 0);
+  b.vertex(at(0.131, 0.087, -0.044), c, 7, -0.86, 0.243);
+  b.vertex(at(0.124, 0.077, 0.044), tint(c, 0.917), 7, 0.86, 0.243);
+  b.vertex(at(0.226, 0.288, -0.039), tint(c, 1.123), 7, -0.71, 0.644);
+  b.vertex(at(0.197, 0.293, 0.051), c, 7, 0.71, 0.644);
+  b.vertex(at(0.211, 0.484, 0.046), tint(c, 1.13), 7, 0, 1);
+  b.triangles.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4, k + 4, k + 3, k + 5);
+}
+
+export function willow(r) {
   const b = new Growth(r);
   const shade = new Growth(randomStream(51));
   const h = 9.85 + r() * 1.34;
@@ -56,8 +73,8 @@ export function willow(r, compact) {
       if (j) b.stem([p1, p2, branch], [0.096, 0.061, 0.021], bark, 1, 6);
       b.blob(branch, size, tint(color, 0.873), 2, 7, 5, 0.297);
       shade.blob(branch, size, color, 2, 5, 3);
-      leaves(b, branch, size, color, compact ? 22 : 47, 0.247);
-      const strings = compact ? 5 : 11;
+      leaves(b, branch, size, color, 22, 0.247);
+      const strings = 5;
       for (let k = 0; k < strings; k++) {
         const angle = a + (k / strings - 0.5) * 4.48;
         const span = 1.077 + 0.777 * r();
@@ -66,7 +83,7 @@ export function willow(r, compact) {
         if (k % 3 === 0)
           shade.leaf(branch, radial(span, bottom - branch.y, angle), radial(0.35, 0, angle + 1.57), color);
         const hue = tint(color, 0.725 + r() * 0.437);
-        const count = compact ? 9 : 16;
+        const count = 9;
         const stem = [];
         for (let l = 0; l <= count; l++) {
           const v = l / count;
@@ -80,16 +97,8 @@ export function willow(r, compact) {
           if (!l) continue;
           const scale = (0.719 + r() * 0.482) * (1 - v * 0.43);
           const z = angle + Math.PI * (l % 2);
-          const vec = radial(0.264 * scale, -0.628 * scale, z);
-          const wide = radial((compact ? 0.111 : 0.073) * scale, 0.014, z + 1.57);
-          b.leaf(q, vec, wide, tint(hue, 1.22 - v * 0.378));
-          if (!compact && l % 2)
-            b.leaf(
-              q,
-              radial(0.298 * scale, -0.379 * scale, z + 1.09),
-              radial(0.044 * scale, 0.018, z + 2.66),
-              tint(hue, 1.17 - v * 0.26)
-            );
+          blade(b, q, z, scale, tint(hue, 1.26 - v * 0.29));
+          blade(b, q, z + 2.03, scale * 0.737, tint(hue, 0.968 + v * 0.214));
         }
         // Curved twig through the leaf chain. Rings share vertices along its length.
         const twigs = stem.filter((_, idx) => !(idx % 3));

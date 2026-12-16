@@ -44,6 +44,19 @@ function voyage(id, subject, arrived, gallery, print) {
   };
 }
 export const routes = {
+  depot: { ...voyage('depot', 'camper', 'Паровоз дома', ['birds', 'flower'], 'train') },
+  apples: { ...voyage('apples', 'camper', 'Пирог к чаю', ['bouquet', 'sunset'], 'forest') },
+  cinema: {
+    ...voyage('cinema', 'camper', 'Зажигаем ночник', ['birds', 'flower'], 'forest'),
+    skyMap: 'afterlight'
+  },
+  paint: { ...voyage('paint', 'camper', 'Цветочек с нами', ['birds', 'flower'], 'lake') },
+  wings: { ...voyage('wings', 'camper', 'Мы дома', ['birds', 'bouquet'], 'lake'), skyMap: 'sea-clouds' },
+  rain: {
+    ...voyage('rain', 'camper', 'Мы у реки', ['birds', 'sunset'], 'river'),
+    skyMap: 'afterlight',
+    railAt: 70.05
+  },
   river: {
     ...voyage('river', 'camper', 'Мы приехали', ['birds', 'sunset']),
     arrival: 'end',
@@ -64,6 +77,7 @@ export const routes = {
   train: {
     ...voyage('train', 'train', 'Мы приехали', ['birds', 'flower']),
     seed: 79635,
+    railAt: 93.88,
     berth: [0, 0.82, 2.16]
   },
   boat: {

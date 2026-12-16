@@ -83,7 +83,10 @@ function passengers({ train, plane, boat, dive }) {
         right: [x, y, z],
         wave: i === 2 ? smooth(0.33, 0.93, Math.cos(time * 0.87)) : 0,
         lean: hands ? 0.066 : 0.119,
-        turn: 0.122 * glance + (hands ? 0.37 : 0.96) * facing,
+        turn:
+          0.122 * glance +
+          (hands ? 0.37 : 0.96) * facing +
+          (i === 4 ? 0.71 * (smooth(47, 51, time) - smooth(58, 62, time)) : 0),
         nod: 0.052 * Math.sin(time * 0.921 + i) + (hands ? 0.049 : 0.126)
       });
     }
@@ -99,6 +102,7 @@ export function fleet(scene, map, route, maps, u, sea) {
   const trainRoute = {
     ...routes.train,
     track: map.paths.train,
+    yard: map.yard,
     station: (t) => map.meters('train', t, route.id)
   };
   const interior = [],
@@ -116,7 +120,12 @@ export function fleet(scene, map, route, maps, u, sea) {
     const views = { ...maps, [name]: photo };
     switch (name) {
       case 'camper': {
-        turns[name] = buildBody(obj, m);
+        turns[name] = buildBody(
+          obj,
+          m,
+          u,
+          route.id === 'apples' || route.id === 'depot' ? () => map.yard.car.y : map.roadSurface
+        );
         const cabin = buildCabin(obj, m, views, { id: name, gallery: route.gallery });
         interior.push(...cabin.parts);
         if (cabinId === name) {

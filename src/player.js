@@ -9,6 +9,40 @@ const { body } = document,
 const cards = [...document.querySelectorAll('[data-route]')];
 const pages = [...document.querySelectorAll('[data-page]')];
 const seats = [...document.querySelectorAll('[data-subject]')];
+// Only two local values travel between visits. A missing or blocked store still
+// leaves an in-memory album for this window. Never persist an image or a voice.
+const albumKey = 'home.bay.album';
+const sketches = ['rain', 'wings', 'apples', 'depot', 'paint'];
+let album = { next: 0, sketch: null };
+function openAlbum() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(albumKey));
+    if (Number.isSafeInteger(saved?.next) && saved.next >= 0 && saved.next <= 1000000)
+      album = { next: saved.next, sketch: sketches.includes(saved.sketch) ? saved.sketch : null };
+  } catch {
+    /* Private browsing can disable storage. */
+  }
+}
+function remember(trip, t) {
+  const { route, movie } = trip;
+  if (route.endless) {
+    if (t < 35) return;
+    const day = movie.calendarDay(t);
+    if (day === trip.savedDay) return;
+    trip.savedDay = day;
+    album.next = day >= 1000000 ? 1 : day + 1;
+  } else {
+    if (t < 158 || trip.savedDay !== undefined || !sketches.includes(route.id)) return;
+    trip.savedDay = 0;
+    album.sketch = route.id;
+  }
+  try {
+    localStorage.setItem(albumKey, JSON.stringify(album));
+  } catch {
+    /* The current session keeps the album. */
+  }
+}
+openAlbum();
 function selectPage(id) {
   for (const tab of pages) {
     const show = tab.dataset.page === id;
@@ -129,6 +163,7 @@ function draw() {
   }
   look.time = t;
   active.held = movie.draw(t, camera, look, active.transition, active.subject);
+  remember(active, t);
 }
 function refresh() {
   cancelAnimationFrame(animation);
@@ -157,7 +192,8 @@ function leave() {
 }
 async function start(card) {
   if (active) return;
-  const route = routes[card.dataset.route];
+  const selected = routes[card.dataset.route];
+  const route = { ...selected, visit: selected.endless ? album.next : 0, sketch: album.sketch };
   $('error').hidden = true;
   const trip = {
     card,
@@ -291,7 +327,11 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     const visible = cards.filter((card) => !card.parentNode.hidden);
     if (pages.includes(document.activeElement) && e.key !== 'ArrowDown') {
-      const tab = pages.find((o) => o !== document.activeElement);
+      const tab =
+        pages[
+          (pages.indexOf(document.activeElement) + (e.key === 'ArrowRight' ? 1 : -1) + pages.length) %
+            pages.length
+        ];
       tab.click();
       tab.focus();
       return;
@@ -307,7 +347,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (!active && ['PageDown', 'PageUp'].includes(e.code)) {
     e.preventDefault();
-    const tab = pages.find((t) => t.getAttribute('aria-pressed') === 'false');
+    const current = pages.findIndex((t) => t.getAttribute('aria-pressed') === 'true');
+    const tab = pages[(current + (e.code === 'PageDown' ? 1 : -1) + pages.length) % pages.length];
     tab.click();
     $(tab.dataset.page).querySelector('button').focus();
   } else if (active && ['Escape', 'Backspace'].includes(e.key)) {

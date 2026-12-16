@@ -1,18 +1,41 @@
 # Home We Took With Us
 
-**Домик, который взяли с собой** has eleven quiet, three-minute journeys and one open-ended trip. Watch together from a camper, a steam train, a wooden boat, a floatplane, a balloon or a small submersible. Music plays by default. Each short story ends in silence on a still picture. Only **Бесконечный мир** keeps going until you leave.
+**Домик, который взяли с собой** has seventeen quiet, three-minute journeys and one open-ended trip. Watch together from a camper, a steam train, a wooden boat, a floatplane, a balloon or a small submersible. Music plays by default. Each short story ends in silence on a still picture. Only **Бесконечный мир** keeps going until you leave.
 
 [Open the playable demo](https://egavrin.github.io/home-we-took-with-us/) · [Watch one minute in the bay](https://egavrin.github.io/home-we-took-with-us/shared-world.mp4) · [See the train and boat in one minute](https://egavrin.github.io/home-we-took-with-us/rail-and-water.mp4) · [Watch the three inland endings](https://egavrin.github.io/home-we-took-with-us/evenings.mp4) · [Watch the last light in the cabin](https://egavrin.github.io/home-we-took-with-us/sunset-preview.mp4) · [Look inside the camper](stills/sunset-room.jpg)
 
 The demo uses seven original sample prints. Load it in a recent browser and tap a picture. The page loads the selected route from this site. It needs no account or external service. For fully offline use, download and extract this repository and use the local launcher.
 
+## Six stories to try together
+
+Start on **Новые истории**. Each picture opens a complete three-minute film in the live 3D world. [Watch the six stories in one minute](https://egavrin.github.io/home-we-took-with-us/new-stories.mp4) or try this pair in order. Watch **Яблочный поезд** through the last scene, then start **Кино на парусе**. The projectionist has kept a page from your trip.
+
+| [![Train reflected in the puddle](stills/rain-puddle.jpg)](stills/rain-puddle.jpg) | [![Seaplane and whales](stills/wings.jpg)](stills/wings.jpg) | [![A box of apples](stills/apples.jpg)](stills/apples.jpg) |
+| --- | --- | --- |
+| **Паровоз в луже** · A [raindrop](stills/rain-glass.jpg) turns the lighthouse upside down. Follow the [camper](stills/rain-willows.jpg) to the bank. | **У моря выросли крылья** · A whale and calf swim below the plane. [Look up](stills/wings-below.jpg) from the submersible. | **Яблочный поезд** · Follow one red apple from the orchard to the [station café](stills/apples-cafe.jpg) and a [slice of pie](stills/apples-pie.jpg). |
+| [![Engine shed in snow](stills/depot.jpg)](stills/depot.jpg) | [![A dog casts a shadow on the sail](stills/cinema.jpg)](stills/cinema.jpg) | [![Two birds visit the camper](stills/paint.jpg)](stills/paint.jpg) |
+| **Где ночует паровоз?** · The engine turns into a warm shed. The last light stays on for a [kitten](stills/depot-kitten.jpg). | **Кино на парусе** · A moth and the collie step into the beam. The show continues on the [camper curtain](stills/cinema-shadow.jpg). | **Когда рисунки оживают** · A [blue house](stills/paint-house.jpg), a [rainbow](stills/paint-rainbow.jpg) and a pair of birds come off the page. A [small flower](stills/paint-flower.jpg) stays behind. |
+
+## A calendar for the village
+
+Open **Вокруг бухты → Бесконечный мир** and leave **Кино** on. One day lasts about eight minutes. The first cycle takes the village through summer, autumn, winter and spring. You can leave at any time.
+
+- In summer, the projector lights up the sail. A train brings the parts for a carousel.
+- In autumn, a carpenter makes a bench from driftwood. Look for the patch on the sail and the flowers by the fence.
+- In winter, smaller paw prints follow the collie's tracks. A gardener leaves a lost mitten on a post. The carousel lights come on.
+- In spring, the first paper boat drifts through the lilies. Watch for three cygnets near the nest.
+
+The seasons return in order. The camera follows different residents and vehicles on later visits. A shower, a quiet spell on the water or a flock of starlings can change the view.
+
+The local album stores two values in `home.bay.album`. After 35 seconds of visible world playback, it remembers which day to show next. Near the end of one of the five new journeys that leave a sketch, it remembers the sketch ID for the projector. A brief visit does not advance the calendar. No images or sound go into browser storage. Clear the site's local data to start over. If the browser blocks storage, the album lasts until the page closes. The offline file and the website have separate albums.
+
 ## One road around the bay
 
-Choose **Истории бухты → Бесконечный мир** and leave the camera on **Кино**. The first shot follows the family camper. Watch for its roof rack and its spare wheel when the camera moves to the railway or the water.
+Choose **Вокруг бухты → Бесконечный мир** and leave the camera on **Кино**. The first shot follows the family camper. Watch for its roof rack and its spare wheel when the camera moves to the railway or the water.
 
 [![The camper beside the railway viaduct](stills/world-camper.jpg)](stills/world-camper.jpg)
 
-The same camper stops by the river, at the emerald towers, above the lake, in the pines and near the lighthouse. The driver pulls in for a short rest at each place. The next lap has different stopping times. The five short camper journeys follow sections of this road. Each pauses once along the way and ends at its own stop.
+The same camper stops by the river, at the emerald towers, above the lake, in the pines and near the lighthouse. The driver pulls in for a short rest at each place. The next lap has different stopping times. The five original short camper journeys follow sections of this road. Each pauses once along the way and ends at its own stop.
 
 | [![Driver at the wheel](stills/forest-driver.jpg)](stills/forest-driver.jpg) | [![A letter goes in the postbox](stills/river-postbox.jpg)](stills/river-postbox.jpg) | [![A child in the passenger coach](stills/train-passengers.jpg)](stills/train-passengers.jpg) |
 | --- | --- | --- |
@@ -34,11 +57,11 @@ A striped [parachute](stills/post-drop.jpg) lands near the farmhouse. The child 
 
 [![The collie comes back to the porch](stills/post-porch.jpg)](stills/post-porch.jpg)
 
-While the child strokes the collie, the little boat crosses the bay. A grandfather fishes the star out of the water. Another [child on the pier](stills/post-shore.jpg) holds it up to a [passing balloon](stills/post-signal.jpg). In the morning, the parcel ribbon becomes a [kite tail](stills/post-kite.jpg). The guard waves as the train rounds the hill. At the [station](stills/post-station.jpg), a new parcel is waiting. The ribbon has changed colour.
+On another evening, the child strokes the collie on the porch. Out on the water, the little boat crosses the bay. A grandfather fishes the star out of the water. Another [child on the pier](stills/post-shore.jpg) holds it up to a [passing balloon](stills/post-signal.jpg). In the morning, the parcel ribbon becomes a [kite tail](stills/post-kite.jpg). The guard waves as the train rounds the hill. At the [station](stills/post-station.jpg), a new parcel is waiting. The ribbon has changed colour.
 
 There are other lives along the road. Two [rabbits visit a garden](stills/post-garden.jpg). A gardener offers a carrot and waves to the camper. Neighbours walk down to their postboxes.
 
-The first day follows the delivery. Later days give different encounters more time on screen. Some days follow the shepherd or the paper boats. Others spend longer on the road, in the air or underwater. The delivery keeps its timetable even when the camera is elsewhere. The next visit starts a fresh sequence.
+The first day follows the parcel and the show on the sail. Later days give different encounters more time on screen. Some days follow the shepherd or the paper boats. Others spend longer on the road, in the air or underwater. The delivery keeps its timetable even when the camera is elsewhere. Familiar scenes return in different combinations.
 
 [Watch two minutes of the story](https://egavrin.github.io/home-we-took-with-us/post.mp4)
 
@@ -48,7 +71,7 @@ Tap the picture to see the controls. In any journey, select one of the six vehic
 
 [Watch one minute in the bay](shared-world.mp4) · [See the viaduct from above](stills/world.jpg)
 
-**Истории бухты** also offers five short journeys. **Вдоль берега** has the four other camper trips, the mountain train and the boat.
+**Вокруг бухты** also offers five short journeys. **Вдоль берега** has the four other camper trips, the mountain train and the boat.
 
 | Story | Along the way | What comes home |
 | --- | --- | --- |
@@ -91,7 +114,7 @@ On macOS, double-click **Start.command**. On Windows, run `py -3 launch.py`. The
 
 ## Along the shore
 
-The automatic camera alternates between a steady view from inside, close tracking shots and wide views of the landscape. You can stay in a favourite view, even while paused. Choose **Кино** to return to the edited sequence.
+In the mountain train story you can watch for the [rabbit at the crossing](stills/train-rabbit.jpg). The automatic camera alternates between a steady view from inside, close tracking shots and wide views of the landscape. You can stay in a favourite view, even while paused. Choose **Кино** to return to the edited sequence.
 
 - **Вдоль реки** passes the postbox, the mill and the willows. The camper parks within sight of the viaduct. A [paper boat](stills/river-room.jpg) catches the light on the blanket.
 - **Через сосновый лес** climbs through the trees. A [red squirrel](stills/forest-park.jpg) sits on a stump by the clearing. Fireflies settle on the [stars sewn on the unicorn](stills/forest-room.jpg).
@@ -105,7 +128,7 @@ The automatic camera alternates between a steady view from inside, close trackin
 | Control | Action |
 | --- | --- |
 | Arrows, then Enter | Select and start a trip |
-| Page Up or Page Down | Switch between the two pages of picture cards |
+| Page Up or Page Down | Switch between the three pages of picture cards |
 | V, left arrow or right arrow during travel | Switch vehicles in the bay, or return to automatic direction |
 | Space | Pause or resume the trip and its music |
 | M | Mute or restore all sound |
@@ -129,13 +152,18 @@ Use a separate local copy outside any public repository. Close and reopen the lo
 - Replace `assets/personal/river.jpg`, `forest.jpg`, `lake.jpg`, `sunset.jpg`, `train.jpg` or `boat.jpg` with a JPEG for the shelf. Portrait works well by the river and lake. Landscape works well in the forest and on the coast. The picture keeps its proportions.
 - Replace any of the four landscape JPEGs in `assets/personal/album/` to change the two small prints above the side shelf. The route chooses the pair.
 - For **Бесконечный мир**, replace `river.jpg`. The balloon and winter train use `train.jpg`. The floatplane uses `lake.jpg`. The underwater trip and emerald towers use `boat.jpg`.
-- See [lines.txt](assets/personal/lines.txt) for the Russian script. Replace the MP3 files in `assets/personal/`. Use the trip ID for departure, for example `plane.mp3`. Use `end.mp3` for the first three arrivals. The other short stories use their ID with `-end.mp3`. The other IDs are `balloon`, `dive`, `plane`, `aurora` and `emerald`. Use `world.mp3` for the single greeting in open-ended mode.
+- Change `assets/personal/album/birds.jpg` and `assets/personal/album/flower.jpg` to give the birds and flowers different colours. The 3D shapes and actions stay the same.
+- See [lines.txt](assets/personal/lines.txt) for the Russian script. Replace the MP3 files in `assets/personal/`. Use the trip ID for departure, for example `plane.mp3`. Use `end.mp3` for the first three arrivals. The other short stories use their ID with `-end.mp3`. The six IDs on **Новые истории** are `rain`, `wings`, `apples`, `depot`, `cinema` and `paint`. Use `world.mp3` for the single greeting in open-ended mode.
 - Keep each recording under 15 seconds. The first line plays at 3 seconds. In the short stories the second line plays at 152 seconds. A missing or unreadable clip leaves music in its place.
 - The player has no upload function. Keep personal replacements, recordings and newly captured media away from public Git history.
 
 ## Inside the project
 
-All twelve journeys use the same [map](src/bay/map.js), [fleet](src/bay/fleet.js) and [Three.js renderer](src/bay/film.js). The [route definitions](src/routes.js) select the traveller, timing, light, prints and keepsake. The camera, weather and movement use the same playback clock. A short journey stops at 2:30. The final view holds from 2:51.2 while the music fades to silence at 3:00.
+The [story sequences](src/bay/episodes.js) place the [orchard](src/bay/apples.js), [engine shed](src/bay/roundhouse.js), [pier](src/bay/jetty.js) and [projector](src/bay/projector.js) in the bay. The [puddle](src/bay/rain.js) reflects the moving train. A [droplet on the window](src/bay/raindrop.js) refracts the lighthouse. The [underwater view](src/bay/undersea.js) follows the same plane and whales as the surface shots. The [pencil pigments](src/bay/pigments.js) come from local artwork.
+
+The [workshop and boathouse](src/bay/shelters.js), [neighbours](src/bay/neighbours.js), [fairground](src/bay/fair.js) and [weather events](src/bay/skywatch.js) share the world clock. The camera can move between them while the other stories continue.
+
+All eighteen choices use the same [map](src/bay/map.js), [fleet](src/bay/fleet.js) and [Three.js renderer](src/bay/film.js). The [route definitions](src/routes.js) select the traveller, timing, light, prints and keepsake. The camera, weather and movement use the same playback clock. The final view holds from 2:51.2 while the music fades to silence at 3:00.
 
 The [director](src/bay/director.js) chooses shots from the current positions of the vehicles. It reserves time for handoffs and makes room for all six vehicles each day. The [weather](src/bay/weather.js) has its own cycle. Returning to the same instant in a session reproduces the same breeze, rain, passengers and camera sequence. The [score](src/sound.js) joins its last chord to its opening in continuous mode. The narrator speaks once at departure in that mode.
 
@@ -143,7 +171,7 @@ The [mail wagon](src/bay/post.js), [pasture](src/bay/farm.js), [paper boats](src
 
 The [train](src/vehicles/train.js) follows the rails one carriage at a time. The [launch](src/vehicles/launch.js) samples the wave height across its hull. The [water surface](src/world/waves.js) combines reflected scenery, shallows, ripples and wakes. Compact screens use fewer [plants](src/bay/grove.js) and a smaller reflection buffer. The [sleeping car and boat cabin](src/vehicles/berth.js) use separate baked light maps.
 
-The [river preview](preview.mp4), [inland endings](evenings.mp4) and [sunset preview](sunset-preview.mp4) use frames from the 3D renderer. The route cards are illustrations.
+The [river preview](preview.mp4), [inland endings](evenings.mp4) and [sunset preview](sunset-preview.mp4) use frames from the 3D renderer. The six new cards are real frames from this edition. The earlier picture cards are illustrations.
 
 The [tree shadows](src/world/light.js) follow the sun as it sets. The [cabin](src/camper/last-light.js) uses one texture for skylight, two sun angles, reading lamps and a mask for the prism. The [boat and lantern](src/camper/keepsakes.js) and the [fireflies](src/world/fireflies.js) use the same clock as the camera. The last 8.8 seconds hold the picture while the piano fades.
 

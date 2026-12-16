@@ -133,7 +133,7 @@ function homestead(parent, m) {
 }
 
 // Move at ground speed around the bends. Use the same distance for footsteps and paw strikes.
-function walk(points, start, end, period, look) {
+export function walk(points, start, end, period, look) {
   const line = new T.CatmullRomCurve3(points.map(([x, z]) => V(x, 0, z)));
   const length = line.getLength(),
     ease = Math.min(1.11, 0.25 * (end - start));

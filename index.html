@@ -32,10 +32,19 @@
     <div class="brand"><img src="assets/selector/van.webp" alt=""><span>Домик, который взяли с собой</span></div>
     <h1><svg aria-hidden="true"><use href="#star"/></svg>Куда поедем сегодня?<svg aria-hidden="true"><use href="#star"/></svg></h1>
     <nav id="pages" aria-label="Выбор путешествий">
-      <button data-page="bay" aria-controls="bay" aria-pressed="true">Истории бухты</button>
+      <button data-page="novellas" aria-controls="novellas" aria-pressed="true">Новые истории</button>
+      <button data-page="bay" aria-controls="bay" aria-pressed="false">Вокруг бухты</button>
       <button data-page="stories" aria-controls="stories" aria-pressed="false">Вдоль берега</button>
     </nav>
-    <div id="bay" class="routes" role="group" aria-label="Истории бухты">
+    <div id="novellas" class="routes" role="group" aria-label="Новые истории">
+      <button data-route="rain"><span>Паровоз в луже</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
+      <button data-route="wings"><span>У моря выросли крылья</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
+      <button data-route="apples"><span>Яблочный поезд</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
+      <button data-route="depot"><span>Где ночует паровоз?</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
+      <button data-route="cinema"><span>Кино на парусе</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
+      <button data-route="paint"><span>Когда рисунки оживают</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
+    </div>
+    <div id="bay" class="routes" role="group" aria-label="Вокруг бухты" hidden>
       <button data-route="world"><span>Бесконечный мир</span><i><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 12C9.4 8.3 8.1 6.7 5.5 6.7a5.3 5.3 0 0 0 0 10.6C11 17.3 13 6.7 18.5 6.7a5.3 5.3 0 0 1 0 10.6C15.9 17.3 14.6 15.7 12 12Z"/></svg></i></button>
       <button data-route="balloon"><span>На воздушном шаре</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
       <button data-route="dive"><span>Подводная прогулка</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>

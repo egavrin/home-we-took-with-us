@@ -225,23 +225,160 @@ const takeoff = 118,
   alight = 99;
 const airborne = DAY - (takeoff - alight);
 const flightLaps = 4;
-function mailRun(paths) {
-  const pier = paths.boat.station(12 / 22);
+// The siding branches from the same rails as the passenger and mail services.
+// Local -Z goes into the shed. The engine turns round before it backs in.
+function railwayYard(track, route, day) {
+  const station = track.station(0.356),
+    pivot = station + 28;
+  const center = track.at(pivot);
+  const ahead = track
+    .at(pivot + 1)
+    .sub(track.at(pivot - 1))
+    .normalize();
+  const platform = track.at(station);
+  const from = track
+    .at(station + 1)
+    .sub(track.at(station - 1))
+    .normalize();
+  const platformYaw = atan2(-from.x, -from.z);
+  const terrace = new Vector3(
+    platform.x + 10.92 * cos(platformYaw),
+    platform.y + 0.886,
+    platform.z - 10.92 * sin(platformYaw)
+  );
+  const commons = terrace.clone();
+  commons.x += 18.56 * sin(platformYaw) - 3.4 * cos(platformYaw);
+  commons.z += 18.56 * cos(platformYaw) + 3.4 * sin(platformYaw);
+  const yaw = atan2(-ahead.x, -ahead.z),
+    turn = PI - 1.073;
+  const angle = yaw - 1.073;
+  const point = (x, y, z) =>
+    new Vector3(
+      center.x + x * cos(angle) + z * sin(angle),
+      center.y + y,
+      center.z + z * cos(angle) - x * sin(angle)
+    );
+  const pad = point(0, 0, -12),
+    car = point(1.43, 0.8975, 7.828);
+  function ground(x, z) {
+    let base = farmHill(x, z);
+    // The cinema lawn is a level extension of the western turnout.
+    if (x < -197 && x > -216 && abs(z + 35.5) < 14) {
+      const blend = (1 - smooth(5.2, 9.79, abs(x + 208.07))) * (1 - smooth(6.6, 11.86, abs(z + 35.5)));
+      base += (6.691 - base) * blend * smooth(-215.2, -212.96, x);
+    }
+    if (abs(x - terrace.x) < 26 && abs(z - terrace.z) < 26) {
+      const a = x - terrace.x,
+        b = z - terrace.z;
+      const edge = a * cos(platformYaw) - b * sin(platformYaw);
+      const along = a * sin(platformYaw) + b * cos(platformYaw);
+      const level = Math.min(base, terrace.y - 0.36);
+      const k = (1 - smooth(6.31, 9.21, abs(edge))) * (1 - smooth(11.9, 17.41, Math.max(-along, along - 13)));
+      base += (level - base) * k;
+    }
+    if (abs(x + 204) < 10 && abs(z + 46) < 9) {
+      const run = ((x + 209.93) * 12.174 - (z + 42.48) * 8.927) / 227.927;
+      const across = abs((x + 209.93) * 8.927 + (z + 42.48) * 12.174) / 15.096;
+      const ramp = 6.639 - 5.786 * Math.min(1, Math.max(0, run));
+      const cut =
+        (1 - smooth(0.763, 2.411, across)) * smooth(-0.14, 0.043, run) * (1 - smooth(1.02, 1.18, run));
+      base += (Math.min(base, ramp - 0.247) - base) * cut;
+    }
+    const dx = x - pad.x,
+      dz = z - pad.z;
+    if (abs(dx) > 32 || abs(dz) > 32) return base;
+    const a = dx * cos(angle) - dz * sin(angle),
+      b = dx * sin(angle) + dz * cos(angle);
+    const edge = Math.max(abs(a) - 6.4, abs(b) - 10.8);
+    const level = center.y - 0.395 + 0.024 * sin(0.55 * x + 0.39 * z);
+    const blend = Math.max(1 - smooth(0, 6, edge), 1 - smooth(12.9, 19.5, hypot(dx - 2, dz + 1)));
+    const road = radius(x, z) - roadRadius(bearing(x, z));
+    const grade = base + (level - base) * blend * smooth(4, 11, road);
+    return grade + (Math.min(grade, car.y - 0.38) - grade) * (1 - smooth(0.3, 1, trackSide(x, z)));
+  }
+  function trackSide(x, z) {
+    const dx = x - center.x,
+      dz = z - center.z;
+    const edge = -dx * cos(yaw) + dz * sin(yaw);
+    const along = dx * sin(yaw) + dz * cos(yaw);
+    return Math.max((edge - 10) / 5, (3 - edge) / 2, (along - 44) / 5, (2 - along) / 3);
+  }
+  function time(t) {
+    if (route === 'depot') return t;
+    if (route !== 'world' || day(t) % 4 !== 2) return 0;
+    const local = t % DAY;
+    // The early train collects its coaches before the mail call.
+    if (local < 182 || local >= 296) return 0;
+    return Math.max(0, Math.min(171.2, 32 + (local - 182) * 1.8, 32 + (296 - local) * 3.29));
+  }
+  function move(t) {
+    const h = time(t);
+    const roll = leg(h - 43, 18.3, 4, 5),
+      rotate = turn * smooth(63, 84, h);
+    const reverse = 13.45 * leg(h - 86, 20.23, 5, 6);
+    return { roll, rotate, reverse, h };
+  }
+
+  return {
+    station,
+    platform,
+    platformYaw,
+    terrace,
+    commons,
+    pivot,
+    center,
+    point,
+    angle,
+    yaw,
+    move,
+    time,
+    ground,
+    car
+  };
+}
+
+function mailRun(paths, day, sightings) {
+  const pier = paths.boat.pier;
   const rail = paths.train;
   // At both stops, align the crane on the last car with the receiving platform.
   const viaduct = 17.17;
-  const toStation = rail.length * 2 + rail.station(0.356) + 8.4 + POST_CAR - viaduct;
+  const platform = rail.station(0.356) - viaduct;
+  const rest = rail.length - platform - 8.4 - POST_CAR;
+  // Three summer circuits, two during the apple harvest, one with the winter
+  // workshop stop, then three in spring. Keep the odometer continuous at dawn.
+  const circuits = [0, 3, 5, 6, 9];
+  const initial = day(0);
+  function mileage(n) {
+    if (initial < 0) return 3 * n; // Standalone stories use the regular timetable.
+    const d = n + initial,
+      year = Math.floor(d / 4);
+    return year * 9 + circuits[d - year * 4];
+  }
+  const origin = mileage(0);
   return (id, t) => {
     // Keep unwrapped wheel distances even on the first frame of the next day.
     if (id === 'train') {
       const n = Math.floor((t - 35) / DAY);
       const elapsed = t - n * DAY;
-      const start = viaduct + n * rail.length * 3;
-      const rest = rail.length * 3 - toStation;
-      if (elapsed < 399.1) return start + toStation * leg(elapsed - 35, 364.1, 7, 7);
+      const before = mileage(n);
+      const start = viaduct + (before - origin) * rail.length;
+      const travel = (mileage(n + 1) - before) * rail.length;
+      const toStation = travel - rest;
+      if (elapsed < 399.1) {
+        const season = day(n * DAY + 1) % 4;
+        if (season === 1 || season === 2) {
+          const arrival = season === 1 ? 184 : 182,
+            departure = season === 1 ? 254 : 373;
+          if (elapsed < arrival) return start + platform * leg(elapsed - 35, arrival - 35, 9, 10);
+          return (
+            start + platform + (toStation - platform) * leg(elapsed - departure, 399.1 - departure, 9, 8)
+          );
+        }
+        return start + toStation * leg(elapsed - 35, 364.1, 7, 7);
+      }
       if (elapsed < 406.74) return start + toStation;
       if (elapsed < DAY + 14) return start + toStation + rest * leg(elapsed - 406.74, DAY - 392.74, 7, 7.556);
-      return start + rail.length * 3;
+      return start + travel;
     }
     if (id === 'plane') {
       const n = Math.floor((t - takeoff) / DAY);
@@ -257,6 +394,20 @@ function mailRun(paths) {
     if (elapsed < 99) return here + (pier - arch) * leg(elapsed - 31, 68, 9, 10);
     if (elapsed < 117) return pier + n * travel;
     if (elapsed > DAY + 14.5) return here + travel;
+    const season = day(n * DAY + 1) % 4;
+    const anchored = season >= 0 && sightings(n * DAY + 1).still;
+    if (anchored || season === 0 || season === 3) {
+      const seat = anchored
+        ? paths.boat.station(23.67 / 25)
+        : paths.boat.length + (season === 0 ? paths.boat.landing : paths.boat.slip);
+      const arrival = anchored ? 242 : season === 0 ? 231 : 235,
+        departure = anchored ? 281 : season === 0 ? 267 : 274;
+      if (elapsed < arrival)
+        return pier + n * travel + (seat - pier) * leg(elapsed - 117, arrival - 117, 10, 11);
+      return (
+        seat + n * travel + (travel + arch - seat) * leg(elapsed - departure, DAY + 14.5 - departure, 10, 7)
+      );
+    }
     return pier + n * travel + (travel + arch - pier) * leg(elapsed - 117, DAY - 102.5, 9, 7);
   };
 }
@@ -320,7 +471,7 @@ function roadService(road, seed) {
     }
     page = n;
   }
-  return (time) => {
+  function drive(time) {
     const t = time + 14.2;
     const n = Math.floor(t / lap),
       local = t - n * lap;
@@ -328,7 +479,20 @@ function roadService(road, seed) {
     const run = runs.findLast((s) => s.at <= local);
     const progress = leg(local - run.at, run.travel, 8, 8);
     return n * road.length + run.start + run.length * progress;
-  };
+  }
+  // Midpoints of the actual layovers next to the cabinetmaker's door.
+  function workshop(day, second = false) {
+    const from = DAY * day;
+    for (let i = Math.floor((from + 14.2) / lap); i * lap < from + DAY; i++) {
+      if (i !== page) schedule(i);
+      const run = runs[1];
+      const at = i * lap + run.at + run.travel + run.wait / 2 - 14.2 - from;
+      if (at < 17 || at > DAY - 17) continue;
+      if (!second) return at;
+      second = false;
+    }
+  }
+  return { drive, workshop };
 }
 
 function shortDrive(road, end) {
@@ -345,7 +509,23 @@ function shortDrive(road, end) {
     a + (b - a) * leg(t - 2, first, 11, 12) + (c - b) * leg(t - 2 - first - rest, 135 - first, 9.5, 15);
 }
 
-export function bay(route = 'world', seed = 0) {
+// The first year introduces each place. After that, these particular
+// conditions return on different visits, independently of camera selection.
+function weatherWindows(day) {
+  const r = randomStream(Math.imul(day + 53, 0x632be5ab));
+  const year = Math.floor(day / 4);
+  return {
+    fair: year === 0 || (year > 1 && randomStream(Math.imul(year + 7, 0x7816de37))() < 0.367),
+    bow: day === 0 || (day > 3 && day % 4 !== 2 && r() < 0.32),
+    herd: day === 0 || r() < 0.237,
+    fireflies: day % 4 === 0 && (day < 5 || r() < 0.62),
+    fog: day === 2 || r() < 0.184,
+    starlings: day === 2 || (day > 3 && r() < 0.31),
+    still: day === 1 || (day > 3 && (day % 4 === 1 || day % 4 === 2) && r() < 0.207)
+  };
+}
+
+export function bay(route = 'world', seed = 0, visit = 0) {
   const paths = {
     camper: course((t) => polar(t * tau, roadRadius(t * tau) - turnout(t * tau), streetLevel(t * tau))),
     train: course((t) => polar(t * tau, railRadius(t * tau), railLevel(t * tau))),
@@ -357,7 +537,10 @@ export function bay(route = 'world', seed = 0) {
       [-54, 0, -124],
       [-60, 0, -95],
       [-103, 0, -61],
-      [-157, 0, -28],
+      [-152, 0, -59],
+      [-182, 0, -57.7],
+      [-187.75, 0, -46.408],
+      [-185.48, 0, -24.631],
       [-151, 0, 23],
       [-112, 0, 59],
       [-93, 0, 76],
@@ -418,42 +601,132 @@ export function bay(route = 'world', seed = 0) {
       [10, -12, 56]
     ])
   };
-  const mail = mailRun(paths);
+  paths.boat.landing = paths.boat.station(9 / 25);
+  paths.boat.pier = paths.boat.station(15 / 25);
+  paths.boat.slip = paths.boat.landing + 18.74;
+  if (route === 'wings') {
+    paths.dive = loop([
+      [-13, -11, 47],
+      [66, -10, 28],
+      [44, -12.63, -3.3],
+      [18, -12, -6],
+      [-18, -9, -18],
+      [-52, -11, 17]
+    ]);
+    // A lower circuit from the pontoon, clear of the two surfacing whales.
+    paths.plane = loop(
+      [
+        [-59.5, 0.02, 89],
+        [4, 0.02, 89],
+        [72, 4.657, 88],
+        [137, 23, 87],
+        [173, 39, 39],
+        [149, 32, -21],
+        [99, 21, -24],
+        [50, 15.2, -6.5],
+        [1, 24, -14],
+        [-71, 41, -39],
+        [-147, 47, -21],
+        [-172, 29, 44],
+        [-144, 12, 83],
+        [-109, 0.02, 89]
+      ],
+      true
+    );
+  }
+  const yard = railwayYard(paths.train, route, day);
+  const mail = mailRun(paths, route === 'world' ? day : () => -1, sightings);
   const road = paths.camper;
-  const camper = roadService(road, seed);
+  const { drive: camper, workshop } = roadService(road, seed);
   const bays = Object.entries(stops).map(([id, f]) => [id, road.station(f)]);
   function pullIn(s) {
     return bays.find(([, at]) => Math.abs(road.offset(s - at)) < 32)?.[0];
   }
   const drives = Object.fromEntries(Object.keys(stops).map((id) => [id, shortDrive(road, id)]));
+  const riverside = road.station(stops.river);
+  const approach = road.length + riverside - road.station(stops.sunset);
+  const glade = road.station(stops.forest);
+  drives.paint = (t) =>
+    glade -
+    164 * (1 - leg(t - 1, 45, 9, 13)) +
+    (road.station(stops.sunset) - glade) * leg(t - 62, 71, 10, 14);
+  drives.cinema = (t) => road.station(stops.sunset) - 103.6 * (1 - leg(t - 1, 26, 6, 9));
+  drives.rain = (t) => riverside - approach * (1 - leg(t - 2, 52, 10, 14));
   // These excursions run between mail deliveries. The train, launch and plane
   // have already handed the parcel to the family on the hill.
-  const afterPost = ['train', 'boat', 'plane', 'dive', 'aurora'].includes(route);
+  const afterPost = [
+    'apples',
+    'depot',
+    'cinema',
+    'paint',
+    'wings',
+    'rain',
+    'train',
+    'boat',
+    'plane',
+    'dive',
+    'aurora'
+  ].includes(route);
   const localTime = (time) => (afterPost ? time + 174 : time);
   const farmDelay = (n) => (n ? 3.776 * randomStream(seed ^ Math.imul(n, 0x6da178b3))() - 2.35 : 0);
   const station = paths.train.station(0.356);
-  const pier = paths.boat.station(12 / 22);
+  const pier = paths.boat.pier;
   const journeys = {
     plane: ['plane', 0, paths.plane.length],
+    wings: ['plane', 0, paths.plane.length],
     balloon: ['balloon', 0, paths.balloon.length],
     dive: ['dive', 0, paths.dive.length],
     train: ['train', -311, 311 + station],
     boat: ['boat', -192, 192 + pier],
     aurora: ['train', -485, 485 + station]
   };
+  let lastVisit, sights;
+  function sightings(t) {
+    const today = day(t);
+    if (today !== lastVisit) {
+      lastVisit = today;
+      sights = weatherWindows(today);
+    }
+    return sights;
+  }
+  const airRoute = paths.balloon;
+  const launch = airRoute.station(4 / 11) - 2.64 * 9;
+  // The actual deck crossing closest to the evening, in seconds since dawn.
+  function airStop(n) {
+    const s = launch + n * DAY * 2.64;
+    return (Math.round((s + 2.64 * 319) / airRoute.length) * airRoute.length - s) / 2.64;
+  }
   function meters(id, t, story = route) {
     if (id === 'camper') {
       if (drives[story]) return drives[story](t);
       if (story === 'balloon') return drives.sunset(t);
+      if (story === 'wings') return road.station(stops.sunset);
+      if (story === 'apples' || story === 'depot') return road.station(stops.lake);
       return camper(t);
     }
+    if (id === 'boat' && story === 'cinema')
+      return paths.boat.landing - 145.381 * (1 - leg(t - 1, 57.8, 8, 11));
+    if (story === 'wings') {
+      if (id === 'dive') return paths.dive.station(2 / 6) + 0.493 * (t - 65);
+      if (id === 'boat') return paths.boat.station(19 / 25) + 1.373 * (t - 78);
+    }
+    if (id === 'train' && story === 'rain') return (t - 95) * 2.21;
+    if (id === 'train' && story === 'depot') return station - 121 * (1 - leg(t - 1, 31, 5, 12));
+    if (id === 'train' && story === 'apples')
+      return station - 323 * (1 - leg(t - 2, 49, 9, 12)) + 162 * leg(t - 121, 30, 7, 9);
     const target = journeys[story];
     if (target?.[0] === id) return target[1] + distance(t, target[2]);
     if (id === 'boat' && (story === 'dive' || story === 'plane')) {
       const mooring = story === 'dive' ? pier - 17.8 : pier;
       return -39 + distance(t, mooring + 39);
     }
-    if (id === 'balloon') return paths.balloon.station(4 / 11) + 2.64 * (t - 9);
+    if (id === 'balloon') {
+      const d = launch + 2.64 * t;
+      if (story !== 'world' || day(t) % 4 !== 1) return d;
+      const n = Math.floor(t / DAY),
+        hold = t - n * DAY - airStop(n);
+      return d - 2.64 * hold * (1 - smooth(21, 51, abs(hold)));
+    }
     if (id === 'dive') return 1.81 * t;
     return mail(id, story === 'world' ? t : localTime(t));
   }
@@ -462,7 +735,7 @@ export function bay(route = 'world', seed = 0) {
   function flight(t) {
     const length = paths.plane.length;
     let s;
-    if (route === 'plane') s = (length * (t - 8.5)) / 119;
+    if (route === 'plane' || route === 'wings') s = (length * (t - 8.5)) / 119;
     else {
       const elapsed = localTime(t) - (takeoff + alight) * 0.5;
       const a = elapsed - DAY * Math.floor(elapsed / DAY);
@@ -480,10 +753,14 @@ export function bay(route = 'world', seed = 0) {
     const delta = meters('camper', t) - road.station(fraction);
     return road.offset(delta) / 6.85;
   }
-  function actor(id, t, story) {
+  function actor(id, t, story = route) {
     const s = meters(id, t, story),
       path = paths[id],
       point = path.at(s);
+    if (id === 'camper' && (story === 'apples' || story === 'depot')) {
+      const yaw = yard.angle - 1.446;
+      return { point: yard.car.clone(), forward: new Vector3(-sin(yaw), 0, -cos(yaw)), meters: s, bend: 0 };
+    }
     // A longer wheelbase filters tiny changes of curvature before they reach the flight deck.
     const delta = id === 'plane' ? 29 : id === 'boat' ? 11.3 : id === 'dive' ? 4.5 : 1.32;
     const ahead = path.at(s + delta),
@@ -500,5 +777,34 @@ export function bay(route = 'world', seed = 0) {
     if (route !== 'world') return t;
     return t + 10 * (sin(0.0083 * t + phase) - sin(phase)) + 6 * (sin(0.01178 * t - phase) + sin(phase));
   }
-  return { paths, height: farmHill, actor, meters, flight, pass, localTime, clock, pullIn, farmDelay };
+  function day(t) {
+    return visit + Math.floor(t / DAY);
+  }
+  // The mesh and the four contact patches share the same small undulations.
+  function roadSurface(x, z) {
+    return (
+      yard.ground(x, z) +
+      0.059 +
+      0.014 * sin(1.217 * x + 0.752 * z) * cos(0.913 * z - 0.329 * x) +
+      0.007 * sin(0.327 * x - 1.42 * z)
+    );
+  }
+  return {
+    paths,
+    day,
+    yard,
+    airStop,
+    workshop,
+    sightings,
+    roadSurface,
+    height: yard.ground,
+    actor,
+    meters,
+    flight,
+    pass,
+    localTime,
+    clock,
+    pullIn,
+    farmDelay
+  };
 }

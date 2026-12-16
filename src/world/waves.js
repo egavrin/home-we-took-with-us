@@ -72,8 +72,10 @@ export function windSea(seed, compact) {
   texture.magFilter = T.LinearFilter;
   const norm = 1 / Math.sqrt(variance),
     slope = (norm * size) / 48;
-  let previous = -1;
-  function update(time) {
+  let previous = -1,
+    wind = 1;
+  function update(time, breeze) {
+    wind = breeze;
     if (previous === time) return;
     previous = time;
     for (let i = 0; i < count; i++) {
@@ -113,7 +115,7 @@ export function windSea(seed, compact) {
     const h =
       (1 - b) * ((1 - a) * real[lo + left] + a * real[lo + right]) +
       b * ((1 - a) * real[hi + left] + a * real[hi + right]);
-    return h * norm * 0.0332 + 0.014 * Math.sin(0.581 * x + 0.914 * z - previous * 2.9);
+    return wind * (h * norm * 0.0332 + 0.014 * Math.sin(0.581 * x + 0.914 * z - previous * 2.9));
   }
   function floatHull(vehicle, yaw, dusk) {
     const { x, z } = vehicle.position;
@@ -172,8 +174,9 @@ varying vec3 world;
 varying vec4 clip;
 uniform vec3 plane;
 uniform vec2 heading;
-uniform float thrust, night, curve, overcast, rain, haze;
-uniform vec4 surfacing;
+uniform float thrust, night, curve, overcast, rain, haze, breeze, mirrorNight;
+uniform vec4 surfacing,calf;
+uniform vec2 whaleHeading;
 vec4 chart(vec2 p){
   return textureLod(bottomChart,p/860.+.5,0.).bgra;
 }
@@ -199,7 +202,7 @@ void main(){
   float nearWater=smoothstep(.03,.46,bed.r-.45);
   float dist=length(p-cameraPosition.xz);
   float heave=textureLod(swell,p/24.,smoothstep(17.,139.,dist)*3.).r-.5;
-  float y=(.273*heave+.014*sin(dot(p,vec2(.581,.914))-seconds*2.9))*nearWater;
+  float y=(.273*heave+.014*sin(dot(p,vec2(.581,.914))-seconds*2.9))*nearWater*breeze;
   vec2 boat=wash(p);
   float s=boat.y+3.606;
   float x=abs(boat.x);
@@ -302,8 +305,8 @@ void main(){
     }
   }
   // Alpine silt near the cascade, wind lanes, and green shoals along the island shelf.
-  vec2 breeze=p*mat2(.82,-.572,.572,.82);
-  vec3 lanes=texture2D(noise,breeze*vec2(.0064,.0141)-current*.048).rgb;
+  vec2 windLane=p*mat2(.82,-.572,.572,.82);
+  vec3 lanes=texture2D(noise,windLane*vec2(.0064,.0141)-current*.048).rgb;
   float sand=1.-smoothstep(.049,.844,depth.a+.173*(lanes.g-.5));
   float wind=.18+.69*smoothstep(.251,.756,.573*lanes.r+.242*lanes.g+.185*swellNoise.g);
   float silt=1.-smoothstep(8.,83.,length((p-vec2(54.,-131.))*vec2(1.07,.77))+.19*(lanes.r-.5));
@@ -312,7 +315,7 @@ void main(){
   tint=mix(deep,shelf,.92*sand)+vec3(.009,.106,.133)*silt;
   tint*=1.+.136*(lanes.b-.5)+.07*(swellNoise.g-.5);
   tint=mix(tint,tint*vec3(.39,.406,.62)+vec3(.01,.004,.046),night);
-  slope*=.68+.72*wind+.239*rain;
+  slope*=breeze*(.68+.72*wind)+.239*rain;
   if(rain>.001){
     // A short train of rings expands from each impact. Suppress subpixel rings.
     vec2 uv=p*1.63;
@@ -323,7 +326,7 @@ void main(){
     float wave=sin(93.*offset)*exp(-23.*abs(offset))*(1.-smoothstep(.59,.987,age))*smoothstep(.0,.19,age);
     slope+=rain*wave*.397*rippleAt*(1.-smoothstep(6.,25.,length(world-cameraPosition)));
   }
-  slope+=vec2(.019,.013)*(texture2D(noise,breeze*.062+current*.116).rg-.5);
+  slope+=breeze*vec2(.019,.013)*(texture2D(noise,breeze*.062+current*.116).rg-.5);
   float shallows=1.-smoothstep(.045,1.77,shore);
   vec2 tilt=slope*mix(.83,1.,smoothstep(.08,1.04,shore))+swash;
   vec3 N=normalize(vec3(-tilt.x,1.,-tilt.y));
@@ -335,16 +338,20 @@ void main(){
   shift*=1.-.52*contact;
   vec2 uv=clamp(st+shift,vec2(.001),vec2(.999));
   float blur=.08+smoothstep(.09,.76,angle)*.84+clamp(activity*.83,0.,1.);
-  vec3 sky=textureLod(reflected,uv,blur).rgb;
+  vec3 sky=textureLod(reflected,uv,blur*(1.-mirrorNight)).rgb;
   float facing=clamp(-dot(N,ray),0.,1.);
   float fresnel=.0204+.9796*pow(1.-facing,5.);
   float view=mix(.197,.99,pow(fresnel,.536));
+  view+=.412*(1.-view)*mirrorNight;
   vec3 bed=texture2D(gravel,p*.617+tilt*.81).rgb*vec3(.695,.919,.783);
   float caustic=smoothstep(.071,.451,small.a+.51*mid.a-.16*low.r);
   tint=mix(tint,bed*(.51+.49*caustic)*mix(vec3(1.),vec3(.35,.47,.734),warmth),shallows);
   // Shallow submerged stones, deeper absorption and a thin layer of
   // backlit turquoise under crests are visible through the reflected sky.
   vec3 water=mix(tint,sky,view);
+  float striae=clamp(.42+low.r*.46+mid.r*.24+small.r*.13,0.,1.);
+  water*=vec3(.925,1.031,1.025)*(.931+.155*striae);
+  water+=vec3(.004,.033,.019)*smoothstep(.11,.47,swellNoise.g)*(1.-fresnel);
   water+=vec3(.013,.085,.081)*(.31+low.r+.423*mid.r)*(1.-fresnel);
   water*=1.-.56*contact;
   float spread=.00053+.00061*smoothstep(19.,142.,dist);
@@ -364,14 +371,26 @@ void main(){
   water*=1.-.464*shadow*(1.-smoothstep(.05,43.,plane.y));
   water+=vec3(1.,.733,.443)*sun*1.743*(1.-night)*(1.-.973*overcast);
   water+=vec3(.231,.209,.154)*lightPath(sunDir,ray,N,.014)*(1.-night)*(1.-overcast);
-  float ringWave=length(p-surfacing.xy);
-  float rings=.5+.5*cos(ringWave*4.06-2.283*seconds+low.r*1.72);
-  float surface=smoothstep(.669,1.,surfacing.z);
-  water*=1.-surface*.381*(1.-smoothstep(1.64,4.212,ringWave));
-  water+=surface*(1.-smoothstep(.97,9.3,ringWave))*rings*vec3(.076,.124,.12);
-  froth+=surface*exp(-abs(ringWave-2.73))*washlight*.338;
+  // A low bow wave hugs each back. Behind the flukes, bubbles stretch into thin streaks.
+  if(max(surfacing.z,calf.z)>.55){
+    for(int i=0;i<2;i++){
+      vec4 body=i==0?surfacing:calf;
+      vec2 d=(p-body.xy)*(i==0?1.:1.91);
+      float fore=dot(d,whaleHeading);
+      float across=abs(dot(d,vec2(-whaleHeading.y,whaleHeading.x)));
+      float level=smoothstep(.55,1.,body.z);
+      float pulse=length(vec2(across,fore*.252))+.116*mid.a+.209*ripple;
+      float ring=pulse-1.29+.17*v;
+      float edge=exp(-abs(ring)*4.4);
+      float foam=.25+.75*smoothstep(.312,.81,swellNoise.b+.455*small.a+.392*mid.a);
+      float spray=sin(ring*16.-seconds*2.9+mid.r*4.);
+      float trail=exp(-abs(across-.96-.185*fore+low.r*.43)*2.12)*smoothstep(1.4,6.8,fore)*(1.-smoothstep(6.7,14.7,fore));
+      froth+=level*foam*(edge*(.44+.171*spray)+.176*trail);
+      water+=level*.027*vec3(.72,1.,1.)*spray*exp(-abs(ring)*.656);
+    }
+  }
   if(podVisible){
-    vec2 uv=clip.xy/clip.w*.5+.5+tilt*vec2(.024,.043);
+    vec2 uv=clip.xy/clip.w*.5+.5+tilt*vec2(.013,.029);
     vec4 below=texture2D(submerged,uv);
     water=mix(water,below.rgb,(.795-.57*fresnel)*below.a);
   }

@@ -191,8 +191,24 @@ export const deepSky =
   seaLight +
   /* glsl */ `
 varying vec3 direction;
+uniform bool underWings;
+uniform vec3 plane;
+uniform sampler2D submerged;
 void main(){
-  gl_FragColor=vec4(waterColumn(normalize(direction)),1.);
+  vec3 ray=normalize(direction);
+  vec3 water=waterColumn(ray);
+  if(underWings&&ray.y>.545){
+    vec2 p=cameraPosition.xz-ray.xz*cameraPosition.y/ray.y;
+    vec2 ripple=texture2D(swell,p*.0416667).gb-.5;
+    vec3 surface=normalize(vec3(.091*ripple.x,-1.,.091*ripple.y));
+    vec3 air=refract(ray,surface,1.333);
+    if(air.y>.01){
+      vec2 uv=.5+(p+air.xz*(plane.y+1.85)/air.y-plane.xz)/vec2(32.,18.);
+      vec4 aircraft=texture2D(submerged,clamp(uv,.001,.999));
+      water=mix(water,.288*water+vec3(.026,.126,.136)+.139*aircraft.rgb,aircraft.a*smoothstep(.04,.42,air.y));
+    }
+  }
+  gl_FragColor=vec4(water,1.);
 }`;
 
 function animal(material, u, kind) {
@@ -200,6 +216,7 @@ function animal(material, u, kind) {
   material.customProgramCacheKey = () => kind;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.seconds = u.seconds;
+    shader.uniforms.submergedView = u.submergedView;
     shader.uniforms.currentMap = u.noise;
     shader.vertexShader =
       `uniform float seconds;
@@ -214,9 +231,13 @@ function animal(material, u, kind) {
           (kind === 'whale'
             ? `
         float sway=smoothstep(-1.,6.36,position.z);
-        transformed.y+=sway*1.141*sin(seconds*1.09-position.z*.61);
-        transformed.x+=.174*sway*cos(seconds*.753-position.z*.55);
-        transformed.y+=.481*smoothstep(1.4,4.6,abs(position.x))*sin(seconds*.722+1.5);
+        float delay=1.-step(.76,length(modelMatrix[0].xyz));
+        float stroke=seconds-1.446*delay;
+        transformed.y+=sway*1.141*sin(stroke*1.09-position.z*.61);
+        transformed.x+=.174*sway*cos(stroke*.753-position.z*.55);
+        float fin=smoothstep(1.4,4.6,abs(position.x));
+        transformed.y+=fin*(.568+.784*sin(stroke*.722+1.5));
+        transformed.x*=1.-.079*fin*cos(stroke*.722+1.5);
       `
             : `
         float beat=seconds*1.379+.529*modelMatrix[3].x;
@@ -231,6 +252,7 @@ function animal(material, u, kind) {
       `uniform float seconds;
     varying vec3 localSkin, waterPoint;
     uniform sampler2D currentMap;
+    uniform bool submergedView;
     ` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
@@ -240,7 +262,19 @@ function animal(material, u, kind) {
       float sun=texture2D(currentMap,waterPoint.xz*.13+vec2(0.,seconds*.034)).r;
       float spots=texture2D(currentMap,localSkin.xz*1.997).b;
       float caustic=pow(1.-abs(sun-.5)*1.82,5.);
-      diffuseColor.rgb*=vec3(.562,.924,.981)*(.49+n.r*.753+.6*caustic+spots*.26);
+      diffuseColor.rgb*=vec3(.626,.925,.982)*(.48+n.r*.754+.58*caustic+spots*.26);
+      if(submergedView){
+        float depth=-waterPoint.y;
+        if(depth<-.03)discard;
+        float silver=smoothstep(1.49,2.1,abs(localSkin.x))*(1.-smoothstep(.65,1.71,localSkin.z));
+        float edge=smoothstep(.87,1.,abs(dot(normalize(vNormal),normalize(vViewPosition))));
+        vec3 skin=mix(vec3(.045,.222,.29),vec3(.203,.435,.521),.21+.53*edge+.24*spots);
+        skin=mix(skin,vec3(.734,.988,.906),silver);
+        skin*=.738+.267*n.g+.297*caustic+.218*pow(spots,5.);
+        float haze=smoothstep(1.,8.66,depth);
+        gl_FragColor=vec4(mix(skin,vec3(.026,.315,.393),.61*haze),(.974-.57*haze)*(1.-smoothstep(6.6,9.3,depth)));
+        return;
+      }
     `
       );
   };
@@ -355,6 +389,10 @@ export function shoal(scene, u, compact) {
   const root = group(scene),
     r = randomStream(6241);
   const whale = humpback(root, u, r);
+  const calf = whale.clone();
+  calf.name = 'Humpback calf';
+  calf.scale.setScalar(0.519);
+  root.add(calf);
   const tide = shoals(root, u, compact);
   const rays = Array.from({ length: 5 }, () => ray(root, u));
   root.traverse((o) => {
@@ -363,10 +401,11 @@ export function shoal(scene, u, compact) {
   });
   return {
     whale,
+    calf,
     rays,
     ...tide,
-    update(t) {
-      tide.update(t);
+    update(time, t) {
+      tide.update(time);
       const a = (t - 83) * 0.0371;
       whale.position.set(31 + 17 * Math.sin(a), -6.57 + 0.853 * Math.sin(0.126 * t), -6 + 14 * Math.cos(a));
       whale.rotation.set(

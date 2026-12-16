@@ -287,7 +287,7 @@ function airPost(root, m, balloon) {
     lamp.root.rotation.set(0, -1.397, 0.137 * sin(time * 1.816));
     lamp.turn(blink * (0.947 + 0.052 * sin(3.21 * time)));
   }
-  return { update };
+  return { update, attendant };
 }
 
 export function replies(root, m, map, balloon) {
@@ -382,5 +382,5 @@ export function replies(root, m, map, balloon) {
     bounce.position.y += 0.074;
     bounce.intensity = 0.816 * (smooth(174, 176, t) - smooth(315, 320, t));
   }
-  return { lead, watch, lamp, gallery, update };
+  return { lead, watch, lamp, gallery, air, update };
 }

@@ -452,7 +452,19 @@ function plume(scene, route, uniforms, loco) {
   const chimney = new T.Vector3();
   return (time) => {
     loco.localToWorld(chimney.set(0, 3.669, -2.317));
-    const stack = (at) => route.track.at(route.station(at) + spacing + 2.317);
+    const stack = (at) => {
+      const { roll, rotate, reverse } = route.yard.move(at);
+      if (roll === 1) {
+        const p = route.yard.point(0, 0, -reverse),
+          a = route.yard.yaw + rotate;
+        p.x -= 2.317 * Math.sin(a);
+        p.z -= 2.317 * Math.cos(a);
+        return p;
+      }
+      return route.track.at(
+        route.station(at) + spacing + 2.317 + roll * (route.yard.pivot - route.yard.station - spacing)
+      );
+    };
     const now = stack(time);
     const dx = chimney.x - now.x,
       dz = chimney.z - now.z;
@@ -524,15 +536,33 @@ export function buildTrain(vehicle, m, route, maps, scene, uniforms) {
   };
   return (meters, _turn, t) => {
     inverse.copy(vehicle.quaternion).invert();
-    align(loco, meters + spacing);
+    const yard = route.yard,
+      { roll, rotate, reverse, h } = yard.move(t);
+    const travel = meters + (yard.pivot - yard.station - spacing) * roll;
+    align(loco, travel + spacing);
+    if (roll === 1) {
+      loco.position
+        .copy(yard.point(0, 0, -reverse))
+        .sub(vehicle.position)
+        .applyQuaternion(inverse);
+      loco.rotation.set(0, yard.yaw + rotate, 0, 'YXZ');
+      loco.quaternion.premultiply(inverse);
+    }
     align(rear, meters - 9.455);
-    for (const roll of axles) roll(meters);
+    const engine = travel - reverse;
+    for (const [i, spin] of axles.entries()) spin(i < 8 ? meters : engine);
     drive.position.set(
       0,
-      wheelRadius + 0.205 * Math.cos(-meters / wheelRadius),
-      0.205 * Math.sin(-meters / wheelRadius)
+      wheelRadius + 0.205 * Math.cos(-engine / wheelRadius),
+      0.205 * Math.sin(-engine / wheelRadius)
     );
-    m.lit.emissiveIntensity = 0.33 + 1.49 * smooth(0.31, 0.88, uniforms.warmth.value);
+    if (roll > 0) {
+      const lamp = loco.localToWorld(new T.Vector3(0, 2, -3.62)),
+        dir = loco.getWorldDirection(new T.Vector3());
+      uniforms.headlight.value.set(lamp.x, lamp.z, -dir.x, -dir.z);
+    }
+    m.lit.emissiveIntensity =
+      (0.33 + 1.49 * smooth(0.31, 0.88, uniforms.warmth.value)) * (1 - 0.83 * smooth(130, 139, h));
     smoke(t);
   };
 }

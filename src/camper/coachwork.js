@@ -99,7 +99,8 @@ function sidePanel(root, m, sign) {
   block(g, m.olive, [-1.759, 1.76, 0.033 * out], [0.023, 0.609, 0.026], 0.005);
   for (const x of [-0.828, 1.896]) {
     block(g, m.dark, [x, 1.358, 0.034 * out], [0.012, 1.52, 0.009]);
-    for (const y of [0.901, 1.323]) block(g, m.steel, [x - 0.02, y, 0.049 * out], [0.103, 0.049, 0.043], 0.011);
+    for (const y of [0.901, 1.323])
+      block(g, m.steel, [x - 0.02, y, 0.049 * out], [0.103, 0.049, 0.043], 0.011);
   }
   for (const z of AXLES) {
     const points = Array.from({ length: 29 }, (_, i) => {
@@ -168,8 +169,6 @@ function nose(root, m) {
   frame(win, m.rubber, [0, 0, 0.066], 1.785, 0.784, 0.135, 0.034, 0.02);
   for (const x of [-0.415, 0.376]) {
     disk(win, m.dark, [x - 0.11, -0.414, 0.101], 0.018, 0.04, [H, 0, 0]);
-    bar(win, m.steel, [x - 0.11, -0.414, 0.115], [x + 0.085, -0.305, 0.111], 0.008);
-    bar(win, m.under, [x - 0.122, -0.34, 0.106], [x + 0.332, -0.264, 0.102], 0.012);
   }
   for (const s of SIDES) {
     const x = 0.656 * s;
@@ -293,7 +292,77 @@ function roof(root, m) {
     disk(root, m.zinc, [i * 0.046, 2.435, -2.095], 0.017, 0.017, [H, 0, 0], 0.017, 10);
 }
 
-export function buildBody(vehicle, m) {
+function windscreen(vehicle, m, u) {
+  const glass = group(group(vehicle, [0, 0, -2.131], [0, Math.PI, 0]), [0, 1.753, 0.059], [-0.194, 0, 0]);
+  const wipers = [-0.415, 0.376].map((x) => {
+    const arm = group(glass, [x - 0.11, -0.414, 0]);
+    bar(arm, m.steel, [0, 0, 0.115], [0.195, 0.109, 0.111], 0.008);
+    bar(arm, m.under, [-0.012, 0.074, 0.106], [0.442, 0.15, 0.102], 0.012);
+    return assemble(arm, 'Windshield wiper', false);
+  });
+  const drops = mesh(
+    glass,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      uniforms: { rain: u.rain, seconds: u.seconds, wet: u.wet },
+      vertexShader: `
+      varying vec2 p;
+      void main(){
+        p=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+      fragmentShader: `
+      varying vec2 p;
+      uniform float rain,seconds,wet;
+      vec3 bead(vec2 pt,float size){
+        vec2 st=pt*size;
+        vec2 i=floor(st);
+        vec3 q=fract(vec3(i.xyx)*vec3(.1031,.1030,.0973));
+        q+=dot(q,q.yzx+33.33);
+        vec3 h=fract((q.xxy+q.yzz)*q.zyx);
+        float age=fract(seconds*(.081+.094*h.z)+h.y);
+        vec2 d=fract(st)-.5-(h.xy-.5)*.546;
+        d.y+=age*age*age*.147;
+        float w=length(d*vec2(1.,.823));
+        float r=.185*sqrt(h.z)*(.53+.47*age);
+        float edge=smoothstep(.0,.046,r-w);
+        return vec3(edge*(.136+.716*smoothstep(-.017,.143,d.y-d.x)),edge*r,edge);
+      }
+      void main(){
+        vec2 d=p-vec2(p.x<-.099?-.525:.266,-.414);
+        float clear=smoothstep(-.04,.018,d.x)*(1.-smoothstep(.444,.49,length(d)));
+        vec3 a=bead(p,33.)+.58*bead(p+1.714,75.);
+        float mist=(.51+.49*rain)*(.38+.62*rain)*(1.-.85*clear);
+        gl_FragColor=vec4(mix(vec3(.112,.155,.184),vec3(.94,.972,1.),a.x),min(1.,a.z)*.564*mist*wet);
+      }`
+    }),
+    new T.PlaneGeometry(1.69, 0.693),
+    [0, 0, 0.009]
+  );
+  return (t) => {
+    const sweep = Math.min(1, u.rain.value * 4);
+    for (const arm of wipers) arm.rotation.z = sweep * 0.588 * (1 - Math.cos(t * 2.514));
+    drops.visible = u.wet.value > 0.02;
+  };
+}
+
+function suspension(m) {
+  const part = new T.Group();
+  disk(part, m.under, [0, -0.116, 0], 0.024, 0.237, null, 0.024, 10);
+  disk(part, m.zinc, [0, -0.177, 0], 0.014, 0.125, null, 0.014, 10);
+  for (const y of [-0.22, -0.01]) disk(part, m.steel, [0, y, 0], 0.072, 0.022, null, 0.076, 12);
+  const coil = Array.from({ length: 53 }, (_, i) => {
+    const a = (TAU * i) / 9;
+    return [0.056 * Math.cos(a), -0.014 - i * 0.00391, 0.056 * Math.sin(a)];
+  });
+  tube(part, m.steel, coil, 0.009, false, 66, 6);
+  return assemble(part, 'Coil and damper', false);
+}
+
+export function buildBody(vehicle, m, u, surfaceHeight) {
+  const wipe = windscreen(vehicle, m, u);
   const body = group(vehicle);
   block(body, m.under, [0, 0.583, 0], [1.51, 0.21, 4.344], 0.034);
   block(body, m.walnut, [0, 0.711, 0], [1.802, 0.079, 4.383], 0.023);
@@ -304,18 +373,32 @@ export function buildBody(vehicle, m) {
   roof(body, m);
   assemble(body, 'Steel camper body • open window frames');
   const prototype = wheel(m);
-  const rolling = [];
+  const spring = suspension(m),
+    contact = new T.Vector3(),
+    rolling = [];
   for (const sign of SIDES)
     for (const z of AXLES) {
       const axis = group(vehicle, [sign * 0.879, WHEEL, z], [0, sign * H, 0]);
       const tire = prototype.clone();
       axis.add(tire);
-      rolling.push({ tire, axis, sign, front: z < 0 });
+      const damper = spring.clone();
+      damper.position.set(sign * 0.678, WHEEL + 0.23, z - 0.1);
+      vehicle.add(damper);
+      rolling.push({ tire, axis, sign, damper, front: z < 0 });
     }
   prototype.position.set(0.018, 1.046, 2.437);
   vehicle.add(prototype);
-  return (meters, steer = 0) => {
-    for (const { tire, axis, sign, front } of rolling) {
+  return (meters, steer = 0, t) => {
+    wipe(t);
+    for (const { tire, axis, sign, damper, front } of rolling) {
+      // Only unsprung parts follow the small bumps. The cabin stays on the smooth road centreline.
+      contact
+        .set(axis.position.x, 0, axis.position.z)
+        .applyQuaternion(vehicle.quaternion)
+        .add(vehicle.position);
+      const travel = T.MathUtils.clamp(surfaceHeight(contact.x, contact.z) - contact.y, -0.054, 0.054);
+      axis.position.y = WHEEL + travel;
+      damper.scale.y = 1 - travel / 0.23;
       tire.rotation.z = (-sign * meters) / WHEEL;
       if (front) axis.rotation.y = sign * H - steer;
     }

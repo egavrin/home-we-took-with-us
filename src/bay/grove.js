@@ -23,7 +23,7 @@ import { willow } from '../world/trees.js';
 
 const vertex = /* glsl */ `
 attribute vec4 pigment;
-uniform float seconds,range,branchRange;
+uniform float windTime,range,branchRange,breeze;
 uniform bool reflection;
 uniform vec3 viewer;
 varying vec3 world,norm;
@@ -54,8 +54,8 @@ void main(){
   tile=uv;fog=range<300.?near:1.;
   if(k>17.5&&!reflection)fog=smoothstep(.375*branchRange,.875*branchRange,d);
   if(k>3.){
-    float breeze=sin(dot(world.xz,vec2(.373,.278))+seconds*.731)+.52*cos(root.x*1.38+seconds*1.21);
-    world.xz+=breeze*vec2(.018,.006)*min(1.43,p.y*1.32);
+    float gust=sin(dot(world.xz,vec2(.373,.278))+windTime*.731)+.52*cos(root.x*1.38+windTime*1.21);
+    world.xz+=gust*breeze*vec2(.018,.006)*min(1.43,p.y*1.32);
   }
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`;
@@ -133,7 +133,34 @@ void main(){
   }else{
     light=.73*light+.27*abs(light);
     c*=.881+.22*wash;
+    if(abs(k-7.)<.1 && d<21.){
+      float detail=1.-smoothstep(4.,21.,d);
+      float veins=sin((tile.y+.193*abs(tile.x))*117.);
+      c*=1.+detail*(.238*(1.-smoothstep(.0,.053,abs(tile.x)))+.071*veins+.29*wash-.045);
+      vec2 bead=vec2(4.14*tile.x,26.8*tile.y);
+      vec2 uv=fract(bead)-.5;
+      float drops=smoothstep(.71,.81,texture2D(noise,floor(bead)*.264).r);
+      glimmer+=detail*wet*drops*(1.-smoothstep(.041,.189,length(uv)))*2.34;
+      glimmer+=pow(max(.0,dot(ray,sunDir)),4.)*.286;
+    }
   }
+  // Keep the evergreen canopy green. Match the distant crowns to the scanned
+  // branches below them, including the pale undersides of spring leaves.
+  bool deciduous=(k>11.5&&k<13.5)||(k>16.5&&k<17.5)||(k>17.5&&tile.x>.6);
+  if(deciduous){
+    float age=texture2D(noise,world.xz*.023+world.y*.014).g;
+    float copper=smoothstep(.238,.81,age*.82+.32*wash);
+    float value=dot(c,vec3(.24,.681,.079))+.024;
+    vec3 fall=mix(vec3(1.39,.31,.098),vec3(2.15,1.22,.228),copper)*value;
+    c=mix(c,fall,season.y*.956);
+    c=mix(c,vec3(.76,.581,.451)*value,season.z*.966);
+    c=mix(c,c*vec3(1.177,1.223,.754)+vec3(.019,.032,.007),season.w);
+  }else if(k>3.5&&k<9.5){
+    c*=mix(vec3(1.),vec3(1.417,.863,.551),season.y);
+    c=mix(c,vec3(.464,.419,.348),season.z*.72);
+  }
+  c*=1.-.213*wet;
+  glimmer+=wet*.63*pow(max(0.,dot(reflect(ray,n),sunDir)),13.);
   float broad=mix(.97,.44,rootShade.r);
   float shadeGrass=k>13.5&&k<17.5?.7:.354;
   float blocked=mix(1.,broad,shadeGrass)*shade;
@@ -145,9 +172,9 @@ void main(){
   result+=c*vec3(.925,.681,.244)*glimmer*(.42+.69*blocked);
   result*=1.-.28*rootShade.g*(k<4.?1.:.34);
   result=mix(result,vec3(dot(result,vec3(.255,.656,.089))),.121);
-  float powder=snow*smoothstep(.418,.868,n.y+.794*(wash-.43))*(k<1.6?.124:.858);
+  float powder=snow*smoothstep(.24,.793,n.y+.794*(wash-.43))*(k<1.6?.146:.983);
   result=mix(result,mix(vec3(.492,.616,.723),vec3(.993,.959,.892),key)*(.909+.214*wash),powder);
-  gl_FragColor=vec4(airlight(result,world),1.);
+  gl_FragColor=vec4(airlight(result,world)+amberPool(world)*(.61+1.97*c.r),1.);
 }`;
 
 // Each strip follows the wood from base to tip. Opposing fans have different camber.
@@ -429,6 +456,11 @@ function batches(scene, u, compact) {
     vp = new T.Matrix4();
   function add(geo, x, y, z, scale, angle, range, mirror = false, shadow = false) {
     if (Math.abs(x - gardenPlot[0]) < 2.64 && Math.hypot(x - gardenPlot[0], z - gardenPlot[2]) < 2.64) return;
+    // The short meadow between the pull-in and the arches is kept clear for the view.
+    if (z > -207.9 && z < -187 && Math.abs(x - 3.43) < 3.1 + (z + 208) * 0.41) {
+      if (range > 145) return;
+      if (range > 40 && typeof scale === 'number') scale *= 0.33;
+    }
     if (range > 63 && nearHerd(x, z, 6.6)) return;
     let batch = layers.get(geo);
     if (!batch) {
@@ -525,7 +557,30 @@ function shade(bank, x, z, w, factor, component) {
 export function grove(scene, map, u, sites, compact) {
   const r = randomStream(9184437),
     bank = u.contact.value;
-  const { add, finish } = batches(scene, u, compact);
+  const { add: plantAt, finish } = batches(scene, u, compact);
+  const depot = map.yard.point(0, 0, -10);
+  const platform = map.paths.train.at(map.yard.station);
+  // Railway verge scatter must also respect the platform and the inspection pit.
+  function add(shape, x, y, z, ...options) {
+    if (Math.abs(x - 290.04) < 1.674 && Math.abs(z - 53.47) < 1.698) return;
+    if (Math.abs(x + 137.46) < 2.78 && Math.abs(z - 171.92) < 1.86) return;
+    if (Math.abs(x + 209.55) < 5.19 && Math.abs(z + 35.65) < 5.31) return;
+    if (Math.hypot(x - map.yard.terrace.x, z - map.yard.terrace.z) < 13.7) return;
+    if (Math.hypot(x - map.yard.commons.x, z - map.yard.commons.z) < 8.704) return;
+    if (Math.abs(x - depot.x) < 46) {
+      if (
+        Math.hypot(x - depot.x, z - depot.z) < 12.23 ||
+        Math.hypot(x - map.yard.car.x, z - map.yard.car.z) < 4.836
+      )
+        return;
+      const a = map.yard.yaw,
+        dx = x - platform.x,
+        dz = z - platform.z;
+      const across = dx * Math.cos(a) - dz * Math.sin(a);
+      if (across < -0.79 && across > -11 && Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) < 16.8) return;
+    }
+    plantAt(shape, x, y, z, ...options);
+  }
   const species = Array.from({ length: 5 }, (_, k) => tree(r, k, compact));
   const ferns = fern(r, compact),
     heather = shrub(r, 7),
@@ -748,6 +803,47 @@ export function grove(scene, map, u, sites, compact) {
       }
     }
   }
+  // A low wet meadow lets the arches clear the blades even from a dog's eye level.
+  const shoreGrass = randomStream(3035);
+  for (let i = 0; i < (compact ? 570 : 1380); i++) {
+    const x = 3.46 + (shoreGrass() - 0.5) * 7.65,
+      z = -207.17 + shoreGrass() * 4.1;
+    const h = map.height(x, z);
+    if (h < 0.2) continue;
+    const side = smooth(0.82, 3.8, Math.abs(x - 3.3));
+    const s = 0.4 + 0.234 * shoreGrass() + 0.41 * side;
+    add(i % 4 === 0 ? tuft : blades, x, h + 0.037, z, s, shoreGrass() * tau, compact ? 20 : 37);
+    if (i % 18 === 0) add(flowers, x, h - 0.02, z, 0.43 + s * 0.4, shoreGrass() * tau, compact ? 22 : 47);
+  }
+  // The spring flower grows on the grassy shoulder of the forest pull-in.
+  const sprigs = randomStream(8981370);
+  for (let i = 0; i < 462; i++) {
+    const theta = i * 2.39996,
+      d = 0.193 + Math.sqrt(sprigs()) * 1.682;
+    const x = -137.436 + d * Math.cos(theta),
+      z = 172.547 + d * Math.sin(theta);
+    const h = map.height(x, z);
+    if (clear(x, z) < -0.744 || h < 8.407 || h > 8.793) continue;
+    const size = 0.155 + 0.219 * sprigs() + d * 0.0607;
+    plantAt(blades, x, h - 0.019, z, size, sprigs() * tau, compact ? 16 : 31);
+    if (i % 13 === 0 && d > 0.45)
+      plantAt(flowers, x, h - 0.037, z, size * 0.705, sprigs() * tau, compact ? 17 : 33);
+  }
+  // A soft edge outside the blankets. Leave the centre of the lawn trampled.
+  const lawn = randomStream(65427);
+  for (let i = 0; i < (compact ? 840 : 1880); i++) {
+    const theta = i * 2.39996,
+      d = Math.sqrt(lawn()) * 5.61;
+    const x = -209.55 + Math.cos(theta) * d * 0.91,
+      z = -35.63 + Math.sin(theta) * d * 1.1;
+    if (x < -212.907) continue;
+    const h = map.height(x, z);
+    const edge = smooth(3.627, 5.241, d);
+    const size = 0.075 + 0.338 * edge + 0.177 * lawn();
+    plantAt(blades, x, h - 0.019, z, size, lawn() * tau, compact ? 21 : 44);
+    if (i % 11 === 0 && d > 4.531)
+      plantAt(flowers, x, h - 0.057, z, size * 0.765, lawn() * tau, compact ? 24 : 49);
+  }
   // Break the cliff into projecting beds and let the wet crevices collect plants.
   for (let i = 0; i < 172; i++) {
     const t = 0.015 + 0.916 * r(),
@@ -804,10 +900,10 @@ export function grove(scene, map, u, sites, compact) {
   }
   // Pendulous willows mark the river reach on both sides of the channel.
   const reeds = randomStream(93184);
-  const trees = [willow(reeds, true), willow(reeds, true)];
+  const trees = [willow(reeds), willow(reeds)];
   for (const tree of trees) {
     const dye = tree.attributes.pigment;
-    for (let i = 0; i < dye.count; ++i) if (dye.getW(i) !== 1) dye.setW(i, 6);
+    for (let i = 0; i < dye.count; ++i) if (dye.getW(i) !== 1 && dye.getW(i) !== 7) dye.setW(i, 6);
   }
   for (const [i, a] of [-0.388, -0.241, -0.132, -0.055, 0.111, 0.187, 0.333, 0.418, 0.52, 0.674].entries()) {
     const tree = trees[i % 2];
@@ -865,6 +961,45 @@ export function grove(scene, map, u, sites, compact) {
       add(i % 4 ? blades : golden, q, map.height(q, w) - 0.011, w, scale, a, compact ? 22 : 47);
       if (i % 24 === 0) add(flowers, q, map.height(q, w), w, scale * 1.27, a, compact ? 22 : 47);
     }
+  }
+  // Fringes of the cutting, beyond the foot gates. Keep both tracks clear.
+  const rail = map.paths.train;
+  for (const s of [370, 421]) {
+    for (let i = 0; i < (compact ? 890 : 1696); i++) {
+      const along = s + 31 * (r() - 0.53),
+        outside = s === 370 && i % 3 === 0;
+      const footway = s === 370 && Math.abs(along - s) < 1.17;
+      if (footway) continue;
+      const p = rail.at(along),
+        f = rail
+          .at(along + 0.1)
+          .sub(p)
+          .normalize();
+      const depth = outside ? 3.21 + 2.52 * r() : 3.23 + 7.61 * r() ** 1.31;
+      const d = outside ? depth : -depth;
+      const x = p.x + d * f.z,
+        z = p.z - d * f.x,
+        y = map.height(x, z);
+      const size = 0.577 + 0.63 * r() + 0.276 * Math.sin(along);
+      const a = i * 2.3999;
+      if (!outside && i % 33 === 0 && depth > 6.1 && Math.abs(along - s) > 2) {
+        if (i % 99 === 0) plant(i % 2 ? 2 : 4, x, z, y - 0.47, 0.334 + 0.237 * r());
+        else boulder(x, z, y - 0.248, 0.57 + r() * 1.777);
+      } else if (!outside && depth > 4.5 && i % 13 === 0)
+        add(heather, x, y - 0.171, z, size * 1.28, a, 89, true);
+      else if (i % 9 === 0) add(ferns, x, y - 0.126, z, size * 0.769, a, 42);
+      else if (i % 11 === 0) add(flowers, x, y - 0.053, z, size * 0.827, a, 39);
+      else add(i % 4 ? blades : golden, x, y - 0.055, z, size, a, 46);
+    }
+  }
+  for (let i = 0; i < 164; i++) {
+    const a = 2.4 * i,
+      d = 0.457 + 1.38 * r(),
+      x = 289.741 + d * Math.sin(a),
+      z = 53.51 + d * Math.cos(a);
+    const m = i % 13 === 0 ? flowers : blades;
+    const size = 0.146 + 0.63 * smooth(0.28, 1.67, Math.abs(z - 53.51)) * r();
+    plantAt(m, x, map.height(x, z) - 0.028, z, size, a, 26);
   }
   return finish();
 }

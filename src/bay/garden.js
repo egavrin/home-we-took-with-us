@@ -122,7 +122,6 @@ export function garden(root, map, m, camper) {
     trim: 0xefad4b,
     scale: 0.947
   });
-  gran.root.position.set(0.451, 0, -0.108);
   const visitors = [rabbit(plot, false), rabbit(plot, true)];
   const driver = person(camper, {
     name: 'Camper driver',
@@ -149,6 +148,7 @@ export function garden(root, map, m, camper) {
       left: [-0.234, 0.403, 0.395],
       right: [0.192, 0.396, 0.394]
     });
+    gran.root.position.set(0.451, 0, -0.108);
     gran.root.rotation.y =
       -0.99 + 1.178 * smooth(-4.33, 1.56, t) + 0.53 * smooth(1.05, 4.7, t) - 1.708 * smooth(7.46, 12.71, t);
     gran.pose(time, {
@@ -188,5 +188,5 @@ export function garden(root, map, m, camper) {
       pose(time + 0.438 * i, bounce, sin(beat), listen, nibble);
     });
   }
-  return { plot, update };
+  return { plot, gran, treat, update };
 }

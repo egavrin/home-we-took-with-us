@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three.module.min.js';
 import { group, assemble, bar, oval, surface, paint, TAU, HALF_PI as H } from '../camper/workshop.js';
 import { person } from './figures.js';
+import { rigSails, trimSails } from './mending.js';
 import { sailing } from '../world/alpine.js';
 import { randomStream, smooth } from '../routes.js';
 import { breathing } from './map.js';
@@ -23,6 +24,7 @@ function cruiser(parent, m, size) {
     bar(boat, m.iron, [0.41, 12.74, 0], [-0.226, 0.774, s * 1.16], 0.012);
   }
   assemble(rig, 'Sloop with stays and rails', false);
+  rig.userData.sheets = rigSails(rig, m, size > 0.8);
   const sailor = person(rig, {
     name: 'Sailing crew',
     hat: 'rain',
@@ -180,7 +182,7 @@ function migration(parent, r) {
 }
 
 // Fine, wind-carried droplets above the actual blowhole.
-function breath(root, u, whale, r) {
+function breath(root, u, { whale, calf }, r) {
   const geo = new T.BufferGeometry(),
     positions = [];
   for (let i = 0; i < 1060; i++) {
@@ -206,14 +208,14 @@ function breath(root, u, whale, r) {
         p.y+=4.375*(1.-pow(1.-life,2.14))*(.83+.197*position.y);
         vec4 v=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*v;
-        gl_PointSize=clamp(187.*(.42+life)/max(.3,-v.z),1.2,32.);
+        gl_PointSize=clamp((338.+78.*projectionMatrix[1][1])*(.628+life)/max(.3,-v.z),2.,54.);
         mist=surfacing.w*(1.-life)*smoothstep(.0,.036,life);
       }`,
       fragmentShader: `
       varying float mist;
       void main(){
         float edge=1.-smoothstep(.03,.5,length(gl_PointCoord-.5));
-        gl_FragColor=vec4(.882,.928,.97,.182*mist*edge*edge);
+        gl_FragColor=vec4(.922,.962,.987,.247*mist*edge*edge);
       }`
     })
   );
@@ -234,9 +236,26 @@ function breath(root, u, whale, r) {
       smooth(0.832, 0.998, height) * smooth(-0.212, -0.069, pulse) * (1 - smooth(0.008, 0.165, pulse));
     puff.visible = strength > 0.001;
     u.surfacing.value.set(whale.position.x, whale.position.z, height, strength);
-    for (const part of whale.children) {
-      if (above) part.layers.enable(0);
-      else part.layers.disable(0);
+    const young = breathing(t - 3.68);
+    calf.position
+      .set(6.27 + 0.63 * Math.sin(t * 0.289), 0, 1.92 + 1.14 * Math.sin(0.124 * t))
+      .applyQuaternion(whale.quaternion)
+      .add(whale.position);
+    calf.position.y = -7.42 + 7.044 * young * young + 0.178 * Math.cos(t * 0.249);
+    calf.rotation.copy(whale.rotation);
+    calf.rotation.z = 0.188 * Math.sin((t - 1.44) * 0.613);
+    calf.rotation.y += 0.133 * Math.sin(t * 0.289);
+    u.calf.value.set(calf.position.x, calf.position.z, young * young, 0);
+    u.whaleHeading.value.set(Math.sin(whale.rotation.y), Math.cos(whale.rotation.y));
+    for (const body of [whale, calf]) {
+      const near = body.position.y > -6.31;
+      u.podVisible.value ||= near;
+      for (const part of body.children) {
+        if (body.position.y > -2.73) part.layers.enable(0);
+        else part.layers.disable(0);
+        if (near) part.layers.enable(4);
+        else part.layers.disable(4);
+      }
     }
   };
 }
@@ -257,11 +276,11 @@ function lightSweep(root, u, map) {
       fragmentShader: `
       varying vec3 world,norm;
       varying vec2 st;
-      uniform float warmth,night;
+      uniform float warmth,night,haze;
       void main(){
         float rim=abs(dot(normalize(world-cameraPosition),normalize(norm)));
         float shaft=smoothstep(.38,.873,warmth)*smoothstep(.015,.462,rim)*pow(st.y,2.686);
-        gl_FragColor=vec4(1.,.839,.504,(.114+.021*night)*shaft);
+        gl_FragColor=vec4(1.,.839,.504,(.114+.021*night+.297*haze)*shaft);
       }`
     })
   );
@@ -319,7 +338,7 @@ export function wonders(scene, map, u, port, wildlife, compact) {
     cutter = cruiser(root, port.materials, 0.681);
   const flock = migration(root, r),
     lamp = lightSweep(root, u, map);
-  const whale = breath(root, u, wildlife.whale, r);
+  const whale = breath(root, u, wildlife, r);
   starSeeds(root, u, r, compact);
   root.traverse((o) => {
     if (o.isMesh) {
@@ -341,12 +360,15 @@ export function wonders(scene, map, u, port, wildlife, compact) {
     cutter,
     flock: flock.flock,
     formation: flock.formation,
-    update(t) {
+    update(t, tideTime) {
       lamp(t);
       flock.update(t, map);
-      whale(t);
-      position(sloop, t * 0.0245 - 0.271, t);
-      position(cutter, t * 0.0245 - 1.12 - 0.239 * Math.cos(t * 0.026), t + 41);
+      whale(tideTime);
+      const day = map.day(t);
+      trimSails(sloop, u, day, t);
+      trimSails(cutter, u, day, t);
+      position(sloop, u.windTime.value * 0.0245 - 0.271, t);
+      position(cutter, u.windTime.value * 0.0245 - 1.12 - 0.239 * Math.cos(u.windTime.value * 0.026), t + 41);
     }
   };
 }

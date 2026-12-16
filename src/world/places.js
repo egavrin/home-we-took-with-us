@@ -22,7 +22,7 @@ const fragmentShader =
   /* glsl */ `
 uniform vec3 tint;
 uniform sampler2D oak,bark,gneiss,hay;
-uniform float barkAmount;
+uniform float barkAmount, snow, wet;
 uniform sampler2D masonry,siding,slates;
 varying vec3 world,norm;
 varying vec2 st;
@@ -103,6 +103,12 @@ void main(){
       float pane=1.-.33*length(2.*st-1.);
       col=mix(sky,lamplight,lit)*(.656+.477*pane);
       col*=1.+vec3(.86,.43,.042)*night;
+    }
+    if(barkAmount<5.5||barkAmount>6.5){
+      float top=smoothstep(.282,.734,normalize(norm).y+.21*(grain-.5));
+      float sheen=pow(max(0.,dot(reflect(normalize(world-cameraPosition),n),sunDir)),21.);
+      col=col*(1.-.213*wet)+vec3(.31,.259,.183)*wet*top*sheen;
+      col=mix(col,mix(vec3(.559,.647,.76),vec3(.996,.951,.887),cover*lit)*(.854+.265*grain),snow*top);
     }
     gl_FragColor=vec4(airlight(col,world),1.);
 }`;

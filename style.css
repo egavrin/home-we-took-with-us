@@ -620,10 +620,16 @@ body.listening.quiet #controls:not(:focus-within):not(:hover) {
 }
 h1 {top: 14.4%; font-size:min(3.96vw, 6.96dvh)}
 .routes {top:31.7%; height:62.6%;}
-.routes [data-route=emerald] {white-space:normal;line-height:1.13;text-wrap:balance;}
+.routes [data-route=emerald], #novellas button {white-space:normal;line-height:1.15;text-wrap:balance;}
 .routes [data-route=world] {border-color:#ffdb91;}
 .routes [data-route=world] i {background:#f9dcadc9;color:#152e3d;border:0}
 .routes [data-route=world] i svg {width:75%;height:75%;stroke-width:1.84}
+[data-route="rain"]::before {background-image:url("assets/selector/rain.webp")}
+[data-route="wings"]::before {background-image:url("assets/selector/wings.webp")}
+[data-route="apples"]::before {background-image:url("assets/selector/apples.webp")}
+[data-route="depot"]::before {background-image:url("assets/selector/depot.webp")}
+[data-route="cinema"]::before {background-image:url("assets/selector/cinema.webp")}
+[data-route="paint"]::before {background-image:url("assets/selector/paint.webp")}
 [data-route="world"]::before {background-image:url("assets/selector/world.webp")}
 [data-route="balloon"]::before {background-image:url("assets/selector/balloon.webp")}
 [data-route="dive"]::before {background-image:url("assets/selector/dive.webp")}
@@ -649,8 +655,8 @@ body.listening #seats {display:none;}
   #pages button[aria-pressed=false]:hover, #seats button[aria-pressed=false]:hover {background:#ffffff1a;}
 }
 @media (max-aspect-ratio:1/1) {
-  #pages {top:19.2%;font-size:clamp(12px,3.2vw,20px)}
-  #pages button {padding:.74em 1.24em;}
+  #pages {top:19.2%;font-size:min(3.35vw,20px)}
+  #pages button {padding:.75em .83em;}
   h1 {top:12%; font-size:min(6.6vw,4.7dvh)}
   .routes {top:24.7%;height:71.1%;}
   .routes [data-route=emerald] {font-size:min(3.65vw,2.7dvh)}
@@ -674,6 +680,11 @@ body.listening #seats {display:none;}
 }
 @media (prefers-reduced-motion: reduce) {#seats {transition:none}}
 
+#novellas [data-route="rain"]::before {background-position:25% 38%}
+#novellas [data-route="wings"]::before {background-position:38% 52%}
+#novellas [data-route="cinema"]::before {background-position:55% 41%}
+#novellas [data-route="apples"]::before {background-position:50% 42%}
+#novellas [data-route="paint"]::before {background-position:42% 52%}
 #bay [data-route="balloon"]::before {background-position:50% 0}
 #bay [data-route="world"]::before {background-position:50% 29%}
 #bay [data-route="dive"]::before {background-position:50% 23%}

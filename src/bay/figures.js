@@ -359,22 +359,24 @@ export function person(parent, style) {
         6
       );
   }
-  const scarf = hat === 'guard' ? 0xc8361c : trim;
-  const collar = ring(body, scarf, [0, 0.538, 0], 0.115, 0.039, [H + 0.153, 0, 0], 16);
-  collar.scale.x = 1.173;
-  tube(
-    body,
-    scarf,
-    [
-      [0.065, 0.522, 0.113],
-      [0.068, 0.443, 0.161],
-      [0.102, 0.368, 0.143],
-      [0.076, 0.26, 0.159]
-    ],
-    0.039,
-    false,
-    10
-  );
+  if (!style.noScarf) {
+    const scarf = hat === 'guard' ? 0xc8361c : trim;
+    const collar = ring(body, scarf, [0, 0.538, 0], 0.115, 0.039, [H + 0.153, 0, 0], 16);
+    collar.scale.x = 1.173;
+    tube(
+      body,
+      scarf,
+      [
+        [0.065, 0.522, 0.113],
+        [0.068, 0.443, 0.161],
+        [0.102, 0.368, 0.143],
+        [0.076, 0.26, 0.159]
+      ],
+      0.039,
+      false,
+      10
+    );
+  }
   if (hat === 'guard' || hat === 'rain') {
     const badge = joint(body, -0.114, 0.36, 0.125);
     badge.rotation.y = -0.34;
@@ -404,6 +406,7 @@ export function person(parent, style) {
       stride = 0,
       walk = 0,
       wave = 0,
+      sit = 0,
       crouch = 0,
       lean = 0,
       turn = 0,
@@ -414,7 +417,11 @@ export function person(parent, style) {
   ) {
     const breath = 0.005 * sin(2.5 * t + phase);
     const bob = 0.024 * walk * Math.cos(stride * 2);
-    body.position.set(0.028 * walk * cos(stride), 0.85 - 0.347 * crouch + breath + bob, 0.042 * crouch);
+    body.position.set(
+      0.028 * walk * cos(stride),
+      0.85 - 0.347 * crouch - 0.476 * sit + breath + bob,
+      0.042 * crouch
+    );
     body.rotation.set(
       lean + 0.247 * crouch + 0.062 * walk,
       0.074 * walk * sin(stride),
@@ -439,7 +446,11 @@ export function person(parent, style) {
       hand.rotation.x = -0.45 * wave;
       if (style.seated) foot.position.set(0.135 * s, 0.297, 0.468);
       else foot.position.set(0.124 * s, 0.124 * swing, -0.295 * step - 0.011 + 0.223 * crouch * s);
-      foot.rotation.x = 0.214 * swing;
+      if (sit) {
+        foot.position.x += s * 0.067 * sit;
+        foot.position.z += 0.492 * sit;
+      }
+      foot.rotation.x = 0.214 * swing + 0.27 * sit;
       const socket = body.position.clone().add(V(0.102 * s, -0.008, 0));
       bend(thigh, shin, socket, foot.position.clone().add(V(0, 0.097, 0)), 0.392, V(s * 0.26, 0, 1));
     }

@@ -68,15 +68,6 @@ export function sailing(parent, m) {
   bar(boat, m.oak, [0.41, 1.78, 0], [-4.17, 1.872, 0], 0.069);
   for (const sign of [-1, 1]) {
     const peak = sign === 1 ? 10.37 : 12.61;
-    const spread = sign === 1 ? 3.94 : 4.54;
-    surface(boat, m.canvas, 13, 16, (u, v) => {
-      const s = 1 - v;
-      return [
-        0.41 + sign * (0.09 + u * spread * s),
-        v * peak + s * (1.911 + 0.26 * u),
-        (0.043 + 0.82 * Math.sin(Math.PI * u)) * s
-      ];
-    });
     bar(boat, m.dark, [0.41, peak, 0], [4.67 * sign, 0.89, 0], 0.022);
   }
   surface(boat, m.poppy, 5, 1, (u, v) => [

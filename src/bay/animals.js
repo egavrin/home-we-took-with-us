@@ -1,5 +1,5 @@
 import { smooth } from '../routes.js';
-import { group, oval, bar, tube, disk, surface, ring, HALF_PI as H, TAU } from '../camper/workshop.js';
+import { group, oval, bar, tube, disk, surface, ring, V, HALF_PI as H, TAU } from '../camper/workshop.js';
 import { joint, bind } from './figures.js';
 
 const { sin, cos, max, pow } = Math;
@@ -104,6 +104,7 @@ function face(head, dog, ewe) {
     }
     oval(head, 0x774043, [0, -0.023, 0.166], [0.023, 0.017, 0.013], null, 9);
   }
+  const eyes = joint(head, 0, 0.013, 0);
   for (const s of sides) {
     const x = ewe ? 0.113 : 0.078,
       z = ewe ? 0.087 : 0.119;
@@ -112,10 +113,10 @@ function face(head, dog, ewe) {
       oval(head, 0xae7248, [s * 0.077, 0.051, 0.103], [0.032, 0.014, 0.024], [0, s * 0.341, s * -0.17], 9);
     }
     if (ewe) oval(head, white, [s * 0.116, 0.027, 0.063], [0.032, 0.046, 0.054], null, 9);
-    oval(head, ink, [s * x, 0.013, z], [0.022, 0.023, 0.019], null, 11);
-    oval(head, 0xfffcdb, [s * x + 0.002, 0.021, z + 0.017], [0.005, 0.005, 0.004], null, 6);
+    oval(eyes, ink, [s * x, 0, z], [0.022, 0.023, 0.019], null, 11);
+    oval(eyes, 0xfffcdb, [s * x + 0.002, 0.008, z + 0.017], [0.005, 0.005, 0.004], null, 6);
   }
-  return ears(head, dog, ewe);
+  return { pinnae: ears(head, dog, ewe), eyes };
 }
 
 function fleece(chest) {
@@ -149,7 +150,22 @@ function coat(chest, dog) {
   oval(chest, dog ? white : 0xffcb85, [0, -0.086, 0.034], [0.132, 0.12, 0.281], null, 12);
   oval(chest, dog ? black : rust, [0, 0.011, -0.251], [0.149, 0.171, 0.194], null, 12);
   const breast = group(chest, [0, 0.038, 0.208], [-0.31, 0, 0]);
-  bib(breast, white);
+  if (dog) bib(breast, white);
+  else {
+    oval(breast, white, [0, -0.013, 0.019], [0.154, 0.18, 0.144], null, 18);
+    for (const s of sides)
+      for (let i = 0; i < 4; i++) {
+        const a = i * 0.43;
+        oval(
+          breast,
+          i === 3 ? 0xffdda8 : white,
+          [s * 0.093 * sin(a), -0.061, 0.084 * cos(a)],
+          [0.061, 0.134, 0.057],
+          [0.27, -a * s, 0.18 * s],
+          9
+        );
+      }
+  }
   if (dog) {
     for (const s of sides) {
       for (let i = 0; i < 5; i++) {
@@ -198,7 +214,7 @@ export function animal(parent, type) {
     disk(neck, 0xcc8e2d, [0, -0.144, 0.171], 0.039, 0.074, null, 0.065, 11);
     oval(neck, 0x76511d, [0, -0.193, 0.171], [0.017, 0.023, 0.017], null, 7);
   } else coat(chest, dog);
-  const pinnae = face(head, dog, sheep);
+  const { pinnae, eyes } = face(head, dog, sheep);
   const tail = joint(chest, 0, 0.068, sheep ? -0.477 : -0.375);
   if (sheep) oval(tail, wool, [0, -0.073, -0.034], [0.062, 0.122, 0.069], [0.44, 0, 0], 10);
   else if (dog) {
@@ -243,21 +259,44 @@ export function animal(parent, type) {
   root.scale.setScalar(cat ? 0.536 : lamb ? 0.644 : dog ? 0.933 : 1.04);
   function pose(
     t,
-    { stride = 0, period = 0, walk = 0, nod = 0, turn = 0, crouch = 0, wag = 0, hop = 0 } = {}
+    {
+      stride = 0,
+      period = 0,
+      walk = 0,
+      nod = 0,
+      turn = 0,
+      crouch = 0,
+      wag = 0,
+      hop = 0,
+      lap = 0,
+      tilt = 0,
+      rest = 0,
+      sit = 0
+    } = {}
   ) {
+    eyes.scale.y = 1 - 0.94 * max(rest, pow(max(0, cos(1.352 * t + root.scale.y * 13)), 328));
     const bounce = 0.021 * walk * cos(2 * stride);
-    chest.position.y = 0.458 + bounce - 0.126 * crouch + hop + 0.004 * sin(3 * t);
-    chest.rotation.x = 0.021 * walk * sin(stride * 2) + crouch * 0.156;
+    const asleep = cat ? smooth(0.14, 0.94, rest) * crouch : 0;
+    chest.position.y =
+      0.458 + bounce - 0.133 * asleep - 0.126 * crouch - 0.096 * sit + hop + 0.004 * sin(3 * t);
+    chest.rotation.x = 0.021 * walk * sin(stride * 2) + crouch * 0.156 - 0.694 * sit;
     const graze = sheep ? smooth(0.517, 1.205, nod) : 0;
+    if (cat) neck.position.set(0, 0.113 - 0.018 * asleep, 0.261 - 0.051 * asleep);
+    if (dog) neck.position.set(0, 0.113 - 0.205 * lap, 0.261 + 0.102 * lap);
     if (sheep) neck.position.set(0, 0.113 - 0.245 * graze, 0.383 + 0.187 * graze);
-    neck.rotation.x = nod * 0.721 - 0.18 + 0.049 * cos(1.9 * t) + crouch * 0.34 + 0.201 * graze;
+    neck.rotation.x = nod * 0.721 - 0.18 + 0.049 * cos(1.9 * t) + crouch * 0.34 + 0.201 * graze + 0.416 * sit;
     neck.rotation.y = turn * 0.544;
-    head.rotation.set(0.412 * nod + 0.111 + 0.02 * sin(2 * t), turn * 0.47, 0.065 * sin(1.861 * t));
+    head.rotation.set(0.412 * nod + 0.111 + 0.02 * sin(2 * t), turn * 0.47, tilt + 0.065 * sin(1.861 * t));
     tail.rotation.set(
       (sheep ? 0.02 : -0.128) + 0.359 * wag + 0.047 * cos(t * 3),
       (0.19 + 0.593 * wag) * sin(t * (sheep ? 2.16 : 6.472)),
-      cat ? 0.376 * sin(2.15 * t) : 0.013
+      cat ? 0.376 * sin(2.15 * t) + 0.687 * crouch : 0.013
     );
+    if (asleep) {
+      tail.rotation.x += (0.168 - tail.rotation.x) * asleep;
+      tail.rotation.y += (1.248 - tail.rotation.y) * asleep;
+      tail.rotation.z += (1.86 - tail.rotation.z) * asleep;
+    }
     pinnae.forEach((ear, i) => {
       ear.rotation.x = (i ? 0.069 : -0.04) + 0.125 * sin(3.04 * t + i) + 0.276 * walk * sin(2 * stride);
       if (!sheep) ear.rotation.z = (i ? -1 : 1) * (0.148 + 0.142 * cos(2.03 * t));
@@ -270,7 +309,7 @@ export function animal(parent, type) {
       const lift = 0.103 * walk * 4 * flight * (1 - flight);
       const step = ((0.2185 - phase + flight) * walk * period) / root.scale.y;
       // Let the shoulders follow the stride and solve the elbow and hock to the paw.
-      const z = 0.011 + 0.732 * step;
+      const z = 0.011 + 0.732 * step + 0.077 * asleep + sit * (front > 0 ? 0.152 : 0.147);
       const height = chest.position.y - sin(chest.rotation.x) * hip - 0.042 - lift - hop;
       const drop = Math.min(height, Math.sqrt(max(0.04, 0.416 ** 2 - z * z)));
       thigh.position.set(thigh.position.x, drop - height, hip + 0.268 * step);
@@ -661,9 +700,10 @@ export function swan(parent, chick) {
   if (chick) root.scale.setScalar(0.412);
   return {
     root,
-    update(t) {
+    bill: () => head.localToWorld(V(0, -0.119, 0.247)),
+    update(t, dip = 0) {
       const preen = smooth(0.324, 0.873, sin(0.334 * t));
-      neck.rotation.x = 0.116 + 0.19 * preen + 0.048 * sin(1.41 * t);
+      neck.rotation.x = 1.503 * dip + 0.116 + 0.19 * preen + 0.048 * sin(1.41 * t);
       head.rotation.set(0.053 + 0.125 * sin(2.42 * t), 0.191 * sin(t) - 1.12 * preen, 0.101 * sin(1.018 * t));
     }
   };

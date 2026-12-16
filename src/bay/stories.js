@@ -77,7 +77,7 @@ export function stories(scene, map, port, fleet, maps, wakes, waterLevel) {
       'varying vec2 p; void main(){gl_FragColor=vec4(.054,.028,.011,.59*pow(max(0.,1.-dot(p,p)),2.));}'
   });
   const ellipse = new T.PlaneGeometry(1, 1);
-  for (const stage of [root, ...Object.values(fleet.subject)])
+  function register(stage, reflect = true) {
     stage.traverse((o) => {
       if (o.isSkinnedMesh) {
         o.material.map = maps.knit;
@@ -99,8 +99,11 @@ export function stories(scene, map, port, fleet, maps, wakes, waterLevel) {
         }
         o.parent.add(contact);
       }
-      if (stage === root && (o.isMesh || o.isLight)) o.layers.enable(1);
+      if (reflect && (o.isMesh || o.isLight)) o.layers.enable(1);
     });
+  }
+  register(root);
+  for (const cabin of Object.values(fleet.subject)) register(cabin, false);
   const point = V(0, 0, 0),
     cone = new T.Frustum(),
     matrix = new T.Matrix4(),
@@ -109,7 +112,10 @@ export function stories(scene, map, port, fleet, maps, wakes, waterLevel) {
     cone.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const actor of players) {
       actor.getWorldPosition(point);
-      actor.visible = point.distanceToSquared(camera.position) < 95 * 95 && cone.intersectsSphere(bounds);
+      actor.visible =
+        !actor.userData.offDuty &&
+        point.distanceToSquared(camera.position) < 95 * 95 &&
+        cone.intersectsSphere(bounds);
     }
   }
   function frame(take, time, place) {
@@ -148,7 +154,8 @@ export function stories(scene, map, port, fleet, maps, wakes, waterLevel) {
           39.51 + 5.68 * k
         );
       case 'swans': {
-        const mid = family[0].root.position.clone().lerp(family[3].root.position, 0.389);
+        const mid = family[0].root.position.clone();
+        if (!family[3].root.userData.offDuty) mid.lerp(family[3].root.position, 0.389);
         mid.y = 0;
         return view(
           mid.clone().add(V(-1.6 + 3 * k, 1.02 + 0.59 * k, -4.78 - 2 * k)),
@@ -450,9 +457,13 @@ export function stories(scene, map, port, fleet, maps, wakes, waterLevel) {
   }
   return {
     focus,
+    register,
+    shade,
     mail,
     herds,
     hill,
+    patch,
+    family,
     lights,
     view,
     frame,
@@ -460,8 +471,9 @@ export function stories(scene, map, port, fleet, maps, wakes, waterLevel) {
       const calendar = map.localTime(time),
         t = calendar % DAY,
         day = Math.floor(calendar / DAY);
-      const color = ribbons[day % ribbons.length];
-      mail.update(t, time, t > 376 ? ribbons[(day + 1) % ribbons.length] : color);
+      const visit = map.day(calendar);
+      const color = ribbons[visit % ribbons.length];
+      mail.update(t, time, t > 376 ? ribbons[(visit + 1) % ribbons.length] : color);
       const delay = map.farmDelay(day) * smooth(8, 36, t) * (1 - smooth(88, 126, t));
       hill.update(t - delay, time, color);
       lights.update(t, time, color);
