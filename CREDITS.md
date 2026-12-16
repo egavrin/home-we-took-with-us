@@ -76,6 +76,22 @@ The following sources also use [Poly Haven's CC0 license](https://polyhaven.com/
 | shale | [Rock Face 04](https://polyhaven.com/a/rock_face_04) | Dimitrios Savva |
 | tideline | [Coast Sand 02](https://polyhaven.com/a/coast_sand_02) | Rob Tuytel |
 
+### Shoreline models and materials
+
+The meshes in `assets/materials/banks.bin` and their shared atlas `banks.webp` use the following [Poly Haven](https://polyhaven.com/models/nature) assets under [CC0 1.0](https://polyhaven.com/license). Ten selected meshes were reduced in Blender from 180,148 to 9,643 triangles in total. The renderer reuses them at different scales and orientations.
+
+| Source | Contributors | In the scene |
+| --- | --- | --- |
+| [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) | Kless Gyzen | Four rock shapes on islands, beaches and slopes |
+| [Fern 02](https://polyhaven.com/a/fern_02) | Rob Tuytel and Rico Cilliers | Two ferns under the trees and beside the tracks |
+| [Tree Stump 01](https://polyhaven.com/a/tree_stump_01) | Rob Tuytel | The squirrel’s perch and woodland stumps |
+| [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk) | Rob Tuytel | Fallen wood on gentle slopes |
+| [Grass Medium 02](https://polyhaven.com/a/grass_medium_02) | Rico Cilliers | Grass along the verge |
+| [Shrub Sorrel 01](https://polyhaven.com/a/shrub_sorrel_01) | Rico Cilliers | The low cover at the forest stop |
+| [Dry River Pebbles](https://polyhaven.com/a/dry_river_pebbles) | Amal Kumar | The combined light and normal map in `shingle.webp`, above and below the waterline |
+
+[CDMX Eagle](https://github.com/nim442/cdmx-eagle) informed the lighting study across the islands. [Sierra Water](https://patch.gg/rehan/sierra-water) informed the study of reflections, clear water over stones and the shape of the wake. Both served as visual and technical references. The shader code here is original.
+
 ## Alpine elevation
 
 The lake uses a resampled, rotated and vertically scaled part of the Bernese Alps. The route and shore are fictional. The mesh contains modified data from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), Skadi tiles [N46E007](https://elevation-tiles-prod.s3.amazonaws.com/skadi/N46/N46E007.hgt.gz) and [N46E008](https://elevation-tiles-prod.s3.amazonaws.com/skadi/N46/N46E008.hgt.gz). See the [provider terms and attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md#digital-terrain-model-over-europe-eu-dem).

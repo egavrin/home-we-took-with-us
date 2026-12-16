@@ -102,6 +102,16 @@ Move the pointer or tap the picture to reveal the parent controls. The headphone
 | [![The steam locomotive](stills/train-side.jpg)](stills/train.jpg) | [![Visitors alongside](stills/boat-pod.jpg)](stills/boat-wake.jpg) |
 | [![A snow globe by the blanket](stills/train-room.jpg)](stills/train-park.jpg) | [![The pearl in the cabin](stills/boat-room.jpg)](stills/boat-park.jpg) |
 
+### A view from the water
+
+Choose **Вдоль берега → На кораблике в бухту**. Around 1:02 the arch frames the balloon. Around 1:45 the camera watches the launch pass the lighthouse from the west beach. On **Через сосновый лес**, look for the squirrel on a mossy stump after the camper stops.
+
+| Below the arches | From the west beach | The mill at sunset |
+| --- | --- | --- |
+| [![Launch beneath the bridge](stills/boat-wake.jpg)](stills/boat-wake.jpg) | [![Launch and lighthouse](stills/boat-lighthouse.jpg)](stills/boat-lighthouse.jpg) | [![Water beside the mill](stills/boat-evening.jpg)](stills/boat-evening.jpg) |
+
+The shoreline uses ten small 3D meshes, a shared texture and a pebble map. These files add 1,019,928 bytes. The browser reads them locally with the rest of the scene. See the [credits](CREDITS.md) for sources and licenses.
+
 ## Run the editable project
 
 All runtime files are in this directory. No package install, build, account, API key or internet connection is necessary. Use a recent browser with WebGL 2 and Web Audio. Run Python 3 from this directory.

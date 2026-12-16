@@ -42,7 +42,8 @@ void main(){
   if(k>17.5 && !reflection && d<branchRange*.375){
     gl_Position=vec4(0.,0.,2.,1.);return;
   }
-  if(range<97. && k>2. && k<10.)p*=near;
+  if((range<97. && k>2. && k<10.) || k<-2.5)p*=near;
+  if(k<0. && k>-2.5)p.y-=1.12*(1.-near);
   if(range<270. && k<3.5)p.y-=.91*(1.-near)*step(2.,k);
   if(range>330. && k>2.)p.y-=22.*(1.-near);
   world=(instanceMatrix*vec4(p,1.)).xyz;
@@ -53,7 +54,7 @@ void main(){
   dye=vec4(pigment.rgb*vec3(1.+hue,1.+hue*.493,1.-hue*.916),k);
   tile=uv;fog=range<300.?near:1.;
   if(k>17.5&&!reflection)fog=smoothstep(.375*branchRange,.875*branchRange,d);
-  if(k>3.){
+  if(k>3.||k<-2.5){
     float gust=sin(dot(world.xz,vec2(.373,.278))+windTime*.731)+.52*cos(root.x*1.38+windTime*1.21);
     world.xz+=gust*breeze*vec2(.018,.006)*min(1.43,p.y*1.32);
   }
@@ -63,7 +64,7 @@ const leaf =
   air +
   shadowCoordinates +
   /* glsl */ `
-uniform sampler2D woods,farwoods,bark,gneiss,moss,outcrop,contact;
+uniform sampler2D woods,farwoods,bark,gneiss,moss,outcrop,contact,banks;
 varying vec3 world,norm;
 varying vec2 tile;
 varying vec4 dye;
@@ -107,7 +108,37 @@ void main(){
   float shade=1.-.91*treeShade(shadowCoordinatesFor(world),1.656);
   float sky=clamp(.646+.298*n.y+.137*wash,.1,1.);
   float light=dot(n,sunDir);
-  if(k<1.6){
+  if(k<0.){
+    vec4 skin=texture2D(banks,tile,-.48);
+    c*=skin.rgb;
+    if(k<-2.5){
+      if(skin.a<mix(.504,.147,smoothstep(3.,21.,d)))discard;
+      n.y=abs(n.y);
+      light=dot(n,sunDir);
+      light=.627*light+.373*abs(light);
+      glimmer=pow(max(0.,dot(ray,sunDir)),4.)*.495;
+      c*=vec3(1.11,1.245,.967)*(.861+.267*wash);
+    }else{
+      // The scans retain their own grain and lichen. Vary the wet line with the bank.
+      float dry=smoothstep(.021,.641,world.y+.193*(wash-.52));
+      c*=mix(vec3(.544,.621,.703),vec3(1.13,1.145,1.159),dry);
+      if(k<-1.5)c*=vec3(1.32,1.224,1.095);
+      if(d<15.){
+        float detail=1.-smoothstep(3.,15.,d);
+        if(k<-1.5) {
+          vec3 grain=texture2D(bark,tile*vec2(4.127,3.126)).rgb;
+          c*=1.+detail*(.953*grain.r-.357);
+        }else{
+          vec2 uv=world.xz*.728+world.y*vec2(.367,.529);
+          vec3 grain=texture2D(outcrop,uv).rgb;
+          c*=1.+detail*(.793*grain.r-.312);
+          n=normalize(n+detail*vec3(grain.g-.5,0.,grain.b-.5)*.753);
+          light=dot(n,sunDir);
+        }
+      }
+      glimmer=.86*(1.-dry)*pow(max(0.,dot(reflect(ray,n),sunDir)),13.);
+    }
+  }else if(k<1.6){
     glimmer=0.;
     vec3 surface=texture2D(bark,tile).rgb;
     float stipple=texture2D(noise,tile*vec2(.923,2.77)).g;
@@ -155,7 +186,7 @@ void main(){
     c=mix(c,fall,season.y*.956);
     c=mix(c,vec3(.76,.581,.451)*value,season.z*.966);
     c=mix(c,c*vec3(1.177,1.223,.754)+vec3(.019,.032,.007),season.w);
-  }else if(k>3.5&&k<9.5){
+  }else if((k>3.5&&k<9.5)||k<-2.5){
     c*=mix(vec3(1.),vec3(1.417,.863,.551),season.y);
     c=mix(c,vec3(.464,.419,.348),season.z*.72);
   }
@@ -172,7 +203,7 @@ void main(){
   result+=c*vec3(.925,.681,.244)*glimmer*(.42+.69*blocked);
   result*=1.-.28*rootShade.g*(k<4.?1.:.34);
   result=mix(result,vec3(dot(result,vec3(.255,.656,.089))),.121);
-  float powder=snow*smoothstep(.24,.793,n.y+.794*(wash-.43))*(k<1.6?.146:.983);
+  float powder=snow*smoothstep(.24,.793,n.y+.794*(wash-.43))*(k>0.&&k<1.6?.146:.983);
   result=mix(result,mix(vec3(.492,.616,.723),vec3(.993,.959,.892),key)*(.909+.214*wash),powder);
   gl_FragColor=vec4(airlight(result,world)+amberPool(world)*(.61+1.97*c.r),1.);
 }`;
@@ -554,7 +585,53 @@ function shade(bank, x, z, w, factor, component) {
     }
 }
 
-export function grove(scene, map, u, sites, compact) {
+// Shared UV atlas. Each chunk has two counts, signed normalized XYZ / normal / UV and indices.
+function woodland(data) {
+  let offset = 0;
+  function read(kind) {
+    const count = data[offset++],
+      length = data[offset++];
+    if (!(count > 0 && length > 0 && length % 3 === 0 && offset + 8 * count + length <= data.length))
+      throw new Error('Incomplete woodland mesh');
+    const g = new T.BufferGeometry();
+    const vertices = new T.InterleavedBuffer(data.subarray(offset, offset + 8 * count), 8);
+    const p = new Float32Array(count * 3);
+    const dye = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++, offset += 8) {
+      for (let j = 0; j < 3; j++) p[3 * i + j] = data[offset + j] * (4 / 32767);
+      const shade = 0.763 + 0.315 * smooth(-0.052, 0.241, p[3 * i + 1]);
+      dye.set([shade, shade, shade, kind], i * 4);
+    }
+    const indices = new Uint16Array(data.buffer, data.byteOffset + 2 * offset, length);
+    if (indices.some((i) => i >= count)) throw new Error('Invalid woodland index');
+    offset += length;
+    g.setIndex(new T.BufferAttribute(indices, 1));
+    g.setAttribute('position', new T.BufferAttribute(p, 3));
+    g.setAttribute('normal', new T.InterleavedBufferAttribute(vertices, 3, 3, true));
+    g.setAttribute('uv', new T.InterleavedBufferAttribute(vertices, 2, 6, true));
+    g.setAttribute('pigment', new T.BufferAttribute(dye, 4));
+    g.computeBoundingSphere();
+    return g;
+  }
+  const bank = {
+    stones: [read(-1), read(-1), read(-1), read(-1)],
+    ferns: [read(-3), read(-3)],
+    stump: read(-2),
+    log: read(-2),
+    grass: read(-3),
+    sorrel: read(-3)
+  };
+  if (offset !== data.length) throw new Error('Unexpected woodland data');
+  return bank;
+}
+
+export function grove(scene, map, u, port, compact, data, ground) {
+  const { sites, places } = port;
+  const wood = woodland(data);
+  const scatter = randomStream(27181);
+  const herbRange = compact ? 19 : 35;
+  const timberRange = compact ? 54 : 93;
+  const stoneRange = compact ? 129 : 183;
   const r = randomStream(9184437),
     bank = u.contact.value;
   const { add: plantAt, finish } = batches(scene, u, compact);
@@ -628,6 +705,10 @@ export function grove(scene, map, u, sites, compact) {
       add(heather, x, y - 0.171, z, s * 1.56, angle, 158, true);
       return;
     }
+    if (Math.abs(x + 99) < 15 && Math.hypot(x + 99, z - 26) < 15) {
+      add(heather, x, y - 0.14, z, s * 1.31, angle, 130, true);
+      return;
+    }
     const width = 10.96 + model.width * Math.max(scale.x, scale.z);
     if (
       x < -123 &&
@@ -653,7 +734,12 @@ export function grove(scene, map, u, sites, compact) {
     const model = choose(rocks),
       angle = r() * tau;
     if (size > 1.41) add(buried, x, y - size * 0.32, z, scale, angle, 712, true);
-    add(model, x, y - size * 0.168, z, scale, angle, compact ? 73 : 138);
+    if (size < 2.44 && y > -1.08 && (y < 3.2 || scatter() < 0.47)) {
+      const index = Math.floor(scatter() * wood.stones.length);
+      const width = [1.73, 1.38, 1.07, 1.12][index];
+      const stone = point(scale.x * width, scale.y * width * 1.94, scale.z * width);
+      add(wood.stones[index], x, y - size * 0.046, z, stone, angle, stoneRange, true);
+    } else add(model, x, y - size * 0.168, z, scale, angle, compact ? 73 : 138);
     shade(bank, x - 0.25 * size, z + 0.41 * size, size * 1.97, 0.83, 1);
     shade(bank, x - 0.457 * size, z + 0.35 * size, size * 2.3, 0.52, 0);
   };
@@ -769,6 +855,8 @@ export function grove(scene, map, u, sites, compact) {
     if (seed < 0.076) boulder(x, z, y, 0.232 + r() * 0.83);
     else if (seed < 0.32)
       add(seed < 0.097 ? gold : heather, x, y - 0.137, z, scale * (0.44 + rise * 0.51), r() * tau, 130, true);
+    else if (seed < 0.458)
+      add(wood.ferns[seed < 0.372 ? 0 : 1], x, y - 0.021, z, scale * 1.526, r() * tau, herbRange);
     else if (seed < 0.632) add(ferns, x, y - 0.067, z, scale, r() * tau, compact ? 24 : 48);
     else add(tuft, x, y - 0.113, z, scale * 1.13, r() * tau, compact ? 38 : 77);
   };
@@ -802,6 +890,145 @@ export function grove(scene, map, u, sites, compact) {
         }
       }
     }
+  }
+  // Roots beside the road. Keep whole trunks off paths and lie them along the contour.
+  const pine = places.forest.at;
+  add(
+    wood.stump,
+    pine.x,
+    pine.y - 0.634,
+    pine.z,
+    point(1.33, 1.9, 1.33),
+    places.forest.yaw + Math.PI,
+    timberRange
+  );
+  shade(bank, pine.x, pine.z, 1.56, 0.882, 1);
+  function understory(x, z, size) {
+    for (let j = 0; j < 5; j++) {
+      const a = scatter() * tau,
+        d = size * (0.273 + 0.516 * scatter());
+      const px = x + d * Math.sin(a),
+        pz = z + d * Math.cos(a);
+      if (clear(px, pz) < 0.081) continue;
+      const y = ground(px, pz);
+      if (y < 0.156) continue;
+      const type = j === 0 ? wood.ferns[0] : j < 3 ? wood.grass : wood.sorrel;
+      const scale = size * (0.74 + 0.73 * scatter()) * (j < 3 ? 1.38 : 4.12);
+      add(type, px, y - 0.014, pz, scale, a, herbRange);
+    }
+  }
+  for (const id of ['river', 'forest', 'lake', 'sunset']) {
+    const { at } = places[id];
+    for (let k = 0; k < 18; k++) {
+      const d = 1.112 + 2.41 * scatter(),
+        a = k * 2.399;
+      understory(at.x + d * Math.sin(a), at.z + d * Math.cos(a), 0.487 + 0.465 * scatter());
+    }
+  }
+  for (const path of [map.paths.camper, map.paths.train]) {
+    for (let j = 0; j < path.length; j += 3.84 + 7.24 * scatter()) {
+      const p = path.at(j),
+        f = path
+          .at(j + 1)
+          .sub(path.at(j - 1))
+          .normalize();
+      const side = (scatter() < 0.5 ? 1 : -1) * (4.72 + scatter() * 2.87);
+      const x = p.x + side * f.z,
+        z = p.z - side * f.x;
+      const y = map.height(x, z);
+      if (y < 0.51 || nearHerd(x, z, 7) || clear(x, z) < 1.14 || occupied(x, z, 2.4)) continue;
+      const size = 0.731 + scatter() * 0.761;
+      understory(x, z, size);
+      if (scatter() > 0.36 || glade(x, z) < 0.965) continue;
+      const a = Math.atan2(-f.z, f.x);
+      const span = 1.508 * size;
+      const low = map.height(x + f.x * span, z + f.z * span);
+      const high = map.height(x - f.x * span, z - f.z * span);
+      if (
+        Math.max(Math.abs(y - low), Math.abs(y - high)) < 0.098 &&
+        Math.min(clear(x + f.x * span, z + f.z * span), clear(x - f.x * span, z - f.z * span)) > 0.565
+      ) {
+        add(wood.log, x, Math.min(y, low, high) - 0.019, z, size, a, timberRange);
+        for (const k of [-0.69, 0, 0.69])
+          shade(bank, x + f.x * span * k, z + f.z * span * k, size * 0.823, 0.75, 1);
+      } else {
+        add(wood.stump, x, y - 0.045, z, size, a, timberRange);
+        shade(bank, x, z, size * 0.948, 0.79, 1);
+      }
+    }
+  }
+  // A fern bed borders the clearing, low enough to keep the squirrel in silhouette.
+  const beds = randomStream(463720);
+  const forestYaw = places.forest.yaw;
+  for (let i = 0; i < 74; i++) {
+    const along = -2.63 + 3.14 * beds(),
+      side = 0.51 + beds() * 1.046;
+    const x = pine.x + Math.cos(forestYaw) * along + Math.sin(forestYaw) * side;
+    const z = pine.z - Math.sin(forestYaw) * along + Math.cos(forestYaw) * side;
+    if (Math.hypot(x + 137.436, z - 172.547) < 1.456) continue;
+    const y = Math.max(ground(x, z), clear(x, z) < 0.57 ? map.roadSurface(x, z) : -1);
+    if (i % 8 === 0 && side > 0.73)
+      plantAt(
+        wood.ferns[beds() < 0.45 ? 0 : 1],
+        x,
+        y - 0.034,
+        z,
+        1.12 + beds() * 0.486,
+        beds() * tau,
+        herbRange
+      );
+    else if (i % 2) plantAt(wood.grass, x, y - 0.019, z, 0.92 + beds() * 0.756, beds() * tau, herbRange);
+    else plantAt(wood.sorrel, x, y - 0.009, z, 2.4 + beds() * 3.056, beds() * tau, herbRange);
+  }
+  // Erosion exposes loose, flat shoulders below the larger island outcrops.
+  for (const [x, z, w] of islands) {
+    for (let i = 0; i < w * 2.3; i++) {
+      const a = tau * beds();
+      const dx = Math.sin(a),
+        dz = Math.cos(a) * 0.895;
+      let low = 0,
+        high = w * 1.424;
+      if (map.height(x + dx * high, z + dz * high) > -0.63) continue;
+      for (let j = 0; j < 6; j++) {
+        const mid = (low + high) * 0.5;
+        if (map.height(x + dx * mid, z + dz * mid) > 0.154) low = mid;
+        else high = mid;
+      }
+      const q = x + dx * low,
+        v = z + dz * low;
+      if (v > -171 && v < -139 && Math.abs(q - 61) < 8.13) continue;
+      const scale = 0.42 + 1.729 * beds() ** 2;
+      const stone = wood.stones[Math.floor(beds() * 4)];
+      const size = point(scale * 1.526, scale * 0.979, scale * 1.07);
+      add(stone, q, 0.032, v, size, a + 0.71 * (beds() - 0.5), stoneRange, true);
+      shade(bank, q, v, scale * 1.756, 0.704, 1);
+      const h = map.height(q - dx * 0.753, v - dz * 0.753);
+      if (h > 0.52 && h < 1.92 && beds() < 0.455) understory(q - dx * 0.753, v - dz * 0.753, scale * 0.784);
+    }
+  }
+  // A broken ledge frames the lighthouse from the beach, above the gravel shelf.
+  for (const [i, x, y, z, size, a] of [
+    [3, -201.34, 0.04, 19.37, 1.25, 1.62],
+    [1, -200.26, 0.071, 17.92, 1.25, 1.73],
+    [3, -200.16, 0.09, 23.69, 1.49, 0.61],
+    [2, -199.57, 0.097, 24.17, 0.71, 0.213],
+    [3, -201.72, 0.181, 23.93, 0.986, 2.1],
+    [1, -198.99, 0.034, 24.86, 0.39, 1.73]
+  ]) {
+    add(wood.stones[i], x, y, z, size, a, stoneRange, true);
+    shade(bank, x, z, size * 1.17, 0.843, 1);
+  }
+  // Low scrub grows in the stone shelves below the lighthouse.
+  for (let k = 0; k < 132; k++) {
+    const a = 2.399 * k + 0.416 * beds(),
+      d = 5.1 + 8.64 * beds();
+    const x = -99 + Math.sin(a) * d,
+      z = 26 + 0.91 * Math.cos(a) * d;
+    const y = ground(x, z);
+    if (y < -0.54 || y > 12.74) continue;
+    const size = 0.61 + 1.654 * beds();
+    if (k % 3 === 0) add(heather, x, y - 0.248, z, size * 0.71, a, 130, true);
+    else add(wood.stones[k % 4], x, y - 0.13, z, point(size * 1.35, size * 1.78, size), a, stoneRange, true);
   }
   // A low wet meadow lets the arches clear the blades even from a dog's eye level.
   const shoreGrass = randomStream(3035);

@@ -342,33 +342,9 @@ function restAreas(homes, map, m, sites) {
     for (const h of [0.638, 0.816])
       block(g, m.pine, [0, h, -0.186 - (h - 0.639) * 0.2], [2.143, 0.144, 0.049], 0.013, [-0.195, 0, 0]);
   }
-  const pine = spot('forest', 4.682, 3.273),
-    trunk = pine.base;
+  const pine = spot('forest', 4.682, 3.273);
   sites.push([pine.at.x, pine.at.z, 1.47]);
-  disk(trunk, m.dark, [0, 0.219, 0], 0.197, 0.871, null, 0.273, 16);
-  disk(trunk, m.pine, [0, 0.657, 0], 0.188, 0.013, null, 0.193, 25);
-  for (let i = 1; i <= 7; i++)
-    ring(
-      trunk,
-      m.silvery,
-      [0.011 - 0.001 * i, 0.664, -0.017 + 0.002 * i],
-      i * 0.026 - 0.008,
-      0.0016,
-      [H, 0, 0],
-      32
-    );
-  for (let i = 0; i < 23; i++) {
-    const a = (TAU * i) / 23;
-    bar(
-      trunk,
-      i % 3 === 0 ? m.oak : m.dark,
-      [0.314 * Math.sin(a), -0.135, 0.314 * Math.cos(a)],
-      [0.175 * Math.sin(a), 0.611 + 0.042 * Math.cos(i * 13.47), 0.175 * Math.cos(a)],
-      0.108,
-      0.033,
-      6
-    );
-  }
+  // The cut surface of the scanned stump in grove carries the squirrel.
   places.forest = { at: pine.at.clone().add(new T.Vector3(0, 0.667, 0)), yaw: pine.yaw };
   // A brass telescope looks across the bay from the foot of the towers.
   const scope = spot('emerald', 5.462, 3.572);

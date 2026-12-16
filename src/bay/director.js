@@ -120,7 +120,7 @@ const scores = {
     'captain',
     'dolphins',
     'seat',
-    'wide',
+    'lighthouse',
     'side',
     'swans',
     'arrival',
@@ -1286,6 +1286,17 @@ export function compose(camera, take, t, fleet, shoal, map, look, events) {
     const open = smooth(23, 87, Math.abs(p.z + 124));
     return place(track(-19.14, -2.36 - 8.67 * open, 6.17 + 6.46 * open), track(1.47, 0, 1.326), 41.72);
   }
+  if (id === 'boat' && shot === 'follow')
+    return place(local(2.29 + 2.48 * k, 1.34 + 1.21 * k, 14.32 + 3.17 * k), local(1.746, 3.17, -0.74), 44.65);
+  if (id === 'boat' && shot === 'side') {
+    // Drift in as we round the fishing pier so the rod stays behind the camera.
+    const distance = 15.95 + (5.41 - 7.42 * smooth(6, 45, p.z)) * k;
+    return place(
+      local(s * distance, 2.03 + 1.273 * k, 6.37 * (k - 0.58)),
+      local(0, 2.74, -0.241),
+      39.75
+    );
+  }
   if (id === 'boat' && shot === 'high')
     return place(p.clone().add(v(14.1 + 3.46 * k, 24.46 + 4.16 * k, 16.3 - 7.76 * k)), target, 41.68);
   switch (shot) {
@@ -1354,8 +1365,15 @@ export function compose(camera, take, t, fleet, shoal, map, look, events) {
     case 'arches': {
       return place(v(p.x * 0.84 - 58 + 32 * k, 26 + 7 * k, -55), v(p.x, 15.34, -121), 38.5);
     }
+    case 'lighthouse': {
+      // Watch the launch pass between the two headlands from the west beach.
+      const drift = smooth(0, 9.2, t - at);
+      const eye = v(-203.56 + 0.916 * drift, 1.343 + 0.297 * drift, 21.34 + 1.77 * drift);
+      const mid = target.clone().lerp(v(-162, 7.68, 13.8), 0.416);
+      return place(eye, mid, 34.68, false);
+    }
     case 'underpass':
-      return place(track(-14.37, 2.82, 3.413), track(1.1, 0, 2.76), 43);
+      return place(track(-15.27, 2.28, 1.26 + 1.73 * k), track(1.1, 0, 3.38), 46.5);
     case 'riverbank': {
       // The road cuts diagonally under two arches. Ease down into the lane
       // while the camera is passing beneath the railway.

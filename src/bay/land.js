@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three.module.min.js';
 import { grid, mountains } from '../world/terrain.js';
+import { shingleBed } from '../world/waves.js';
 import {
   groundVertex,
   shadowCoordinates,
@@ -129,6 +130,7 @@ export function makeSky(u, quad) {
   return mesh;
 }
 const evening = {
+  boat: [-2.662, 0.19],
   wings: [-1.385, 0.413],
   river: [-2.711, 0.243],
   rain: [-2.825, 0.162],
@@ -196,6 +198,7 @@ const soil =
   air +
   shadowCoordinates +
   camperShadow +
+  shingleBed +
   /* glsl */ `
 varying vec3 world,norm;
 varying vec2 ds;
@@ -228,10 +231,21 @@ void main(){
   float facet=smoothstep(.51,.89,n.y+.31*(dapple-.45));
   float shoreline=1.-smoothstep(.03,1.43,p.y+.33*(pebble.r-.49));
   float cover=smoothstep(.228,.71,.68*wide+.32*dapple);
-  vec3 lawn=texture2D(pasture,st*.052+st.yx*.039).rgb;
+  vec3 lawn=texture2D(pasture,st*.052+st.yx*vec2(.039,-.039)).rgb;
   vec3 litter=texture2D(moss,st*.289).rgb;
   vec3 scrub=mix(litter*vec3(.729,.869,.702),lawn*vec3(1.03,1.01,.71),cover);
   scrub*=.73+.48*grain.g+.33*dapple;
+  #ifndef DISTANT
+    // Cross the aerial survey with close grass and loam on the last few metres of verge.
+    if(dist<33.){
+      vec2 edgeUV=st*mat2(.467,.173,-.173,.467)+grain.rg*.011;
+      vec3 fine=texture2D(moss,edgeUV).rgb;
+      float slash=texture2D(noise,edgeUV*.319).r;
+      float close=1.-smoothstep(8.,33.,dist);
+      scrub*=1.+close*(.973*(fine.g-.366)+.31*(slash-.513));
+      scrub=mix(scrub,fine*vec3(.959,1.14,.745),close*.52*smoothstep(.33,.681,slash));
+    }
+  #endif
   float ridge=smoothstep(55.,126.,p.y+42.*(wide-.54));
   vec3 cliff=rock*vec3(.815,.83,.887)*(.236+1.3*bed.r);
   scrub=mix(scrub*vec3(.817,.878,.747),vec3(.101,.227,.191)*(.694+.83*wide),smoothstep(27.,71.,p.y+29.*(wide-.45))*.82);
@@ -253,7 +267,12 @@ void main(){
   float flecks=texture2D(noise,p.xz*.276).g;
   float talus=1.-smoothstep(.47,3.54,p.y+(flecks-.45)*2.1);
   c=mix(c,mix(cliff,pebble*vec3(1.1,1.06,1.),.43),talus);
-  c*=1.-.39*shoreline;
+  #ifndef DISTANT
+    vec3 stones=gravelLight(st,sunDir);
+    float gravelBank=(1.-smoothstep(.29,1.62,p.y+1.79*(flecks-.5)))*smoothstep(.35,.782,n.y);
+    c=mix(c,stones*(.64+.372*dapple),gravelBank*.93);
+  #endif
+  c*=1.-.46*shoreline;
   float leaves=season.y*facet*smoothstep(.03,.89,.53*wide+.57*flecks+.16*dapple);
   c=mix(c,c*vec3(1.38,.792,.476)+vec3(.128,.032,.006),leaves);
   c=mix(c,c*vec3(.897,1.116,.681)+vec3(.021,.017,.007),season.w*facet);
@@ -441,4 +460,22 @@ export function land(scene, map, u, alps, compact) {
   });
   strip.setAttribute('inset', new T.BufferAttribute(insets, 1));
   partition(scene, strip, material, cols.length - 1, count, 1, 16);
+  // Root small plants on the rendered triangles. The analytic slope can be above the mesh.
+  const height = geo.attributes.position;
+  return (x, z) => {
+    if (Math.max(Math.abs(x), Math.abs(z)) >= 305) return map.height(x, z);
+    const center = (points - 1) / 2;
+    const u = center + (x * N) / 305,
+      v = center - (z * N) / 305;
+    const i = Math.floor(u),
+      j = Math.floor(v),
+      base = i + points * j;
+    const a = u - i,
+      b = v - j;
+    return (
+      height.getY(base) * (1 - Math.max(a, b)) +
+      height.getY(base + points + 1) * Math.min(a, b) +
+      height.getY(base + (a > b ? 1 : points)) * Math.abs(a - b)
+    );
+  };
 }

@@ -51,7 +51,7 @@ function ocean(scene, u, compact) {
   const surface = new T.Mesh(
     new T.PlaneGeometry(2, 2, n, n),
     new T.ShaderMaterial({
-      uniforms: { ...u, vehicle: u.launch, course: u.beam },
+      uniforms: u,
       vertexShader: lakeVertex,
       fragmentShader: lakeShader
     })
@@ -165,12 +165,12 @@ export function createBay(renderer, route, maps, compact, probe) {
   );
   submerged.frustumCulled = false;
   submerged.layers.set(3);
-  land(scene, map, u, maps.alps, compact);
+  const ground = land(scene, map, u, maps.alps, compact);
   falls(scene, u);
   const port = harbour(scene, map, u, route.id);
   const swim = pod(scene, port.materials, map.paths.boat, u);
   ocean(scene, u, compact);
-  const trees = grove(scene, map, u, port.sites, compact);
+  const trees = grove(scene, map, u, port, compact, maps.woodland, ground);
   const crew = fleet(scene, map, route, maps, u, sea);
   // Only one side of the water needs a transmission image at a time. From
   // below, render the actual aircraft from underneath into the same buffer.

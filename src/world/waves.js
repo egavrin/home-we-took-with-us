@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three.module.min.js';
 import { randomStream } from '../routes.js';
+import { camperShadow, shadowCoordinates } from './light.js';
 
 // Sum travelling gravity waves on a periodic patch. A seeded spectrum and the
 // audio time give the same water on a seek, a camera dissolve or a resumed trip.
@@ -165,11 +166,26 @@ export function clipMirror(eye, level) {
   eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
 }
 
+// The dry bank and the submerged gravel meet at the same world coordinates.
+export const shingleBed = /* glsl */ `
+uniform sampler2D shingle;
+vec3 gravelLight(vec2 point,vec3 sun){
+  vec2 texel=mat2(.406,.078,-.078,.406)*point;
+  texel+=.126*sin(point.yx*vec2(.339,.549));
+  vec3 stone=texture2D(shingle,texel).rgb;
+  vec2 relief=stone.gb*2.-1.;
+  vec3 bevel=normalize(vec3(relief.x,.997,-relief.y));
+  float split=smoothstep(.22,.62,stone.r);
+  vec3 mineral=mix(vec3(.705,.76,.764),vec3(1.05,.966,.823),split);
+  return mineral*stone.r*(.815+.599*dot(bevel,sun));
+}
+`;
+
 const seaCommon = /* glsl */ `
 uniform sampler2D swell,bottomChart;
 uniform float seconds,warmth,speed;
-uniform vec3 vehicle;
-uniform vec2 course;
+uniform vec3 launch;
+uniform vec2 beam;
 varying vec3 world;
 varying vec4 clip;
 uniform vec3 plane;
@@ -182,9 +198,9 @@ vec4 chart(vec2 p){
 }
 // Bend the trailing wash with the launch on a turn.
 vec2 wash(vec2 p){
-  vec2 rel=p-vehicle.xz;
-  float along=dot(rel,vec2(-course.y,course.x));
-  vec2 boat=vec2(dot(rel,course),along);
+  vec2 rel=p-launch.xz;
+  float along=dot(rel,vec2(-beam.y,beam.x));
+  vec2 boat=vec2(dot(rel,beam),along);
   return vec2(boat.x+.5*curve*pow(clamp(along,0.,28.),2.),boat.y);
 }
 float hull(float s){
@@ -195,7 +211,7 @@ export const lakeVertex =
   seaCommon +
   /* glsl */ `
 void main(){
-  // Concentrate vertices near the vehicle, then extend the grid to the horizon.
+  // Concentrate vertices near the launch, then extend the grid to the horizon.
   vec2 a=position.xy*vec2(1.,-1.),b=a*a;
   vec2 p=clamp(cameraPosition.xz,vec2(-260.),vec2(260.))+a*(39.+b*138.+b*b*b*426.);
   vec4 bed=chart(p);
@@ -216,9 +232,12 @@ void main(){
 }`;
 export const lakeShader =
   seaCommon +
+  shingleBed +
+  shadowCoordinates +
+  camperShadow +
   /* glsl */ `
-uniform sampler2D reflected,noise,gravel;
-uniform vec3 sunDir;
+uniform sampler2D reflected,noise;
+uniform vec3 sunDir,mist;
 uniform vec4 swimmers[3], swans[4];
 uniform sampler2D submerged;
 uniform bool podVisible;
@@ -235,13 +254,17 @@ void main(){
   float dist=length(ray);ray/=dist;
   float angle=max(.0,-ray.y);
   vec4 depth=chart(p);
-  float shore=clamp((depth.r-.49)*8.+world.y,0.,4.);
+  // The blue channel resolves the first four metres and alpha holds the deeper survey.
+  float shore=max(0.,(depth.r-.49)*8.+world.y);
+  float column=mix(shore,24.*depth.a+world.y,smoothstep(3.2,4.01,shore));
   vec2 current=vec2(.014,.019)*seconds;
   // Independent scales for the open reach, wind ripples and capillary detail.
   vec4 low=texture2D(swell,p/24.)-.5;
   vec4 mid=texture2D(swell,mat2(.91,.42,-.42,.91)*p*.174+.18*current)-.5;
   vec4 small=texture2D(swell,mat2(.84,-.54,.54,.84)*p*.619-.44*current)-.5;
-  vec2 slope=.149*low.gb+.095*mid.gb+.053*small.gb;
+  // Rotate the gradients back to the lake axes after sampling each octave.
+  vec2 slope=.181*low.gb+.113*mat2(.91,-.42,.42,.91)*mid.gb+
+             .057*mat2(.84,.54,-.54,.84)*small.gb;
   float ripple=dot(low.gb,vec2(.7,.44))+dot(mid.gb,vec2(.21,.56));
   float froth=0.,washlight=0.,contact=0.,plume=0.;
   float activity=0.;
@@ -260,12 +283,15 @@ void main(){
     float side=abs(q.x), spreadOut=smoothstep(3.,22.,s);
     float width=.11+.048*max(s,0.);
     float trail=side-hull(min(4.,s))-.207*max(0.,s-1.53);
-    float wavering=trail+(.42+2.6*spreadOut)*edge;
+    // Slow, uneven eddies separate the two streaks into short rafts of bubbles.
+    vec2 stream=vec2(q.x,s-.31*seconds);
+    vec3 curl=texture2D(noise,stream*vec2(.169,.071)+.24*low.gb).rgb-.5;
+    float wavering=trail+(.42+2.6*spreadOut)*edge+(.16+spreadOut*2.7)*curl.g;
     float shoulder=abs(wavering);
     float fan=smoothstep(-.39,.676,s)*(1.-smoothstep(8.,34.,s))*speed;
     float breaker=exp(-shoulder/width);
     float roll=exp(-.729*abs(trail))*sin((trail+edge*.653)*6.-.47*s)*fan;
-    vec2 transverse=vec2(-course.y,course.x);
+    vec2 transverse=vec2(-beam.y,beam.x);
     float wave=sin(4.5*s+9.7*edge-.44*seconds-2.53*side);
     float diverge=exp(-abs(side-.343*s-.63+edge)/max(.21,width))*fan;
     float core=exp(-pow(abs(q.x+.34*edge+.137*sin(s*1.14))/(.268+.085*max(0.,s)),2.));
@@ -276,13 +302,14 @@ void main(){
     float body=(join+breaker*.64)*fan;
     float wavelets=smoothstep(.17,.79,.43+2.65*edge+.206*wave+1.316*(cells.g-.5));
     float lace=smoothstep(.12,.58,cells.b+edge-.007);
-    float crest=(.267+.73*wavelets)*(.26+.79*lace);
-    froth=(body+.658*screw+.236*diverge)*crest;
+    float ribbon=smoothstep(-.191,.206,curl.r+.614*edge-.09*spreadOut);
+    float crest=(.121+.88*wavelets)*(.32+.68*lace)*(.388+.82*ribbon);
+    froth=(1.143*body+.572*screw+.347*diverge)*crest;
     activity=body+screw+diverge*.56;
     plume=(.32+.81*wavelets)*exp(-shoulder/(width*1.783))*(.468+2.56*max(.0,edge))*fan;
-    plume+=screw*(.52+.82*wavelets);
+    plume=plume*(.37+.54*ribbon)+screw*(.24+.61*wavelets);
     washlight=(.18+.82*wavelets)*smoothstep(.41,.78,cells.b+.233*small.a);
-    swash=course*sign(q.x)*(.136*roll-.142*sign(wavering)*body)+
+    swash=beam*sign(q.x)*(.136*roll-.142*sign(wavering)*body)+
         transverse*(.022*wave*(fan*exp(-shoulder*.61)+screw)+.076*diverge);
     swash+=(cells.rg-.5)*(.192*activity);
   }
@@ -307,15 +334,17 @@ void main(){
   // Alpine silt near the cascade, wind lanes, and green shoals along the island shelf.
   vec2 windLane=p*mat2(.82,-.572,.572,.82);
   vec3 lanes=texture2D(noise,windLane*vec2(.0064,.0141)-current*.048).rgb;
-  float sand=1.-smoothstep(.049,.844,depth.a+.173*(lanes.g-.5));
+  float sand=1.-smoothstep(1.3,14.4,column+4.8*(lanes.g-.5));
   float wind=.18+.69*smoothstep(.251,.756,.573*lanes.r+.242*lanes.g+.185*swellNoise.g);
   float silt=1.-smoothstep(8.,83.,length((p-vec2(54.,-131.))*vec2(1.07,.77))+.19*(lanes.r-.5));
-  vec3 deep=mix(vec3(.009,.186,.234),vec3(.037,.331,.369),wind*.832+.145*silt);
-  vec3 shelf=mix(vec3(.066,.386,.362),vec3(.163,.578,.453),wind);
-  tint=mix(deep,shelf,.92*sand)+vec3(.009,.106,.133)*silt;
-  tint*=1.+.136*(lanes.b-.5)+.07*(swellNoise.g-.5);
-  tint=mix(tint,tint*vec3(.39,.406,.62)+vec3(.01,.004,.046),night);
-  slope*=breeze*(.68+.72*wind)+.239*rain;
+  vec3 deep=mix(vec3(.024,.163,.224),vec3(.049,.274,.305),wind+.12*silt);
+  vec3 shelf=mix(vec3(.086,.286,.247),vec3(.167,.419,.361),wind);
+  tint=mix(deep,shelf,.91*sand)+vec3(.022,.118,.139)*silt;
+  tint*=1.+.242*(lanes.b-.5)+.086*(swellNoise.g-.5);
+  tint*=1.-.255*warmth-.197*overcast;
+  tint=mix(tint,tint*vec3(.43,.503,.657)+vec3(.012,.01,.031),night);
+  float fetch=mix(.48,1.,smoothstep(.08,4.92,column))*(.648+.813*wind);
+  slope*=breeze*fetch+.258*rain;
   if(rain>.001){
     // A short train of rings expands from each impact. Suppress subpixel rings.
     vec2 uv=p*1.63;
@@ -327,34 +356,55 @@ void main(){
     slope+=rain*wave*.397*rippleAt*(1.-smoothstep(6.,25.,length(world-cameraPosition)));
   }
   slope+=breeze*vec2(.019,.013)*(texture2D(noise,breeze*.062+current*.116).rg-.5);
-  float shallows=1.-smoothstep(.045,1.77,shore);
-  vec2 tilt=slope*mix(.83,1.,smoothstep(.08,1.04,shore))+swash;
+  vec2 tilt=slope+swash;
+  vec2 facet=fwidth(tilt);
+  float grain=clamp(length(facet)*5.2,0.,1.);
   vec3 N=normalize(vec3(-tilt.x,1.,-tilt.y));
   // Offset a live planar reflection by the difference in reflected ray
   // direction, in the mirrored camera frame. Damp it close to the hull.
   vec3 deflect=mat3(viewMatrix)*(reflect(ray,N)-vec3(ray.x,-ray.y,ray.z));
   vec2 st=(clip.xy/clip.w)*vec2(.5,-.5)*.915+.5;
-  vec2 shift=deflect.xy*vec2(.138,.352)*(.52+.48*smoothstep(.02,.36,angle));
+  vec2 shift=deflect.xy*vec2(.192,.413)*(.49+.51*smoothstep(.02,.36,angle));
   shift*=1.-.52*contact;
   vec2 uv=clamp(st+shift,vec2(.001),vec2(.999));
-  float blur=.08+smoothstep(.09,.76,angle)*.84+clamp(activity*.83,0.,1.);
+  float blur=.11+smoothstep(.09,.76,angle)*.51+grain*.93+min(1.4,activity);
   vec3 sky=textureLod(reflected,uv,blur*(1.-mirrorNight)).rgb;
   float facing=clamp(-dot(N,ray),0.,1.);
   float fresnel=.0204+.9796*pow(1.-facing,5.);
-  float view=mix(.197,.99,pow(fresnel,.536));
-  view+=.412*(1.-view)*mirrorNight;
-  vec3 bed=texture2D(gravel,p*.617+tilt*.81).rgb*vec3(.695,.919,.783);
-  float caustic=smoothstep(.071,.451,small.a+.51*mid.a-.16*low.r);
-  tint=mix(tint,bed*(.51+.49*caustic)*mix(vec3(1.),vec3(.35,.47,.734),warmth),shallows);
-  // Shallow submerged stones, deeper absorption and a thin layer of
-  // backlit turquoise under crests are visible through the reflected sky.
-  vec3 water=mix(tint,sky,view);
-  float striae=clamp(.42+low.r*.46+mid.r*.24+small.r*.13,0.,1.);
-  water*=vec3(.925,1.031,1.025)*(.931+.155*striae);
-  water+=vec3(.004,.033,.019)*smoothstep(.11,.47,swellNoise.g)*(1.-fresnel);
-  water+=vec3(.013,.085,.081)*(.31+low.r+.423*mid.r)*(1.-fresnel);
+  float view=mix(.179,.992,pow(fresnel,.518));
+  view+=.438*(1.-view)*mirrorNight;
+  // Trace the bent sightline into the terrain. One correction keeps the gravel
+  // attached to the bank on oblique views, even as the ripples pass over it.
+  vec3 belowRay=refract(ray,N,.7502);
+  vec2 stepXZ=belowRay.xz/max(.49,-belowRay.y);
+  float stepY=min(9.,column);
+  vec4 hit=chart(p+stepXZ*stepY);
+  float hitDepth=mix(max(0.,(hit.r-.49)*8.+world.y),hit.a*24.,smoothstep(.898,.984,hit.r));
+  float pathDepth=stepY*stepY/max(.001,2.*stepY-hitDepth);
+  pathDepth=clamp(pathDepth,.59*stepY,1.56*stepY);
+  vec2 footprint=p+stepXZ*pathDepth;
+  vec3 floorLight=refract(-sunDir,vec3(0.,1.,0.),.7502);
+  vec3 stone=gravelLight(footprint,-floorLight);
+  float canopy=treeShade(shadowCoordinatesFor(world),1.83);
+  float shade=max(sunBlocked(world),max(canopy,.69*depth.b+.23*depth.g));
+  float lit=(1.-night)*(1.-.93*overcast)*(1.-min(shade,.97));
+  vec2 beamAt=footprint+floorLight.xz*pathDepth/floorLight.y;
+  float focus=texture2D(swell,beamAt*.137+current*.04).a;
+  float glimmer=smoothstep(.55,.853,focus+.307*mid.a);
+  float index=mix(.37,1.,smoothstep(.037,.323,column));
+  vec3 returnLight=stone*mix(vec3(.783,.893,.743),vec3(.53,.683,.767),1.-lit);
+  returnLight*=.743+.308*lit+.495*glimmer*lit*index;
+  returnLight*=mix(vec3(1.),vec3(.63,.491,.394),warmth);
+  returnLight*=mix(vec3(1.),vec3(.34,.45,.661),night);
+  // A red ray is lost earlier than a green ray on its trip to the bed and back.
+  float travel=pathDepth*(1./max(.49,-belowRay.y)-1./floorLight.y);
+  vec3 clear=exp(-travel*vec3(.252,.125,.11))*(1.-smoothstep(6.9,11.,column));
+  vec3 transmission=mix(tint,returnLight,clear);
+  transmission*=1.-.38*shade;
+  float striae=.89+.154*(.5+.52*low.r+.29*mid.r+.17*small.r);
+  vec3 water=mix(transmission*striae,sky,view);
   water*=1.-.56*contact;
-  float spread=.00053+.00061*smoothstep(19.,142.,dist);
+  float spread=.00037+.00051*smoothstep(19.,142.,dist)+.00121*grain*grain;
   float sun=lightPath(sunDir,ray,N,spread)*smoothstep(-.025,.091,sunDir.y);
   float under=abs(mod(p.x+18.,18.)-9.);
   float sill=length(max(vec2(under-1.34,abs(p.y+124.)-2.27),0.));
@@ -369,8 +419,10 @@ void main(){
   water*=1.-.219*bridge*(1.-night);
   float shadow=exp(-length((p-plane.xz+plane.y*sunDir.xz/sunDir.y)*vec2(.58,.226)));
   water*=1.-.464*shadow*(1.-smoothstep(.05,43.,plane.y));
-  water+=vec3(1.,.733,.443)*sun*1.743*(1.-night)*(1.-.973*overcast);
-  water+=vec3(.231,.209,.154)*lightPath(sunDir,ray,N,.014)*(1.-night)*(1.-overcast);
+  vec3 sunColour=mix(vec3(1.,.917,.793),vec3(1.,.624,.296),warmth);
+  float halo=lightPath(sunDir,ray,N,.017);
+  float visibility=lit*(1.-.876*bridge)*(1.-.95*shadow);
+  water+=sunColour*visibility*(sun*2.287/(1.+grain)+.203*halo);
   // A low bow wave hugs each back. Behind the flukes, bubbles stretch into thin streaks.
   if(max(surfacing.z,calf.z)>.55){
     for(int i=0;i<2;i++){
@@ -397,15 +449,15 @@ void main(){
   vec3 moon=normalize(vec3(.455,.458,-.746));
   float path=lightPath(moon,ray,N,spread*.861);
   water+=vec3(1.,.864,.636)*(.94*path+.091*lightPath(moon,ray,N,.029))*smoothstep(.47,.944,warmth);
-  float veil=1.-exp(-length(world-cameraPosition)*(.00438*haze+.00116*overcast));
-  water=mix(water,vec3(.669,.741,.812)*(1.-.53*night),.92*veil);
+  float veil=1.-exp(-dist*(.000574+.00438*haze+.00116*overcast));
+  water=mix(water,mist,.79*veil);
   float blue=smoothstep(.233,.702,warmth)*(1.-smoothstep(.871,1.,warmth));
   vec3 light=mix(vec3(.484,.793,.806),vec3(.025,.731,1.),blue);
   if(podVisible)for(int k=0;k<3;k++){
     vec4 swim=swimmers[k];
     if(swim.z>.001){
       vec2 delta=(p-swim.xy)/swim.w;
-      vec2 frame=vec2(dot(delta,course),dot(delta,vec2(-course.y,course.x)));
+      vec2 frame=vec2(dot(delta,beam),dot(delta,vec2(-beam.y,beam.x)));
       float tail=max(.0,frame.y+1.);
       float d=abs(frame.x);
       float bow=length(frame*vec2(1.43,.347));
@@ -416,9 +468,10 @@ void main(){
       plume+=swim.z*.64*trail;
     }
   }
-  water=mix(water,vec3(.934,.951,.917),min(.731,froth*(.97-.48*blue)));
-  water+=light*(.39*froth+plume*(.136+.306*blue)+blue*activity*washlight*.369);
-  float fringe=1.-smoothstep(.02,.171,shore+.098*ripple+.121*v);
-  water+=vec3(.331,.364,.312)*fringe*smoothstep(.37,.73,swellNoise.b+.26*mid.a);
+  vec3 foamLight=mix(vec3(.526,.629,.703),mix(vec3(.971,.979,.963),vec3(.997,.853,.625),warmth),visibility);
+  water=mix(water,foamLight,min(.835,froth*(1.145-.51*blue)));
+  water+=light*(.216*froth+plume*(.115+.343*blue)+blue*activity*washlight*.369);
+  float fringe=1.-smoothstep(.02,.171,shore+.17*ripple+.165*v);
+  water+=foamLight*fringe*.389*smoothstep(.36,.743,swellNoise.b+.24*mid.a);
   gl_FragColor=vec4(water,1.);
 }`;

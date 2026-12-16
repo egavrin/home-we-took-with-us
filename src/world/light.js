@@ -28,11 +28,16 @@ vec3 airlight(vec3 c,vec3 p){
   float strength=1.-exp(-r*(.00085+.000729*glare+moisture));
   vec3 horizon=mist+vec3(.195,.096,.029)*glare*(1.-night);
   float cloud=smoothstep(.72,.93,texture2D(noise,p.xz*.00162+seconds*.0004).r);
-  float veil=.116*cloud*smoothstep(78.,350.,r)*(1.-smoothstep(14.,55.,p.y));
+  // Mist pools between the low islands. Backlight catches the lowest band first.
+  float bank=1.-smoothstep(1.9,22.4+5.1*cloud,p.y);
+  float veil=(.044+.144*cloud)*smoothstep(76.,341.,r)*(1.-smoothstep(11.,52.,p.y));
+  veil+=bank*smoothstep(47.,194.,r)*(.091+.182*glare)*(1.-night);
+  float shaft=glare*glare*glare*(1.-overcast)*(1.-night);
+  horizon+=vec3(.182,.147,.072)*shaft;
   c=mix(c,c*vec3(.41,.545,.766)+vec3(.014,.024,.051),night);
   c=mix(c,c*vec3(.692,.765,.891)+vec3(.039,.042,.063),.89*overcast);
   float scatter=glare*warmth*(1.-night)*(1.-overcast)*(1.-exp(-r*.022));
-  c+=vec3(.183,.082,.021)*scatter;
+  c+=vec3(.183,.082,.021)*scatter+vec3(.098,.071,.032)*shaft*smoothstep(6.,121.,r);
   return mix(c,horizon,min(.995,strength+veil));
 }
 `;

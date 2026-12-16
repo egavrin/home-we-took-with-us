@@ -37,6 +37,8 @@ export async function pictures(route, onFile) {
       'strata',
       'shale',
       'tideline',
+      'shingle',
+      'banks',
       'masonry',
       'siding',
       'slates',
@@ -47,6 +49,10 @@ export async function pictures(route, onFile) {
       'knit',
       'gneiss'
     ].map((name) => load(name, 'materials/' + name + '.webp')),
+    fetch('assets/materials/banks.bin').then(async (response) => {
+      if (!response.ok) throw new Error('Missing woodland meshes');
+      maps.woodland = new Int16Array(await response.arrayBuffer());
+    }),
     fetch('assets/scene/bernese.bin').then(async (response) => {
       if (!response.ok) throw new Error('Missing mountain relief');
       maps.alps = new Int16Array(await response.arrayBuffer());
