@@ -318,13 +318,24 @@ export function createBay(renderer, route, maps, compact, probe) {
         draw(1, 4, null, { time: 0, from: 0 });
       } else {
         draw(14);
+        if (route.id === 'rain') draw(7.5);
         if (route.id === 'aurora') draw(34);
         if (route.id === 'plane') draw(60);
+        if (route.id === 'wings') {
+          // Both sides of the submersible window use the underwater layer.
+          draw(65);
+          draw(100);
+        }
         draw(154.67);
         if (route.id === 'dive') draw(STILL);
       }
-      // A flying view can see vehicles that were outside every earlier frame.
-      if (route.endless || route.id === 'plane') renderer.compile(scene, camera);
+      // Prepare both the reflected and direct view before starting the audio clock.
+      renderer.setRenderTarget(reflection);
+      renderer.compile(scene, mirror);
+      renderer.setRenderTarget(null);
+      renderer.compile(scene, camera);
+      // Three.js r180 reads linked uniforms and attributes lazily on the first draw.
+      for (const program of renderer.info.programs) program.getUniforms();
       draw(0);
     },
     dispose() {

@@ -277,9 +277,12 @@ export function nightLight(root, m, route, maps, souvenir) {
   lamps.position.set(0.128, 1.97, 1.48);
   const reflection = new T.PointLight(sea ? 0x5bddff : 0xaddfff, 0.036, 1.06, 1.63);
   reflection.position.set(sea ? 0.29 : -0.29, sea ? 1.329 : 1.362, 0.416);
-  root.add(lamps, reflection);
-  const gleam = { value: new T.Vector3() };
+  // The furniture is culled on wide shots. Keep its lighting rig on the vehicle.
   const vehicle = root.parent;
+  lamps.position.add(root.position);
+  reflection.position.add(root.position);
+  vehicle.add(lamps, reflection);
+  const gleam = { value: new T.Vector3() };
   const level =
     maps?.bake &&
     lightSurfaces(vehicle, fixedParts(vehicle), maps.irradiance, route, {

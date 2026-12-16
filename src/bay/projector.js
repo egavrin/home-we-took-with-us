@@ -393,7 +393,7 @@ export function projectionist({ scene, stage, camper, dog, moth, maps, u, m, rou
     for (const h of [-0.118, -0.103, -0.088]) ring(torch, m.dark, [0, 0, h], 0.043, 0.003);
     const reading = new T.PointLight(0xffb459, 0, 1.68, 1.67);
     reading.position.set(-0.181, 1.175, 0.436);
-    linen.add(reading);
+    camper.add(reading);
     lamp.turnOn = (t) => {
       linen.visible = t > 157;
       const on = smooth(158, 161.41, t);
@@ -401,5 +401,5 @@ export function projectionist({ scene, stage, camper, dog, moth, maps, u, m, rou
       reading.intensity = 0.192 * on;
     };
   }
-  return { projector, lamp, saved, desk, set };
+  return { projector, lamp, saved, desk, lights: [amber, local], set };
 }

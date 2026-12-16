@@ -501,6 +501,9 @@ export function sailCinema({ scene, route, crew, events, maps, u, map, compact }
   });
   lamplitBank(stage, m, u, compact);
   events.tales.register(stage);
+  // The bank and desk never move. Keep their lamps in both views when the props disappear.
+  // Changing the light count makes Three.js rebuild the scene’s shaders during playback.
+  for (const light of show.lights) scene.attach(light);
   const timeFor = (time) => (route.endless ? ((time % DAY) - 168) * 1.547 : time);
   let lit = 0,
     local = 0;
@@ -511,6 +514,7 @@ export function sailCinema({ scene, route, crew, events, maps, u, map, compact }
     sail.visible = active && !route.endless && local < 27.61;
     lit = 0;
     if (!active) {
+      for (const light of show.lights) light.intensity = 0;
       u.showLight.value.w = 0;
       return;
     }

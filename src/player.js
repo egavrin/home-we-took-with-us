@@ -167,7 +167,7 @@ function draw() {
 }
 function refresh() {
   cancelAnimationFrame(animation);
-  if (!active?.movie || active.held || pressed('listen')) return;
+  if (phase() === 'loading' || !active?.movie || active.held || pressed('listen')) return;
   draw();
   if (playing() && !active.held) animation = requestAnimationFrame(refresh);
 }
@@ -233,6 +233,18 @@ async function start(card) {
     if (!pressed('listen')) {
       showMovie();
       trip.movie.warmUp();
+      // Present the first frame under the postcard. Hidden tabs can stop requesting frames.
+      if (!document.hidden) {
+        await new Promise((ready) => {
+          function finishPaint() {
+            document.removeEventListener('visibilitychange', finishPaint);
+            ready();
+          }
+          document.addEventListener('visibilitychange', finishPaint);
+          requestAnimationFrame(() => requestAnimationFrame(finishPaint));
+        });
+        if (active !== trip) return;
+      }
     }
     begin();
     setPhase('playing');

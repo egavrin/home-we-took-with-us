@@ -199,8 +199,7 @@ export function fair({ events, crew, map, port }, apples) {
   const brightness = { value: 0 };
   const cloth = tent(hub, m, bulb, lampGlow(brightness));
   const lamp = new PointLight(0xffab50, 0, 6.3, 1.63);
-  lamp.position.set(0, 2.736, 0.171);
-  hub.add(lamp);
+  square.add(lamp);
   const winch = group(square, [-2.372, 0, -1.061]);
   for (const z of both) {
     bar(winch, m.teal, [0, 0, 0.133 * z], [0, 1.174, 0.133 * z], 0.034);
@@ -332,6 +331,8 @@ export function fair({ events, crew, map, port }, apples) {
     hub.visible = stand.visible = active && (season === 0 ? t > 453 : season === 3 ? t < 353 : true);
     adult.root.userData.offDuty = attendant.root.userData.offDuty = kid.root.userData.offDuty = true;
     roller.visible = winch.visible = false;
+    const open = active && season === 2 ? smooth(158, 174, t) - smooth(325, 338, t) : 0;
+    lamp.intensity = 10.643 * open;
     if (!active) return;
     const station = train.userData.meters - POST_CAR - 4.873;
     const world = rail.at(station);
@@ -353,7 +354,6 @@ export function fair({ events, crew, map, port }, apples) {
           : season === 3
             ? 1 - smooth(302.16, 320.11, t)
             : 0;
-    const open = season === 2 ? smooth(158, 174, t) - smooth(325, 338, t) : 0;
     const turn = season === 2 ? ((TAU * 4) / 159) * 16 * (ramp((t - 160) / 16) - ramp((t - 319) / 16)) : 0;
     const ride = season === 2 && t > 147 && t < 352;
     const setting = season === 1 && t < 82;
@@ -371,7 +371,6 @@ export function fair({ events, crew, map, port }, apples) {
     cloth.scale.set(0.241 + 0.759 * up, 0.362 + 0.638 * up, 0.241 + 0.759 * up);
     bulb.emissiveIntensity = 0.08 + 2.372 * open;
     brightness.value = 0.263 * open;
-    lamp.intensity = 10.643 * open;
     winch.visible = setting || mending;
     if (winch.visible) {
       crank.rotation.z = -TAU * 4 * up;
@@ -381,6 +380,7 @@ export function fair({ events, crew, map, port }, apples) {
       hoist.quaternion.setFromUnitVectors(upAxis, string.sub(basePoint).normalize());
     }
     hub.rotation.y = turn;
+    lamp.position.set(0, 2.736, 0.171).applyQuaternion(hub.quaternion);
     for (const [i, { perch, animal }] of horses.entries()) {
       const lift = 0.472 + 0.146 * open * (0.81 + sin(turn * 3 + i * PI));
       perch.position.y = lift;
