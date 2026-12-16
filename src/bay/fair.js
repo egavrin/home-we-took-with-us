@@ -417,7 +417,8 @@ export function fair({ events, crew, map, port }, apples) {
       driver.rotation.y = push ? H : 2.349;
       const step = ((cart * 18.446) / 0.983) * TAU;
       attendant.pose(time, {
-        walk: push ? sin(cart * PI) * 0.91 : 0,
+        walk: push ? smooth(0, 0.041, cart) * (1 - smooth(0.958, 1, cart)) : 0,
+        period: 0.983,
         stride: step,
         nod: push ? 0.176 : -0.343 * up,
         lean: 0.084,

@@ -71,7 +71,20 @@ function pillow(g, maps) {
       6
     );
   }
-  oval(basket, cover, [0, 0.134, 0], [0.311, 0.089, 0.388]);
+  // A soft contact patch follows the curved cushion under the kitten.
+  const pad = oval(basket, cover, [0, 0.134, 0], [0.311, 0.089, 0.388], null, 64);
+  const points = pad.geometry.attributes.position;
+  const shade = new T.BufferAttribute(new Float32Array(points.count * 3), 3);
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i),
+      z = points.getZ(i);
+    const body = Math.hypot((x + 0.052) / 0.223, (z + 0.022) / 0.254);
+    const paws = Math.hypot((x + 0.069) / 0.113, (z - 0.15) / 0.076);
+    const value = 0.07 + 0.93 * smooth(0.38, 1.155, Math.min(body, paws));
+    shade.setXYZ(i, value, value, value);
+  }
+  cover.vertexColors = true;
+  pad.geometry.setAttribute('color', shade);
   assemble(desk, 'Wicker basket and warm tools');
   const scarf = group(g);
   const red = paint(0xb92215, 0.88, 0, { map: maps.knit });
@@ -357,15 +370,15 @@ export function lastTrain({ scene, map, crew, events, route, maps, u }) {
     }
     putToBed?.(t);
     scarf.visible = arriving;
-    const waking = smooth(121, 132, t) - smooth(145.7, 150.5, t);
-    cat.root.position.set(3.229, 0.809, -10.386);
-    cat.root.rotation.y = -0.54;
+    const waking = smooth(121, 132, t) - smooth(145.5, 151, t);
+    cat.root.position.set(3.208, 0.838 - 0.02 * waking, -10.386);
+    cat.root.rotation.y = -0.681;
     cat.pose(time, {
       rest: 1 - waking * (1 - smooth(143.37, 146.48, t)),
-      turn: -0.166 - 0.061 * waking,
+      turn: 0.124 - 0.356 * waking + 0.066 * sin(1.47 * t),
       crouch: 0.966 - 0.317 * waking,
-      nod: 0.263 - 0.598 * waking,
-      tilt: 0.072 * sin(t * 0.71)
+      nod: 0.17 - 0.36 * waking,
+      tilt: 0.077 * sin(t * 0.71) - 0.108 * waking
     });
     paired?.(map.day(time) % 4 === 2 ? time % DAY : -1);
     if (!arriving) return;
@@ -373,20 +386,28 @@ export function lastTrain({ scene, map, crew, events, route, maps, u }) {
     engineer.root.position.y = -0.133 + 0.996 * (1 - smooth(105.98, 109.06, t));
     const kneel = during(111.35, 117.36, t),
       hang = during(123.81, 130.3, t),
-      pet = smooth(136.21, 139.76, t) - smooth(150, 153.51, t);
+      pet = smooth(136.21, 139.76, t) - smooth(146.49, 149.04, t);
     engineer.root.rotation.y -= 0.858 * smooth(130.24, 135.52, t);
-    engineer.root.position.x += 0.284 * smooth(131, 137, t);
-    engineer.root.position.z += 0.016 * smooth(131, 137, t);
+    engineer.root.position.x += 0.244 * smooth(131, 137, t);
+    engineer.root.position.z += -0.121 * smooth(131, 137, t);
+    const stroke = V(
+      0.163 - 0.083 * hang,
+      0.129 + 0.686 * hang - 0.105 * kneel,
+      0.241 + 0.243 * kneel + 0.14 * hang
+    );
+    if (pet) {
+      const crown = cat.head.localToWorld(V(0.004, 0.129, 0.064 + 0.032 * sin(t * 2.64)));
+      const reach = engineer.root.worldToLocal(crown);
+      reach.sub(V(0, 0.85 - 0.347 * 0.271, 0.042 * 0.271)).applyAxisAngle(V(1, 0, 0), -0.247 * 0.271);
+      stroke.lerp(reach, pet);
+    }
     engineer.pose(time, {
       ...gait,
       crouch: 0.839 * kneel + 0.271 * pet,
-      turn: 0.13 * sin(t * 0.71),
-      nod: 0.61 * kneel + 0.28 * pet - 0.149 * hang,
-      right: [
-        0.163 - 0.083 * hang,
-        0.129 + 0.686 * hang - 0.105 * kneel + (0.362 + 0.186 * waking) * pet,
-        0.241 + 0.243 * kneel + 0.14 * hang + 0.33 * pet + 0.047 * pet * sin(t * 2.83)
-      ]
+      turn: 0.13 * sin(t * 0.71) + 0.133 * pet,
+      nod: 0.61 * kneel + 0.32 * pet - 0.149 * hang,
+      stroke: pet,
+      right: stroke.toArray()
     });
     const hand = root.worldToLocal(engineer.hands[1].getWorldPosition(V(0, 0, 0)));
     scarf.position.copy(hand).lerp(V(2.521, 1.474, -10.673), smooth(126.33, 128.133, t));
@@ -477,8 +498,8 @@ export function lastTrain({ scene, map, crew, events, route, maps, u }) {
         return view(p(4.115 - 1.794 * k, 1.367 + 0.433 * k, -6.021), p(1.896, 1.823, -10.594), 39.88);
       case 'kitten':
         return view(
-          p(2.95 - 0.177 * k, 1.328 - 0.066 * k, -9.283 - 0.061 * k),
-          p(3.128, 1.09 - 0.072 * k, -10.241),
+          p(3.102 - 0.229 * k, 1.344 - 0.06 * k, -9.168 - 0.057 * k),
+          p(3.078, 1.08 - 0.063 * k, -10.294),
           31.249
         );
       case 'blanket':

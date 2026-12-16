@@ -303,7 +303,9 @@ function depot(root, map, m) {
   function update(t, time) {
     const draw = smooth(383.42, 386, t),
       turn = smooth(386.51, 389.62, t);
-    const step = smooth(390.73, 398.13, t) - smooth(416.3, 423.7, t);
+    const outward = smooth(390.73, 398.13, t),
+      returning = smooth(416.3, 423.7, t);
+    const step = outward - returning;
     const set = smooth(396.144, 398.84, t);
     const pass = smooth(401.79, 402.61, t);
     const leave = smooth(412.19, 415.67, t) + smooth(422.49, 425.66, t);
@@ -313,8 +315,10 @@ function depot(root, map, m) {
     clerk.root.position.set(3.24 - 3.19 * step, 0, -3.856 + 0.267 * step + 0.191 * sin(PI * step));
     clerk.root.rotation.y = -PI + H * (turn + set + leave);
     clerk.pose(time, {
-      walk: sin(PI * step),
-      stride: step * 3 * TAU,
+      walk: smooth(0, 0.081, step) * (1 - smooth(0.919, 1, step)),
+      period: 1.081,
+      stride: (outward + returning) * 3 * TAU,
+      reach: holding,
       left: grip(-1),
       right: grip(1),
       turn: -0.399 * set * (1 - leave * 0.5) + 0.129 * sin(0.92 * time),
@@ -471,7 +475,9 @@ export function post(root, map, m, fleet, maps) {
     const takeOff = smooth(115.53, 117.21, t) - smooth(121.71, 124, t);
     const back = smooth(248, 261, t);
     const along = progress - back;
-    const west = smooth(148.5, 155.21, t) - smooth(238.84, 245.5, t);
+    const visit = smooth(148.5, 155.21, t),
+      home = smooth(238.84, 245.5, t);
+    const west = visit - home;
     courier.root.position.set(
       -60.98 + 0.37 * sin(PI * along) - 3.409 * west,
       0.778,
@@ -482,7 +488,7 @@ export function post(root, map, m, fleet, maps) {
       PI * turn +
       smooth(115, 120, t) * 0.745 -
       (PI + 0.745) * smooth(245.56, 248.46, t) -
-      2.314 * (smooth(145, 148, t) - smooth(235, 238, t));
+      PI * (smooth(145, 148, t) - smooth(235, 238, t));
     const reach = receive - lift + unload;
     const push = smooth(184.067, 187.461, t) - smooth(189.59, 192.65, t);
     const grip = (s) => [
@@ -491,8 +497,13 @@ export function post(root, map, m, fleet, maps) {
       0.137 + 0.343 * receive + 0.157 * reach + 0.275 * push
     ];
     courier.pose(time, {
-      walk: walk + sin(PI * back) + sin(PI * west),
-      stride: (along * 6 + west * 4) * TAU,
+      walk:
+        walk +
+        smooth(0, 0.066, back) * (1 - smooth(0.934, 1, back)) +
+        smooth(0, 0.079, west) * (1 - smooth(0.921, 1, west)),
+      period: 1.26,
+      stride: ((progress + back) * 6 + (visit + home) * 4) * TAU,
+      reach: receive + push,
       lean: 0.221 * reach + 0.28 * push,
       nod: 0.231 * receive + 0.11 * sin(time * 0.96) + 0.337 * push,
       turn: 0.24 * sin(time * 0.791),

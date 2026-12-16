@@ -323,7 +323,7 @@ export function afterRain({ scene, route, crew, events, maps, u, compact, map })
         wag: 0.52
       });
       if (sip > 0.12) {
-        pass.set(0, -0.093, 0.261);
+        pass.set(0, -0.111, 0.212);
         dog.head.localToWorld(pass).sub(center);
         pool.source.value.set(pass.x, pass.z);
       }

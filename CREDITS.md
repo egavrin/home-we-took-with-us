@@ -18,7 +18,7 @@ The train, launch, buildings, dolphins, snow globe and pearl are original models
 
 ## After the rain, the village and the seasons
 
-The six cards on **Новые истории** and all the stills and video previews are captures from this edition's Three.js renderer. The faces, painted birds, station café, pie, carousel, shed, winch, turntable, sail, projector, plants, tools and drawings of the journeys were made for this project. The optical effects use local geometry, lighting, textures and shaders. The camper bake retains the original visibility data for fixed parts. The wipers now move separately.
+The six cards on **Новые истории** and all the stills and video previews are captures from this edition's Three.js renderer. The painted birds, station café, pie, carousel, shed, winch, turntable, sail, projector, plants, tools and drawings of the journeys were made for this project. The optical effects use local geometry, lighting, textures and shaders. The camper bake retains the original visibility data for fixed parts. The wipers now move separately.
 
 The palette for the birds and flowers comes from the two local album pictures. The program samples their colours in memory. The house, garden and birds have authored shapes and motion. The projector shows local pictures and hand-drawn travel sketches.
 
@@ -27,6 +27,7 @@ The wheel sounds in `assets/audio/wheels.mp3` are an original synthesized percus
 ## Code and type
 
 - [Three.js r180](https://github.com/mrdoob/three.js/tree/r180) and its RoundedBoxGeometry and BufferGeometryUtils modules, © 2010–2025 Three.js authors. MIT. The add-on imports point at the local distribution. See [the full license](vendor/THREE-LICENSE.txt).
+- [fflate 0.8.2](https://github.com/101arrowz/fflate/tree/v0.8.2) by Arjun Barrett, MIT. The [local gzip reader](vendor/gunzip.js) includes the licence and runs only on browsers without native decompression.
 - [Literata](https://github.com/googlefonts/literata), © 2017 The Literata Project Authors. SIL Open Font License 1.1. The local WOFF file is a subset of the [Google Fonts](https://fonts.google.com/specimen/Literata) medium face with Cyrillic and Latin glyphs. See [the full license](assets/fonts/OFL.txt).
 
 ## Surface maps
@@ -120,15 +121,25 @@ These photographs informed the proportions, materials and movement of the origin
 - The underwater studies used [NOAA Fisheries' humpback whale](https://www.fisheries.noaa.gov/species/humpback-whale), Monterey Bay Aquarium's [kelp forest](https://www.montereybayaquarium.org/visit/exhibits/kelp-forest) and [moon jelly](https://www.montereybayaquarium.org/animals/animals-a-to-z/moon-jelly), and the [C-Researcher](https://www.uboatworx.com/model/c-researcher-3).
 - The bay takes cues from [Glenfinnan Viaduct](https://commons.wikimedia.org/wiki/File:Jacobite_on_Glenfinnan_Viaduct_2_20211024.jpg), [West Quoddy Head Light](https://commons.wikimedia.org/wiki/File:West_Quoddy_Head_Light.jpg) and [Giessbach Falls](https://www.bls.ch/fr/dienstleistungen/waehrend-der-reise/kundenmagazin-2018-2/fensterblick-giessbach). The castle study used the [Château de Pierrefonds](https://incontournables.oise-valdoise.com/site/centre-des-monuments-nationaux/).
 
+### People and animal animation
+
+The two local packs `assets/materials/folk.bin` and `assets/materials/fur.bin` contain fitted meshes, skin weights, skeletons and sampled motion. The renderer uses the same packs in the interactive journeys, stills and films.
+
+- The human base, facial expressions, hair, clothes, shoes and skin maps come from [MakeHuman and MPFB](https://github.com/makehumancommunity/mpfb2) via [HumanForge v0.5.0](https://github.com/abdulrehman043/humanforge/tree/v0.5.0/assets/human). The [asset manifest](https://github.com/abdulrehman043/humanforge/blob/v0.5.0/LICENSE.ASSETS.md) lists them under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The 17 character variants use new proportions, clothing colours, hats, scarves, accessories, joints and hand poses. `folk.webp` is a reduced atlas of the visible surfaces.
+- Two strides from [CMU Graphics Lab, subject 07, trial 04](https://mocap.cs.cmu.edu/subjects/07/) supply the walking rhythm. They were averaged, retimed by distance and fitted to the characters. See the [use conditions](https://mocap.cs.cmu.edu/) and [FAQ](https://mocap.cs.cmu.edu/faqs.php). The capture files are excluded. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+- [Border Collie](https://vinish.dev/free-3d-models/dogs), [Orange Tabby](https://vinish.dev/free-3d-models/cats), [Sheep and Lamb](https://vinish.dev/free-3d-models/farm-animals), [Mute Swan](https://vinish.dev/free-3d-models/water-birds) and [Herring Gull](https://vinish.dev/free-3d-models/birds) by [vinish.dev](https://vinish.dev/free-3d-models/) use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include mesh reduction, fitted skeletons, eye and collar details, resampled clips, foot placement and new poses. The tabby uses the adapted rig and motion with the Grab3D mesh below. `pile.webp`, `wool.webp` and `plume.webp` are reduced material maps. The hind and fawn coats also use a detail layer derived from the collie fur.
+- [Tabby Cat](https://grab3d.com/models/animals/cat/), [Rabbit](https://grab3d.com/models/animals/rabbit/), [Red Squirrel](https://grab3d.com/models/animals/squirrel/) and [Red Deer Stag](https://grab3d.com/models/animals/red-deer-stag/) from Grab3D use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The project uses reduced meshes, new weights and authored motion. `pelts.webp` combines the cat, rabbit and squirrel coats.
+- [Red Deer Hind](https://mint.gg/free-3d-models/red-deer-hind) and [Spotted Fawn](https://mint.gg/free-3d-models/spotted-fawn) from Mint use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The deer share a grazing rig. `deerhide.webp` combines the three coat maps and the adapted fur detail.
+
 ### The parcel and the neighbours
 
-The people, animals, moving joints, mail wagon, crane, parcel, dock, farm, garden, postboxes, lamps, paper boats and kite are original Three.js models and animation for this project. The motion and materials use the existing renderer and its bundled maps. The preview and stills come from the player.
+The mail wagon, crane, parcel, dock, farm, garden, postboxes, lamps, paper boats and kite are original models. The handoffs, greetings and other interactions were animated for this project. The preview and stills come from the player.
 
 For the collie's white bib, ears and low working posture, see [a working collie at Buttermere](https://www.photographybyfrankie.com/journal/working-collie-buttermere). The rabbit studies used [a side view](https://commons.wikimedia.org/wiki/File:Oryctolagus_cuniculus_-_euqirneto_-_419737670_%28cropped%29.jpeg) and [a resting rabbit in A Coruña](https://commons.wikimedia.org/wiki/File:Oryctolagus_cuniculus.011_-_A_Coru%C3%B1a_%28cropped_2%29.jpg). These photographs served as visual references only. The project includes no copies of them.
 
 ### Wildlife in the valley
 
-The deer, red squirrel, swan family and flying gulls use original geometry and animation. The following photographs informed the proportions, posture and colour of the animals. The project includes no copies of these photographs.
+The distant flock uses a separate instanced model made for this project. The following photographs informed the proportions, posture and colour of the animals. The project includes no copies of these photographs.
 
 - Red deer and calves in [Deeldenatuur’s red deer gallery](https://www.deeldenatuur.nl/tag/cervus%20elaphus)
 - Red squirrel [feeding on a stump](https://www.ardeaprints.com/uk-wildlife/red-squirrel-sitting-old-stump-eating-woodland-8707411.html) and [Scottish Highland wildlife](https://www.captureamoment.co.uk/portfolio/scottish-highlands-wildlife)

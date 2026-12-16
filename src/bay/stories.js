@@ -80,10 +80,6 @@ export function stories(scene, map, port, fleet, maps, wakes, waterLevel) {
   function register(stage, reflect = true) {
     stage.traverse((o) => {
       if (o.isSkinnedMesh) {
-        o.material.map = maps.knit;
-        o.material.color.multiplyScalar(o.parent.userData.seated ? 3.76 : 3.21);
-        o.material.normalMap = maps.fleece;
-        o.material.normalScale.set(0.27, 0.27);
         players.push(o.parent);
         if (o.parent.userData.seated || ['swan', 'cygnet'].includes(o.parent.name)) return;
         const contact = new T.Mesh(ellipse, shade);
@@ -92,7 +88,18 @@ export function stories(scene, map, port, fleet, maps, wakes, waterLevel) {
         const pet = ['lamb', 'dog', 'ewe', 'cat', 'stag', 'hind', 'calf'].includes(o.parent.name);
         contact.scale.set(pet ? 0.973 : 1.034, pet ? 1.796 : 0.743, 1);
         if (['stag', 'hind', 'calf'].includes(o.parent.name)) contact.scale.set(1.32, 2.38, 1);
-        if (o.parent.name === 'rabbit') contact.scale.set(0.611, 0.868, 1);
+        if (o.parent.name === 'cat') {
+          contact.scale.set(0.654, 1.042, 1);
+          contact.position.y = 0.002;
+        }
+        if (o.parent.name === 'rabbit') {
+          contact.scale.set(0.483, 0.612, 1);
+          contact.position.y = 0.003;
+        }
+        if (o.parent.name === 'gull') {
+          contact.scale.set(0.351, 0.521, 1);
+          contact.position.y = 0.003;
+        }
         if (o.parent.name === 'squirrel') {
           contact.scale.set(0.256, 0.294, 1);
           contact.position.y = 0.002;

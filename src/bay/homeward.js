@@ -1,5 +1,18 @@
-import { group, bar, disk, ring, oval, paint, tube, assemble, V, HALF_PI as H } from '../camper/workshop.js';
+import {
+  group,
+  bar,
+  disk,
+  ring,
+  oval,
+  paint,
+  tube,
+  assemble,
+  V,
+  TAU,
+  HALF_PI as H
+} from '../camper/workshop.js';
 import { DAY } from './map.js';
+import { actor } from './cast.js';
 import { person } from './figures.js';
 import { rigPoint } from './fleet.js';
 import { smooth } from '../routes.js';
@@ -7,62 +20,20 @@ import { smooth } from '../routes.js';
 const { sin, cos, PI } = Math;
 const both = [-1, 1];
 
-function gull(parent, m) {
-  const g = group(parent),
-    body = group(g);
-  const slate = paint(0x697786, 0.85),
-    grey = paint(0xa6b8bf, 0.89);
-  const head = group(g, [0, 0.341, -0.163]);
-  oval(head, m.ivory, [0, 0.01, 0], [0.087, 0.092, 0.124]);
-  oval(head, m.ochre, [0, -0.013, -0.156], [0.026, 0.018, 0.099], [-0.098, 0, 0]);
-  oval(head, m.poppy, [0, -0.023, -0.235], [0.018, 0.016, 0.018]);
-  oval(body, m.ivory, [0, 0.211, 0.008], [0.126, 0.129, 0.251], [-0.024, 0, 0]);
-  oval(body, m.ivory, [0, 0.272, -0.121], [0.091, 0.119, 0.099], [0.49, 0, 0]);
-  for (let j = -3; j <= 3; j++)
-    oval(body, grey, [0.023 * j, 0.213, 0.294], [0.026, 0.012, 0.124], [-0.106, 0.084 * j, 0], 8);
-  const wings = [];
-  for (const s of both) {
-    oval(head, m.iron, [s * 0.068, 0.017, -0.059], [0.014, 0.016, 0.012]);
-    oval(head, m.ivory, [s * 0.075, 0.022, -0.067], [0.004, 0.005, 0.004], null, 6);
-    bar(body, m.ochre, [s * 0.057, 0.113, 0], [s * 0.057, 0.017, 0.024], 0.0096);
-    for (let i = -1; i <= 1; i++)
-      bar(body, m.ochre, [s * 0.057, 0.011, 0.024], [s * 0.057 + 0.029 * i, 0.004, -0.043], 0.009);
-    const wing = group(g, [s * 0.078, 0.289, -0.071]);
-    oval(wing, grey, [0.18 * s, 0, 0.066], [0.245, 0.041, 0.092], [0, -s * 0.162, 0]);
-    for (let j = 0; j < 8; j++) {
-      const d = j / 7;
-      oval(
-        wing,
-        j < 5 ? slate : m.ivory,
-        [s * (0.355 + d * 0.13), -0.004, 0.121 + 0.127 * d],
-        [0.207, 0.011, 0.026],
-        [0, s * (-0.411 + 0.279 * d), 0],
-        9
-      );
-    }
-    assemble(wing, 'Gull wing', false);
-    wings.push(wing);
-  }
-  assemble(body, 'Sea gull');
-  assemble(head, 'Golden bill', false);
+function gull(parent) {
+  const { root, play, reset, joints, mesh } = actor(parent, 'gull');
   return (t, takeOff) => {
-    head.rotation.set(0.218 + 0.197 * sin(3.43 * t), 0.236 + 0.563 * sin(1.19 * t), 0.12 * sin(2.404 * t));
-    for (const [j, w] of wings.entries()) {
-      const side = both[j];
-      w.scale.x = 0.6 + 0.4 * takeOff;
-      w.rotation.set(
-        0.11,
-        side * (-1.217 * (1 - takeOff)),
-        side * (-0.272 + takeOff * (0.441 + 0.62 * sin(t * 8.716)))
-      );
-    }
     const soar = smooth(111.74, 118.19, t);
-    g.position.set(
-      1.164 + soar * 6.38,
-      0.486 + soar * 2.174 + 0.03 * takeOff * sin(t * 8.71),
-      -2.732 - 6.85 * soar
-    );
-    g.rotation.y = -0.693 + 0.151 * sin(0.829 * t);
+    reset();
+    play('idle', t / 3.2);
+    play('fly', (t - 111.36) / 0.72, takeOff);
+    play('glide', t / 3, smooth(114.34, 115.98, t));
+    const look = 1 - takeOff;
+    joints.Head.rotateY(look * (0.25 + 0.51 * sin(1.953 * t)));
+    joints.Head.rotateX(look * (0.118 + 0.105 * sin(3.43 * t)));
+    mesh.morphTargetInfluences[0] = Math.max(0, cos(1.637 * t - 3.25)) ** 287;
+    root.position.set(1.164 + soar * 6.38, 0.486 + soar * 2.174, -2.732 - 6.85 * soar);
+    root.rotation.y = PI - 0.693 + 0.151 * sin(0.829 * t);
   };
 }
 
@@ -132,7 +103,7 @@ function morningWash({ crew, port, maps, events }) {
       );
   }
   assemble(trail, 'Tracks of the gull');
-  const turn = gull(g, m);
+  const turn = gull(g);
   const p = (...point) => rigPoint(plane, ...point);
   events.tales.register(g, false);
   function update(active, t, time) {
@@ -265,13 +236,19 @@ function balloonLanding({ crew, port, events }) {
     bundle.scale.set(1.08 - 0.069 * belt, 0.792, belt);
     attendant.root.position.set(2.899, 0, -1.444);
     if (Math.abs(h) > 23.13) return;
-    const arc = smooth(-21.7, -9.084, h) - smooth(9, 20.78, h);
+    const outward = smooth(-21.7, -9.084, h),
+      returning = smooth(9, 20.78, h);
+    const arc = outward - returning;
     const kneel = smooth(-7.321, -3, h) - smooth(4.732, 8.514, h);
     attendant.root.position.set(2.899 - 4.383 * arc, 0, -1.444 - 1.46 * sin(PI * arc) + 0.84 * arc);
-    attendant.root.rotation.y = -1.52 - 1.43 * sin(PI * arc);
+    attendant.root.rotation.y =
+      Math.atan2(-4.383, 0.84 - 1.46 * PI * cos(PI * arc)) +
+      PI * (smooth(5.9, 8.94, h) - smooth(20.8, 23.1, h));
     attendant.pose(time, {
-      walk: sin(arc * PI),
-      stride: arc * 34,
+      walk: smooth(0, 0.063, arc) * (1 - smooth(0.937, 1, arc)),
+      period: 1.102,
+      stride: (outward + returning) * 5 * TAU,
+      reach: kneel,
       lean: 0.476 * kneel,
       turn: 0.116,
       nod: 0.371 * kneel - 0.366 * (1 - arc),

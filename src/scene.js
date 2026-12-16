@@ -1,12 +1,13 @@
 import * as T from '../vendor/three.module.min.js';
 import { createBay } from './bay/film.js';
+import { readCast } from './bay/cast.js';
 import { smooth } from './routes.js';
 import { occlusion } from './camper/shading.js';
 
 const loader = new T.TextureLoader();
 
 export async function pictures(route, onFile) {
-  const maps = {};
+  const maps = { cast: {} };
   const cabinId = route.cabin;
   async function load(name, file, print = false) {
     let tex;
@@ -49,6 +50,11 @@ export async function pictures(route, onFile) {
       'knit',
       'gneiss'
     ].map((name) => load(name, 'materials/' + name + '.webp')),
+    ...['folk', 'fur'].map(async (id) => Object.assign(maps.cast, await readCast(id))),
+    ...['deerhide', 'pile', 'folk', 'pelts', 'wool', 'plume'].map(async (id) => {
+      await load(id, 'materials/' + id + '.webp');
+      maps[id].colorSpace = T.SRGBColorSpace;
+    }),
     fetch('assets/materials/banks.bin').then(async (response) => {
       if (!response.ok) throw new Error('Missing woodland meshes');
       maps.woodland = new Int16Array(await response.arrayBuffer());

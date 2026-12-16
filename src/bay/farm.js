@@ -455,6 +455,7 @@ export function farm(root, m, mail) {
     const home = smooth(191, 192.34, t);
     const approach = t > 304 ? t - 181.131 : t > 180 ? 158.348 - (t - 180) * 0.669 : t;
     const motion = hurry(child.root, approach);
+    if (t > 180 && t <= 304) motion.stride *= -1;
     child.root.position.x += 0.21 * smooth(155, 158, approach);
     child.root.rotation.y +=
       -0.301 * smooth(154.7, 158.18, approach) + PI * (smooth(177.3, 180, t) - smooth(190.5, 193.33, t));
@@ -464,7 +465,7 @@ export function farm(root, m, mail) {
     const pet = smooth(245.2, 249.35, t) - smooth(256.7, 260.5, t);
     const left = V(-0.266, 0.138 + 0.774 * holding * lift, 0.14 + 0.287 * holding);
     if (stroke) {
-      const ear = herd.dog.head.localToWorld(V(0, 0.154, 0.034 + 0.078 * sin(3.57 * time)));
+      const ear = herd.dog.head.localToWorld(V(0, 0.08, 0.032 + 0.063 * sin(3.57 * time)));
       const reach = child.root.worldToLocal(ear).sub(V(0, 0.85, 0));
       left.lerp(reach, stroke);
     }
@@ -476,6 +477,8 @@ export function farm(root, m, mail) {
         0.583 * pet,
       lean: 0.311 * unbox,
       crouch: unbox,
+      pet: stroke,
+      reach: Math.max(unbox, holding, pet),
       left: left.toArray(),
       right: [0.229, 0.156 + 0.153 * holding * lift, 0.138 + 0.474 * holding - 0.206 * lift]
     });
@@ -497,6 +500,7 @@ export function farm(root, m, mail) {
       }
       child.pose(time, {
         ...steps,
+        reach: Math.max(unfold, up),
         crouch: unfold,
         lean: 0.34 * unfold,
         turn: -0.187 + 0.13 * sin(time),

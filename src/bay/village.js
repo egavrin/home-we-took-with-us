@@ -59,8 +59,9 @@ function letterBox(root, m, map, [, , , door, lane], style, i) {
       .lerp(V(0.332, 0.113, 0.342), hold)
       .lerp(V(0.315 / scale, h / scale - 0.85, 0.505 / scale), reach);
     neighbor.pose(time, {
-      walk: sin(PI * along),
-      stride: (along * length * TAU) / (1.116 * scale),
+      walk: smooth(0, 0.068, along) * (1 - smooth(0.932, 1, along)),
+      period: 1.116 * scale,
+      stride: ((enter + leave) * length * TAU) / (1.116 * scale),
       right: hold ? hnd.toArray() : null,
       turn: 0.189 * sin(0.841 * time),
       nod: 0.116 + 0.201 * reach,

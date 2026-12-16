@@ -13,6 +13,7 @@ import { stories } from './stories.js';
 import { falls } from './falls.js';
 import { grove } from './grove.js';
 import { harbour } from './harbor.js';
+import { prepareCast } from './cast.js';
 import { fleet } from './fleet.js';
 import { reef } from './reef.js';
 import { deepSky, shoal } from './undersea.js';
@@ -63,6 +64,7 @@ export function createBay(renderer, route, maps, compact, probe) {
   const seed = route.endless ? Math.floor(Math.random() * 4294967296) : 0;
   const map = bay(route.id, seed, route.visit),
     scene = new T.Scene();
+  prepareCast(scene, maps);
   scene.environment = probe;
   const camera = new T.PerspectiveCamera(54, 16 / 9, 0.029, 3200);
   camera.rotation.order = 'YXZ';

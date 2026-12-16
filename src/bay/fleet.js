@@ -59,7 +59,8 @@ function passengers({ train, plane, boat, dive }) {
   board(plane, 'Floatplane pilot', [-0.42, 1.407, -0.603], 0.862, 0x306277, 'guard', [0.17, 0.19, 0.664], 0, {
     trim: 0xffc556
   });
-  board(boat, 'Helmswoman', [-0.314, 0.356, -0.525], 0.878, 0xb73724, 'bow', [0.276, 0.288, 0.519], 0, {
+  board(boat, 'Helmswoman', [-0.314, 0.356, -0.525], 0.878, 0xb73724, 'guard', [0.277, 0.309, 0.534], 0, {
+    braid: true,
     hair: 0x512d25,
     trim: 0xf3cb69
   });
@@ -78,9 +79,10 @@ function passengers({ train, plane, boat, dive }) {
     for (const [i, { actor, hands, facing }] of riders.entries()) {
       const [x, y, z] = hands ?? [0.139, 0.053, 0.308];
       const glance = Math.sin(time * 0.514 + i * 4.68);
+      const centre = actor.root.parent === boat ? -0.018 : 0;
       actor.pose(time, {
-        left: [-x, y, z],
-        right: [x, y, z],
+        left: [centre - x, y, z],
+        right: [centre + x, y, z],
         wave: i === 2 ? smooth(0.33, 0.93, Math.cos(time * 0.87)) : 0,
         lean: hands ? 0.066 : 0.119,
         turn:

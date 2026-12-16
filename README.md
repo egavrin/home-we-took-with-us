@@ -6,6 +6,8 @@
 
 The demo uses seven original sample prints. Load it in a recent browser and tap a picture. The page loads the selected route from this site. It needs no account or external service. For fully offline use, download and extract this repository and use the local launcher.
 
+[Meet the neighbours in 55 seconds](https://egavrin.github.io/home-we-took-with-us/neighbours.mp4). At the café, the baker waits for the child to take the plate with both hands. By the railway, a collie stops to drink. In the engine shed, a tabby curls up under the driver’s hand.
+
 ## Six stories to try together
 
 Start on **Новые истории**. Each picture opens a complete three-minute film in the live 3D world. [Watch the six stories in one minute](https://egavrin.github.io/home-we-took-with-us/new-stories.mp4) or try this pair in order. Watch **Яблочный поезд** through the last scene, then start **Кино на парусе**. The projectionist has kept a page from your trip.
@@ -177,7 +179,9 @@ All eighteen choices use the same [map](src/bay/map.js), [fleet](src/bay/fleet.j
 
 The [director](src/bay/director.js) chooses shots from the current positions of the vehicles. It reserves time for handoffs and makes room for all six vehicles each day. The [weather](src/bay/weather.js) has its own cycle. Returning to the same instant in a session reproduces the same breeze, rain, passengers and camera sequence. The [score](src/sound.js) joins its last chord to its opening in continuous mode. The narrator speaks once at departure in that mode.
 
-The [mail wagon](src/bay/post.js), [pasture](src/bay/farm.js), [paper boats](src/bay/replies.js), [kite](src/bay/kite.js), [garden](src/bay/garden.js) and [postboxes](src/bay/village.js) share one [story clock](src/bay/stories.js). The [people](src/bay/figures.js) and [animals](src/bay/animals.js) use articulated meshes. The collie's stride follows distance travelled. Each planted paw moves back relative to the body while the other paws step through.
+The [mail wagon](src/bay/post.js), [pasture](src/bay/farm.js), [paper boats](src/bay/replies.js), [kite](src/bay/kite.js), [garden](src/bay/garden.js) and [postboxes](src/bay/village.js) share one [story clock](src/bay/stories.js). The [people](src/bay/figures.js) and [animals](src/bay/animals.js) share a [local animation player](src/bay/cast.js). It samples each pose from story time or distance travelled. The same paw stays planted when the camera changes. The courier uses a recorded walking rhythm while both hands hold the parcel. The baker waits for the child's hands to reach the plate. The tabby leans into the engineer's hand, then tucks its paws under its chest.
+
+The [asset credits](CREDITS.md#people-and-animal-animation) list the source models, motion, changes and licences. The scene loads the reduced geometry, clips and textures from `assets/materials`. It never contacts an asset library.
 
 The [train](src/vehicles/train.js) follows the rails one carriage at a time. The [launch](src/vehicles/launch.js) samples the wave height across its hull. The [water surface](src/world/waves.js) combines reflected scenery, shallows, ripples and wakes. Compact screens use fewer [plants](src/bay/grove.js) and a smaller reflection buffer. The [sleeping car and boat cabin](src/vehicles/berth.js) use separate baked light maps.
 

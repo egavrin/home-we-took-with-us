@@ -366,16 +366,18 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
     basket.rotation.y += (PI * 0.5 - basket.rotation.y) * set;
     const reach = smooth(77.29, 80.14, t) - smooth(82.167, 84.6, t);
     const offer = smooth(91.4, 95.27, t) - smooth(102, 104, t);
-    const hold = smooth(109.37, 113.1, t);
+    const hold = smooth(107.831, 110.53, t);
     const walkBoy = t < 85 ? get : t < 115.65 ? give : carry;
     const reachUp = offer + 0.866 * hold - 0.476 * smooth(114.34, 116.87, t);
     const grasp = (s) => [
-      0.161 * s,
+      (0.161 - 0.017 * hold) * s,
       0.013 + 0.736 * reachUp - 0.109 * reach,
-      0.227 + 0.273 * reach + 0.205 * reachUp
+      0.227 + 0.273 * reach + 0.205 * reachUp + 0.057 * hold
     ];
     lad.pose(time, {
       ...walkBoy(lad.root, t),
+      reach: Math.max(reach, smooth(78.28, 79.85, t) - smooth(99.06, 101.11, t), hold),
+      tray: hold,
       crouch: reach,
       lean: 0.413 * reach,
       nod: 0.787 * reach - 0.246 * offer + 0.124 * hold,
@@ -384,17 +386,23 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
       turn: 0.154 * cos(t * 0.576)
     });
     const accept = smooth(92, 97, t) - smooth(102.29, 105.3, t),
-      serve = smooth(106.46, 110.43, t) - smooth(113.421, 116, t);
+      tray = smooth(103.58, 105.55, t) - smooth(113.452, 115.61, t),
+      serve = smooth(105.64, 110.29, t) - smooth(112.39, 114.17, t);
     baker.pose(time, {
       nod: 0.322,
+      tray,
       turn: -0.359 + 0.216 * sin(t * 0.561),
       lean: 0.26 * (accept + serve),
       right: [
-        0.207 - 0.283 * accept,
-        0.223 + 0.212 * serve + 0.196 * accept,
-        0.297 + 0.223 * accept + 0.275 * serve
+        0.207 - 0.283 * accept - 0.094 * tray,
+        0.223 - 0.136 * tray + 0.274 * serve + 0.196 * accept,
+        0.297 + 0.223 * accept + 0.103 * tray + 0.197 * serve
       ],
-      left: [-0.236, 0.227 + 0.205 * serve, 0.271 + 0.288 * serve],
+      left: [
+        -0.236 + 0.123 * tray,
+        0.227 - 0.14 * tray + 0.274 * serve,
+        0.271 + 0.129 * tray + 0.197 * serve
+      ],
       wave: smooth(125, 129, t) - smooth(133, 138, t)
     });
     const fallTime = Math.min(1, Math.max(0, (t - 15.73) / 0.533));
@@ -419,20 +427,22 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
     apple.position.lerp(V(0.768, 1.132, 1.303), smooth(99.79, 102.243, t));
     shadow.position.set(apple.position.x, 0.006, apple.position.z);
     shadow.scale.setScalar(1 - smooth(0.118, 0.48, apple.position.y));
-    service.position.set(-0.33, 1.045, 1.326);
+    // The baker lifts the plate, holds it level until both pairs of hands meet,
+    // then lets go before the child turns away from the counter.
+    service.position.set(0.387, 1.045, 1.326);
     service.position.lerp(
       palm(baker, 0)
         .clone()
         .lerp(palm(baker, 1), 0.5)
-        .add(V(0, 0.019, 0)),
-      smooth(105.4, 109.28, t)
+        .add(V(0, 0.019, 0.046)),
+      smooth(105.6, 105.98, t)
     );
     service.position.lerp(
       palm(lad, 1)
         .clone()
         .lerp(hand, 0.5)
-        .add(V(0, 0.035, 0)),
-      smooth(110.22, 113.6, t)
+        .add(V(0, 0.012, 0.042).applyQuaternion(lad.root.quaternion)),
+      smooth(110.67, 112.24, t)
     );
   }
   function frame(take, time, view) {
@@ -484,8 +494,8 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
         return view(p(-0.936 - 0.657 * k, 1.253 + 0.196 * k, 2.463), p(0.336, 1.304, 1.494), 37.34);
       case 'crust':
         return view(
-          p(-0.888 + 0.683 * k, 1.344 - 0.037 * k, 1.846 + 0.217 * k),
-          p(-0.294, 1.138, 1.371),
+          p(-0.293 + 0.211 * k, 1.435 + 0.051 * k, 1.781 + 0.339 * k),
+          p(0.384, 1.106 + 0.089 * k, 1.331 + 0.231 * k),
           34.43
         );
       case 'serve':

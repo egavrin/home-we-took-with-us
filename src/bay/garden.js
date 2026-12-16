@@ -145,8 +145,8 @@ export function garden(root, map, m, camper) {
       turn: 0.32 * turn,
       lean: 0.104,
       nod: -0.05,
-      left: [-0.234, 0.403, 0.395],
-      right: [0.192, 0.396, 0.394]
+      left: [-0.246, 0.377, 0.398],
+      right: [0.205, 0.377, 0.398]
     });
     gran.root.position.set(0.451, 0, -0.108);
     gran.root.rotation.y =
@@ -170,14 +170,14 @@ export function garden(root, map, m, camper) {
       const enter = smooth(-17 + i * 1.22, -11.43 + i * 1.773, t);
       const exit = smooth(5.912 + i * 1.423, 12.841 + i * 1.417, t);
       const walk = enter - exit;
-      const beat = TAU * (walk * (i ? 5 : 4)),
+      const beat = TAU * ((enter + exit) * (i ? 5 : 4)),
         bounce = 0.5 - 0.5 * cos(beat);
       const listen = smooth(-5.591 + i, -3.062 + i, t) - smooth(1.38 + i, 3.78 + i, t);
       const nibble =
         (smooth(-11.64 + i, -10.711 + i, t) - smooth(-6.48, -5.51, t)) * (0.791 + 0.179 * sin(time * 8));
       root.position.set(
         -2.141 + 1.708 * walk - i * 0.466,
-        0,
+        root.scale.x * (0.019 + 0.026 * nibble - 0.018 * listen),
         -0.563 + 0.75 * walk + 0.312 * i + 0.154 * sin(2.1 * PI * walk)
       );
       root.rotation.y =
