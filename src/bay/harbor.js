@@ -16,7 +16,7 @@ import {
   TAU
 } from '../camper/workshop.js';
 import { randomStream } from '../routes.js';
-import { pasture, roadRadius, railRadius as railAt, polar } from './map.js';
+import { deerGlades, pasture, roadRadius, railRadius as railAt, polar } from './map.js';
 
 const side = [-1, 1];
 function along(course, s) {
@@ -153,12 +153,12 @@ function mill(g, m, spinners, scale) {
   g.scale.setScalar(scale);
 }
 // Some slopes expose a full stone storey beneath the timber house.
-function chalet(g, m, paint, snow, variant, live) {
+function chalet(g, m, paint, snow, variant) {
   const upper = variant === 1;
   const level = upper ? 2.54 : 0;
   villageHouse(group(g, [0, level, 0]), m, paint, snow);
   // The garden lens looks uphill at the downhill side of the foundations.
-  const footing = live ? 5.54 : 3.54;
+  const footing = 5.54;
   block(g, m.stone, [0, 0.288 + (level - footing) * 0.5, 0], [7.887, footing + level, 5.97]);
   if (variant === 0) return;
   if (upper) {
@@ -304,10 +304,91 @@ function lightHouse(g, m) {
   }
 }
 
+// The same rest areas are visible from the train, the lake and the road.
+// Local x follows the road. Positive z points towards the water.
+function restAreas(homes, map, m, sites) {
+  function spot(id, along, across) {
+    const { point: p, forward: f } = map.actor('camper', 150, id);
+    const x = p.x + along * f.x - across * f.z,
+      z = p.z + along * f.z + across * f.x;
+    const at = new T.Vector3(x, map.height(x, z), z);
+    const yaw = Math.atan2(-f.z, f.x);
+    return { at, yaw, base: group(homes, at.toArray(), [0, yaw, 0]) };
+  }
+  const places = {};
+  for (const id of ['river', 'lake', 'sunset']) {
+    const site = spot(id, id === 'lake' ? 4.83 : -4.713, 3.575);
+    const g = site.base;
+    sites.push([site.at.x, site.at.z, 1.64]);
+    places[id] = { at: site.at, yaw: site.yaw };
+    // Slatted wooden seats with cast-iron straps and recessed bolt heads.
+    for (const s of side) {
+      const x = 0.775 * s;
+      for (const z of [-0.196, 0.196]) bar(g, m.iron, [x, -0.243, z], [x, 0.442, z * 0.71], 0.04, 0.031, 7);
+      block(g, m.iron, [x, 0.407, 0], [0.087, 0.077, 0.527], 0.012);
+      bar(g, m.iron, [x, 0.312, -0.172], [x, 0.953, -0.315], 0.037, 0.04, 7);
+      for (const h of [0.638, 0.816])
+        disk(g, m.brass, [x, h, -0.285 - (h - 0.639) * 0.2], 0.019, 0.063, [H, 0, 0], 0.021, 8);
+    }
+    for (let i = 0; i < 4; i++)
+      block(g, i % 2 ? m.pine : m.silvery, [0, 0.451, i * 0.132 - 0.192], [2.143, 0.047, 0.118], 0.011);
+    for (const h of [0.638, 0.816])
+      block(g, m.pine, [0, h, -0.186 - (h - 0.639) * 0.2], [2.143, 0.144, 0.049], 0.013, [-0.195, 0, 0]);
+  }
+  const pine = spot('forest', 4.682, 3.273),
+    trunk = pine.base;
+  sites.push([pine.at.x, pine.at.z, 1.47]);
+  disk(trunk, m.dark, [0, 0.219, 0], 0.197, 0.871, null, 0.273, 16);
+  disk(trunk, m.pine, [0, 0.657, 0], 0.188, 0.013, null, 0.193, 25);
+  for (let i = 1; i <= 7; i++)
+    ring(
+      trunk,
+      m.silvery,
+      [0.011 - 0.001 * i, 0.664, -0.017 + 0.002 * i],
+      i * 0.026 - 0.008,
+      0.0016,
+      [H, 0, 0],
+      32
+    );
+  for (let i = 0; i < 23; i++) {
+    const a = (TAU * i) / 23;
+    bar(
+      trunk,
+      i % 3 === 0 ? m.oak : m.dark,
+      [0.314 * Math.sin(a), -0.135, 0.314 * Math.cos(a)],
+      [0.175 * Math.sin(a), 0.611 + 0.042 * Math.cos(i * 13.47), 0.175 * Math.cos(a)],
+      0.108,
+      0.033,
+      6
+    );
+  }
+  places.forest = { at: pine.at.clone().add(new T.Vector3(0, 0.667, 0)), yaw: pine.yaw };
+  // A brass telescope looks across the bay from the foot of the towers.
+  const scope = spot('emerald', 5.462, 3.572);
+  const lens = group(scope.base, [0, 1.344, 0], [0.17, -0.87, 0]);
+  for (let i = 0; i < 3; i++)
+    bar(
+      scope.base,
+      m.oak,
+      [0.437 * Math.sin((TAU * i) / 3), -0.241, 0.437 * Math.cos((TAU * i) / 3)],
+      [0, 1.31, 0],
+      0.036,
+      0.043
+    );
+  disk(scope.base, m.brass, [0, 1.265, 0], 0.104, 0.167, null, 0.073, 14);
+  for (const [d, z, r, shade] of [
+    [0.833, 0.124, 0.084, m.paint],
+    [0.268, -0.358, 0.058, m.brass],
+    [0.119, 0.52, 0.112, m.brass],
+    [0.035, 0.584, 0.095, m.railGlass]
+  ])
+    disk(lens, shade, [0, 0, z], r, d, [H, 0, 0], r, 16);
+  return places;
+}
+
 export function harbour(scene, map, u, story) {
   const root = group(scene),
-    m = palettes(u, { berth: true, bay: true });
-  for (const mat of Object.values(m)) mat.defines = { AT_SEA: 1, BAY: 1 };
+    m = palettes(u);
   m.glow = lampGlow({
     get value() {
       return 0.334 * u.warmth.value + 0.21 * u.night.value;
@@ -324,7 +405,8 @@ export function harbour(scene, map, u, story) {
     hulls = group(root);
   /** @type {Array<[number,number,number,T.Vector3?,T.Vector3?,boolean?]>} Plot, clearance, path and field. */
   const sites = [[-224, 46, 5.347]];
-  if (story === 'world') sites.push([pasture[0], pasture[2], 14.5, null, null, true]);
+  sites.push([pasture[0], pasture[2], 14.5, null, null, true]);
+  for (const [x, z] of deerGlades) sites.push([x, z, 13.2]);
   terrace(homes, m);
   towers(root, m, sites);
   function plot(x, z, size) {
@@ -343,6 +425,7 @@ export function harbour(scene, map, u, story) {
       const p = polar(b, roadRadius(b) + d + r() * 8, 0);
       if (Math.abs(p.x + 222) < 17 && Math.abs(p.z - 46) < 26) continue;
       if (sites.some(([x, z, w]) => Math.hypot(x - p.x, z - p.z) < w + 4.5)) continue;
+      if (Math.hypot(p.x + 139, p.z - 177) < 39) continue;
       const y = map.height(p.x, p.z);
       const railDistance = Math.abs(Math.hypot(p.x, p.z / 0.9) - railAt(b));
       if (railDistance < 9) continue;
@@ -350,7 +433,7 @@ export function harbour(scene, map, u, story) {
       const scale = 0.846 + r() * 0.292;
       g.scale.set(scale * (1 + 0.141 * Math.sin(b * 76)), scale, scale);
       const variant = Math.abs(Math.floor(b * 134.17)) % 4;
-      chalet(g, m, colors[Math.floor(r() * colors.length)], story === 'aurora', variant, map.live);
+      chalet(g, m, colors[Math.floor(r() * colors.length)], story === 'aurora', variant);
       const h = variant === 1 ? 7.04 : 4.683;
       const house = block(
         hulls,
@@ -372,6 +455,7 @@ export function harbour(scene, map, u, story) {
   villageHouse(hall, m, m.brick, story === 'aurora', true);
   const hp = hall.getWorldPosition(new T.Vector3());
   plot(hp.x, hp.z, 18);
+  const places = restAreas(homes, map, m, sites);
   assemble(homes, 'Houses and station');
   for (const [a, d, s] of [
     [-1.888, -7.42, 0.911],
@@ -402,6 +486,7 @@ export function harbour(scene, map, u, story) {
   return {
     root,
     materials: m,
+    places,
     sites,
     update(t) {
       wheels.forEach((g, i) => (g.rotation.z = t * (0.145 + 0.028 * i) + i * 0.73));

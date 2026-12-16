@@ -152,7 +152,7 @@ function walk(points, start, end, period, look) {
       g.rotation.y += Math.atan2(sin(turn), cos(turn)) * smooth(look[0], look[1], t);
     }
     const walk = smooth(start, start + ease, t) - smooth(end - ease, end, t);
-    return { stride: (length * u * TAU) / period, walk };
+    return { stride: (length * u * TAU) / period, period, walk };
   }
   move.entry = bearing(0);
   move.exit = bearing(1);

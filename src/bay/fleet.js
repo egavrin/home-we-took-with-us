@@ -11,6 +11,7 @@ import { berth, nightLight } from '../vehicles/berth.js';
 import { weathering } from '../vehicles/finishes.js';
 import { aircraft, aerostat } from './flight.js';
 import { submersible } from './undersea.js';
+import { person } from './figures.js';
 import { routes, smooth } from '../routes.js';
 import { group, V } from '../camper/workshop.js';
 
@@ -21,6 +22,72 @@ export function flightAngle({ forward, point, bend }) {
   const pitch = Math.asin(forward.y) * 0.51 * smooth(0.02, 4, point.y);
   const bank = Math.atan(25 * bend) * smooth(2, 34, point.y);
   return new T.Euler(pitch, Math.atan2(-forward.x, -forward.z), bank * 0.65, 'YXZ');
+}
+
+// Riders belong to their moving seats. The engine and the rear coach rotate
+// independently on bends, so the people follow those cars, not the camera.
+function passengers({ train, plane, boat, dive }) {
+  const riders = [];
+  function board(parent, name, xyz, scale, coat, hat, hands, facing = 0, style = {}) {
+    const actor = person(parent, { name, scale, coat, hat, seated: true, ...style });
+    actor.root.position.set(...xyz);
+    actor.root.rotation.y = Math.PI + facing;
+    if (parent === dive) actor.root.traverse((part) => part.layers.set(3));
+    riders.push({ actor, hands, facing });
+  }
+  const engine = train.getObjectByName('Locomotive');
+  const rear = train.getObjectByName('Passenger coach');
+  board(
+    engine,
+    'Engine driver',
+    [0.849, 1.223, 2.428],
+    0.913,
+    0x256282,
+    'guard',
+    [0.197, 0.157, 0.457],
+    -0.17,
+    { beard: true }
+  );
+  board(train, 'Window traveller', [-0.78, 1.211, -1.401], 0.835, 0xe9a33e, 'bow', null, 0.31, {
+    braid: true,
+    skin: 0xb47850
+  });
+  board(rear, 'Young passenger', [0.778, 1.297, -1.33], 0.715, 0x1e8076, 'wool', null, -0.51, {
+    child: true
+  });
+  board(rear, 'Reader', [-0.78, 1.201, 2.031], 0.844, 0x913935, 'guard', null, 0.24);
+  board(plane, 'Floatplane pilot', [-0.42, 1.407, -0.603], 0.862, 0x306277, 'guard', [0.17, 0.19, 0.664], 0, {
+    trim: 0xffc556
+  });
+  board(boat, 'Helmswoman', [-0.314, 0.356, -0.525], 0.878, 0xb73724, 'bow', [0.276, 0.288, 0.519], 0, {
+    hair: 0x512d25,
+    trim: 0xf3cb69
+  });
+  board(
+    dive,
+    'Submersible pilot',
+    [-0.296, -1.073, -0.395],
+    0.803,
+    0xe67926,
+    'wool',
+    [0.18, 0.039, 0.478],
+    0,
+    { skin: 0xb47958 }
+  );
+  return (time) => {
+    for (const [i, { actor, hands, facing }] of riders.entries()) {
+      const [x, y, z] = hands ?? [0.139, 0.053, 0.308];
+      const glance = Math.sin(time * 0.514 + i * 4.68);
+      actor.pose(time, {
+        left: [-x, y, z],
+        right: [x, y, z],
+        wave: i === 2 ? smooth(0.33, 0.93, Math.cos(time * 0.87)) : 0,
+        lean: hands ? 0.066 : 0.119,
+        turn: 0.122 * glance + (hands ? 0.37 : 0.96) * facing,
+        nod: 0.052 * Math.sin(time * 0.921 + i) + (hands ? 0.049 : 0.126)
+      });
+    }
+  };
 }
 
 export function fleet(scene, map, route, maps, u, sea) {
@@ -53,8 +120,10 @@ export function fleet(scene, map, route, maps, u, sea) {
         const cabin = buildCabin(obj, m, views, { id: name, gallery: route.gallery });
         interior.push(...cabin.parts);
         if (cabinId === name) {
-          const gift = camperGift(obj, cabin, m, route.id);
-          settle = lastLight(obj, cabin, maps, m.light, route, gift);
+          const gift = ['balloon', 'emerald', 'world'].includes(route.id)
+            ? camperGift(obj, cabin, m, route.id)
+            : null;
+          settle = lastLight(obj, cabin, maps, m.light, { ...route, map }, gift);
         }
         break;
       }
@@ -62,7 +131,7 @@ export function fleet(scene, map, route, maps, u, sea) {
         turns[name] = buildTrain(obj, m, trainRoute, views, scene, u);
         break;
       case 'boat':
-        turns[name] = buildLaunch(obj, m, routes.boat, views);
+        turns[name] = buildLaunch(obj, m, routes.boat, views, u);
         break;
       case 'balloon':
         turns[name] = aerostat(obj, m, photo);
@@ -96,7 +165,9 @@ export function fleet(scene, map, route, maps, u, sea) {
       }
     });
   }
+  const ride = passengers(subject);
   function update(t) {
+    ride(t);
     for (const [id, g] of Object.entries(subject)) {
       const { point, forward, meters, bend } = map.actor(id, t, route.id);
       // The basket turns gently in the wind, independently of ground velocity.
@@ -139,13 +210,14 @@ export function fleet(scene, map, route, maps, u, sea) {
       else if (id === 'plane' || id === 'balloon' || id === 'dive') turns[id](t);
       else turns[id](meters, -Math.atan(bend * 2.7), t);
     }
-    settle(t, u.sunDir.value, u.warmth.value);
+    const lightTime = route.endless ? 130 + 35 * smooth(0.54, 1, u.warmth.value) : t;
+    settle(lightTime, u.sunDir.value, u.warmth.value);
   }
   function frame(camera, room, aboard) {
     for (const [id, g] of Object.entries(subject)) {
       const d = camera.position.distanceTo(g.position);
       const inside = aboard === id || d < 3.59;
-      windows[id].opacity = inside ? 0.068 : 0.374;
+      windows[id].opacity = inside ? 0.068 : 0.172 + 0.202 * smooth(7, 22, d);
       windows[id].emissiveIntensity = inside
         ? 0
         : 0.49 * smooth(0.37, 0.84, u.night.value) * smooth(4, 21, d);

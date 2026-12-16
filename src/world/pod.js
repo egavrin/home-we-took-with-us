@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.module.min.js';
-import { distance, smooth } from '../routes.js';
+import { smooth } from '../routes.js';
 import { TAU, assemble, group, oval, surface, tube } from '../camper/workshop.js';
 
 // The bow wave, mirrored body and surface ripples all use the same swimming phase.
@@ -126,7 +126,8 @@ function dolphin(scene, m, uniforms) {
   return { form, beat: skin.uniforms.beat };
 }
 
-export function pod(scene, m, route, uniforms) {
+// The pod joins the boat past the western arch, where the seabed drops away.
+export function pod(scene, m, path, uniforms) {
   const family = [
     [4.882, 2.95, 69.33, 6.293, 0.945],
     [7.214, 0.521, 70.69, 6.817, 0.745],
@@ -142,14 +143,21 @@ export function pod(scene, m, route, uniforms) {
     return (t, s, active) => {
       const cycle = ((t - crest) * TAU) / period;
       const theta = 0.19 * t + i;
-      const z = s + offset + 1.327 * Math.sin(theta);
-      const x = route.path(z) + d + 0.84 * Math.cos(t * 0.266 + i) + 0.007 * Math.min((t - 72) ** 2, 218);
+      const along = s + offset + 1.327 * Math.sin(theta);
+      const forward = path
+        .at(along + 8)
+        .sub(path.at(along - 8))
+        .normalize();
+      const p = path.at(along);
+      const side = d + 0.84 * Math.cos(t * 0.266 + i) + 0.0007 * (s - 219) ** 2;
+      const x = p.x - forward.z * side,
+        z = p.z + forward.x * side;
       const rise = Math.cos(cycle);
       const height = size * (1.463 * rise - 0.993) - (1 - active) * 3.3;
       form.visible = height > -2.11;
       uniforms.podVisible.value ||= form.visible;
-      form.position.set(x, height, -z);
-      const yaw = -Math.atan((route.path(z + 1) - route.path(z - 1)) * 0.5);
+      form.position.set(x, height, z);
+      const yaw = Math.atan2(-forward.x, -forward.z);
       form.rotation.set(
         -0.421 * Math.sin(cycle),
         yaw + 0.054 * Math.sin(theta),
@@ -159,16 +167,16 @@ export function pod(scene, m, route, uniforms) {
       beat.value = 4.62 * t + crest;
       ripple.set(
         x,
-        -z,
+        z,
         active * smooth(-0.52, 0.01, height) * (1 - 0.42 * smooth(0.031, 0.641, height)),
         size
       );
     };
   });
-  return (t) => {
+  return (t, meters) => {
+    const s = meters - Math.floor(meters / path.length) * path.length;
     uniforms.podVisible.value = false;
-    const active = smooth(52.4, 57.03, t) * (1 - smooth(87, 94, t));
-    const s = distance(t, route);
+    const active = smooth(141, 167, s) * (1 - smooth(265, 292, s));
     for (const dive of dives) dive(t, s, active);
   };
 }

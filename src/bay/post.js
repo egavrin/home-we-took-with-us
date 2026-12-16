@@ -17,7 +17,7 @@ import {
 } from '../camper/workshop.js';
 import { smooth, ramp } from '../routes.js';
 import { person } from './figures.js';
-import { pasture, POST_CAR } from './map.js';
+import { pasture, POST_CAR, WESTERN_BEND } from './map.js';
 import { flightAngle, rigPoint } from './fleet.js';
 
 const { sin, cos, PI, abs } = Math;
@@ -420,8 +420,14 @@ export function post(root, map, m, fleet, maps) {
     rope.scale.y = tip.y - hook.position.y;
     const crank = TAU * (lift * 0.81 + down * 5.19 - slack * 6 + hoist * 0.777);
     handle.rotation.x = crank;
+    // The guard greets the western cottages whenever this carriage passes them.
+    const village = 1 - smooth(8.7, 23.8, Math.abs(rail.offset(s - WESTERN_BEND)));
     const salute =
-      smooth(28, 29.3, t) - smooth(32, 34, t) + smooth(405.39, 406.65, t) - smooth(412.84, 414.11, t);
+      village +
+      smooth(28, 29.3, t) -
+      smooth(32, 34, t) +
+      smooth(405.39, 406.65, t) -
+      smooth(412.84, 414.11, t);
     const hello = smooth(384, 387, t) - smooth(395.68, 398.72, t);
     guard.root.rotation.y = PI * (1 - hello);
     const grip = V(-0.361, 0.182 + 0.141 * cos(crank), 0.392 - 0.141 * sin(crank));
@@ -429,7 +435,7 @@ export function post(root, map, m, fleet, maps) {
     guard.pose(time, {
       left: grip.toArray(),
       nod: 0.126 + 0.388 * reach - 0.583 * hello,
-      turn: -0.361 - 0.143 * sin(time * 0.8),
+      turn: -0.361 + 1.174 * village - 0.143 * sin(time * 0.8),
       wave: salute
     });
     skipper.root.rotation.y = 1.012 + 0.572 * sin(0.414 * time + 0.617);

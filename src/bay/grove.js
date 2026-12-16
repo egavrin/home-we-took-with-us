@@ -9,14 +9,17 @@ import {
   cascadeBed,
   coast,
   gardenPlot,
+  deerGlades,
   glade,
   islands,
   polar,
   radius,
   railRadius,
-  roadRadius
+  roadRadius,
+  turnout
 } from './map.js';
 import { air } from './land.js';
+import { willow } from '../world/trees.js';
 
 const vertex = /* glsl */ `
 attribute vec4 pigment;
@@ -408,7 +411,13 @@ function shrub(r, k) {
 
 // An aligned set of plant clusters, from the distant crowns to the shoots by the wheels.
 // Drawing a nearer layer adds detail to the same branches without swapping the silhouette.
-function batches(scene, u, compact, live) {
+function nearHerd(x, z, clearance) {
+  return deerGlades.some(
+    ([cx, cz]) => Math.abs(x - cx) < clearance && Math.hypot(x - cx, z - cz) < clearance
+  );
+}
+
+function batches(scene, u, compact) {
   const layers = new Map(),
     finishes = new Map(),
     caster = new T.MeshBasicMaterial();
@@ -419,8 +428,8 @@ function batches(scene, u, compact, live) {
   const sight = new T.Frustum(),
     vp = new T.Matrix4();
   function add(geo, x, y, z, scale, angle, range, mirror = false, shadow = false) {
-    if (live && Math.abs(x - gardenPlot[0]) < 2.64 && Math.hypot(x - gardenPlot[0], z - gardenPlot[2]) < 2.64)
-      return;
+    if (Math.abs(x - gardenPlot[0]) < 2.64 && Math.hypot(x - gardenPlot[0], z - gardenPlot[2]) < 2.64) return;
+    if (range > 63 && nearHerd(x, z, 6.6)) return;
     let batch = layers.get(geo);
     if (!batch) {
       batch = { geo, range, mirror, shadow, tiles: new Map(), count: 0 };
@@ -516,7 +525,7 @@ function shade(bank, x, z, w, factor, component) {
 export function grove(scene, map, u, sites, compact) {
   const r = randomStream(9184437),
     bank = u.contact.value;
-  const { add, finish } = batches(scene, u, compact, map.live);
+  const { add, finish } = batches(scene, u, compact);
   const species = Array.from({ length: 5 }, (_, k) => tree(r, k, compact));
   const ferns = fern(r, compact),
     heather = shrub(r, 7),
@@ -534,23 +543,37 @@ export function grove(scene, map, u, sites, compact) {
   const clear = (x, z) => {
     const a = bearing(x, z),
       d = radius(x, z);
-    return Math.min(Math.abs(d - roadRadius(a)) - 3.72, Math.abs(d - railRadius(a)) - 3.15);
+    return Math.min(
+      Math.max(d - roadRadius(a), roadRadius(a) - turnout(a) - d) - 3.72,
+      Math.abs(d - railRadius(a)) - 3.15
+    );
   };
   const flight = map.paths.balloon;
   // Include both axes of a rotated crown and half a path sample near the mooring.
-  const samples = map.live ? 420 : 140;
+  const samples = 420;
   const envelope = Array.from({ length: samples }, (_, j) => flight.at((j * flight.length) / samples)).filter(
     (p) => p.y < 45
   );
+  // The door paths end at postboxes. Reserve the footpath and space beside
+  // it for the people who walk down to send a letter.
+  const yards = sites.filter((row) => row[4]).map(([, , , door, lane]) => lane.clone().lerp(door, 0.19));
+  const resting = sites.filter(([, , w]) => w < 2);
   const plant = (k, x, z, y, s) => {
     const angle = r() * tau,
       model = species[k];
     const scale = point(s * (0.827 + 0.37 * r()), s * (0.87 + 0.351 * r()), s * (0.833 + 0.371 * r()));
-    if (map.live && glade(x, z) < 0.942 && radius(x, z) < railRadius(bearing(x, z)) + 2) {
+    const a = bearing(x, z),
+      offset = radius(x, z) - roadRadius(a);
+    // Leave room between the trunks for the water, the meadow and the picnic stops.
+    if (Math.abs(offset) < 23 && (turnout(a) > 0.21 || (a > 1.87 && a < 2.278))) return;
+    if (Math.abs(offset) < 37 && a > 0.004 && a < 0.482) return;
+    if (Math.abs(offset) < 18 && yards.some((p) => Math.hypot(p.x - x, p.z - z) < 7.46)) return;
+    if (nearHerd(x, z, 15)) return;
+    if (glade(x, z) < 0.942 && radius(x, z) < railRadius(bearing(x, z)) + 2) {
       add(heather, x, y - 0.171, z, s * 1.56, angle, 158, true);
       return;
     }
-    const width = map.live ? 10.96 + model.width * Math.max(scale.x, scale.z) : 9.8 + model.width * scale.x;
+    const width = 10.96 + model.width * Math.max(scale.x, scale.z);
     if (
       x < -123 &&
       envelope.some(
@@ -708,11 +731,12 @@ export function grove(scene, map, u, sites, compact) {
       for (const sign of [-1, 1]) {
         const spread = relief(p.x * 0.081, p.z * 0.081 + sign * 7.4);
         for (let i = 0; i < (compact ? 3 : 5); i++) {
-          const d = sign * (edge - 0.387 + (i === 0 ? 0 : 4.82 * r() ** 2));
+          const wider = !rail && sign < 0 ? turnout(bearing(p.x, p.z)) : 0;
+          const d = sign * (edge + wider - 0.387 + (i === 0 ? 0 : 4.82 * r() ** 2));
           const x = p.x - f.z * d + (r() - 0.5) * 0.59,
             z = p.z + f.x * d + (r() - 0.5) * 0.59;
           const y = map.height(x, z);
-          if (y < 0.36) continue;
+          if (y < 0.36 || resting.some(([a, b, w]) => Math.hypot(x - a, z - b) < w)) continue;
           if (i === 0) {
             add(tuft, x, y - 0.099, z, 0.416 + spread * 0.983, r() * tau, compact ? 42 : 81);
             if (!rail) add(blades, x, y - 0.037, z, 0.587 + 0.725 * r(), r() * tau, compact ? 20 : 37);
@@ -777,6 +801,70 @@ export function grove(scene, map, u, sites, compact) {
     if (r() < 0.248) plant(r() < 0.51 ? 2 : 4, x, z, y - 0.49, 0.261 + 0.51 * r());
     else if (r() < 0.476) boulder(x, z, y - 0.261, 1.76 + 3.86 * r());
     else add(heather, x, y - 0.269, z, 1.08 + 1.071 * r(), a, 233, true);
+  }
+  // Pendulous willows mark the river reach on both sides of the channel.
+  const reeds = randomStream(93184);
+  const trees = [willow(reeds, true), willow(reeds, true)];
+  for (const tree of trees) {
+    const dye = tree.attributes.pigment;
+    for (let i = 0; i < dye.count; ++i) if (dye.getW(i) !== 1) dye.setW(i, 6);
+  }
+  for (const [i, a] of [-0.388, -0.241, -0.132, -0.055, 0.111, 0.187, 0.333, 0.418, 0.52, 0.674].entries()) {
+    const tree = trees[i % 2];
+    const p = polar(a, roadRadius(a) - 9.8, 0);
+    const y = map.height(p.x, p.z) - 0.165;
+    const size = 0.767 + 0.294 * reeds(),
+      angle = -a + 0.24 * reeds();
+    add(tree, p.x, y, p.z, size, angle, 425, true);
+    add(tree.userData.shadowHull, p.x, y, p.z, size, angle, 117, false, true);
+    shade(bank, p.x, p.z, 5.2 * size, 0.724, 1);
+  }
+  // Leave the two wheel tracks clear and let a strip of grass grow between them.
+  for (let j = 0; j < map.paths.camper.length; j += 0.233) {
+    const path = map.paths.camper;
+    const p = path.at(j),
+      inset = turnout(bearing(p.x, p.z));
+    if (inset < 4.64) continue;
+    const f = path
+      .at(j + 0.17)
+      .sub(path.at(j - 0.17))
+      .normalize();
+    const d = -2.328 + 0.523 * (reeds() - 0.5);
+    const x = p.x - f.z * d,
+      z = p.z + f.x * d;
+    const height = map.height(x, z) + 0.045;
+    add(
+      blades,
+      x,
+      height,
+      z,
+      (0.235 + 0.42 * reeds()) * smooth(4.64, 5.25, inset),
+      tau * reeds(),
+      compact ? 30 : 57
+    );
+    if (reeds() < 0.078) add(flowers, x, height, z, 0.517, reeds() * tau, compact ? 28 : 51);
+  }
+  const golden = sward(reeds, [0.831, 0.641, 0.267], compact ? 12 : 18);
+  for (let i = 0; i < (compact ? 1800 : 3760); i++) {
+    const a = 1.819 + reeds() * 0.554;
+    const p = polar(a, roadRadius(a) + (reeds() < 0.42 ? -1 : 1) * (3.871 + reeds() ** 1.5 * 19), 0);
+    const { x, z } = p,
+      y = map.height(x, z);
+    if (y < 0.92 || occupied(x, z, 0.38) || clear(x, z) < 0.071) continue;
+    const scale = 0.432 + 0.98 * reeds() + relief(x * 0.131, z * 0.139) * 0.46;
+    add(golden, x, y - 0.049, z, scale, a + i * 0.391, compact ? 45 : 88);
+    if (i % 7 === 0) add(flowers, x, y, z, 1.31 * scale, i * 0.513, compact ? 30 : 52);
+  }
+  for (const [x, z] of deerGlades) {
+    for (let i = 0; i < (compact ? 710 : 1420); ++i) {
+      const a = i * 2.3999,
+        d = 6.01 * Math.sqrt(reeds());
+      const q = x + Math.sin(a) * d,
+        w = z + Math.cos(a) * d;
+      const scale = 0.317 + 0.364 * reeds() + 0.464 * smooth(3.21, 6, d);
+      add(i % 4 ? blades : golden, q, map.height(q, w) - 0.011, w, scale, a, compact ? 22 : 47);
+      if (i % 24 === 0) add(flowers, q, map.height(q, w), w, scale * 1.27, a, compact ? 22 : 47);
+    }
   }
   return finish();
 }

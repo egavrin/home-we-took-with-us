@@ -1,5 +1,5 @@
-import { SplineCurve, Vector2, Vector3 } from '../../vendor/three.module.min.js';
-import { assemble, bar, block, disk, group, ring, surface, tube, TAU } from '../camper/workshop.js';
+import { SplineCurve, Vector2 } from '../../vendor/three.module.min.js';
+import { bar, block, disk, group, surface, tube, TAU } from '../camper/workshop.js';
 
 export function balloon(parent, m, envelopeOnly = false) {
   const shape = new SplineCurve(
@@ -84,72 +84,4 @@ export function sailing(parent, m) {
     12.87 - (1 - v) * 0.68 * (1 - u),
     0.115 * Math.sin(u * 7.26)
   ]);
-}
-
-function rolls(g, m, r, route) {
-  for (const [s, d] of [
-    [43, 9],
-    [72, 21],
-    [84, 9.4],
-    [89, 10.2],
-    [104, 17],
-    [118, 22],
-    [141, 6.83],
-    [146, 9.25],
-    [186, 15.2],
-    [192, 22.64],
-    [196, 12.3],
-    [204, 18.3],
-    [259, 20],
-    [268, 16.3],
-    [338, 9.12],
-    [341, 8.75],
-    [358, 15.74],
-    [369, 12.82],
-    [391, -11.74],
-    [409, -7.68],
-    [424, -13.7],
-    [435, -10.29],
-    [455, -26.84],
-    [513, 8.38]
-  ]) {
-    const y = route.ground(d, s),
-      x = route.path(s) + d;
-    const dx = route.ground(d + 0.5, s) - route.ground(d - 0.5, s);
-    const ds = route.ground(d, s + 0.5) - route.ground(d, s - 0.5);
-    const scale = 0.88 + 0.35 * r(),
-      radius = 0.803 * scale;
-    const bed = group(g, [x, y - 0.048, -s]);
-    bed.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(-dx, 1, ds).normalize());
-    const roll = group(bed, [0, radius, 0], [0, r() * TAU, 0]);
-    disk(roll, m.straw, [0, 0, 0], radius, scale * 1.34, [Math.PI / 2, 0, 0], radius, 28);
-    for (const z of [-1, 1]) {
-      ring(roll, m.twine, [0, 0, z * scale * 0.418], radius, 0.015);
-      for (let j = 1; j < 5; j++) ring(roll, m.twine, [0, 0, z * scale * 0.673], radius * j * 0.195, 0.009);
-    }
-  }
-}
-
-export function alpine(scene, g, m, r, route) {
-  rolls(g, m, r, route);
-  const air = group(scene),
-    water = group(scene);
-  balloon(air, m);
-  sailing(water, m);
-  for (const [item, name] of [
-    [air, 'Balloon'],
-    [water, 'Sloop']
-  ]) {
-    assemble(item, name, false);
-    for (const piece of item.children) {
-      piece.castShadow = false;
-      piece.layers.enable(1);
-    }
-  }
-  return (time) => {
-    air.position.set(64 + time * 1.12, 54 - 20 * Math.sin(time * 0.013), -452 - 0.27 * time);
-    air.rotation.y = 0.041 + 0.013 * time;
-    water.position.set(135 - 0.287 * time, 0.016 * Math.sin(0.81 * time), -711 - 0.05 * time);
-    water.rotation.z = 0.013 * Math.sin(0.609 * time);
-  };
 }

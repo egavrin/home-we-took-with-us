@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three.module.min.js';
 import { group, assemble, bar, oval, surface, paint, TAU, HALF_PI as H } from '../camper/workshop.js';
+import { person } from './figures.js';
 import { sailing } from '../world/alpine.js';
 import { randomStream, smooth } from '../routes.js';
 import { breathing } from './map.js';
@@ -22,6 +23,19 @@ function cruiser(parent, m, size) {
     bar(boat, m.iron, [0.41, 12.74, 0], [-0.226, 0.774, s * 1.16], 0.012);
   }
   assemble(rig, 'Sloop with stays and rails', false);
+  const sailor = person(rig, {
+    name: 'Sailing crew',
+    hat: 'rain',
+    coat: size > 0.8 ? 0xf0a228 : 0x165878,
+    scale: 0.811,
+    seated: true
+  });
+  sailor.root.position.set(-2.976, 0.173, -0.147);
+  sailor.root.rotation.y = 1.35;
+  sailor.pose(0, { lean: 0.111, turn: -0.181, right: [0.196, 0.087, 0.317], left: [-0.158, 0.076, 0.352] });
+  sailor.root.traverse((o) => {
+    if (o.isMesh) o.frustumCulled = true;
+  });
   rig.scale.setScalar(size);
   return rig;
 }
@@ -85,6 +99,23 @@ function migration(parent, r) {
     flight.setMatrixAt(i, temp.matrix);
   }
   flock.add(flight);
+  // The second flock banks around the ridge. Its own lead and altitude let the
+  // seaplane catch it, pass under it and leave it behind on each crossing.
+  const formation = new T.InstancedMesh(bird.geometry, buff, 9);
+  for (let i = 0; i < formation.count; i++) {
+    const step = Math.ceil(i / 2),
+      side = i % 2 ? -1 : 1;
+    temp.position.set(
+      step * side * 2.39,
+      0.184 * step + 0.452 * Math.sin(i * 3.94),
+      step * 2.61 + 0.611 * Math.cos(i)
+    );
+    temp.rotation.set(-0.02, 0.081 * Math.sin(i * 7.26), 0.203 * Math.cos(i * 4.11));
+    temp.scale.setScalar(1 + 0.128 * Math.sin(i * 5.2));
+    temp.updateMatrix();
+    formation.setMatrixAt(i, temp.matrix);
+  }
+  parent.add(formation);
   const ticks = { value: 0 };
   buff.customProgramCacheKey = () => 'wingbeat';
   buff.onBeforeCompile = (shader) => {
@@ -108,8 +139,30 @@ function migration(parent, r) {
   };
   return {
     flock,
-    update(t) {
+    formation,
+    update(t, map) {
       ticks.value = t;
+      const path = map.paths.plane,
+        advance = map.flight(t);
+      const point = path.at(advance);
+      const f = path
+        .at(advance + 28)
+        .sub(path.at(advance - 28))
+        .normalize();
+      const ridge = smooth(0.165, 0.756, -Math.cos((TAU * advance) / path.length));
+      const harbour = 1 - smooth(17, 127, point.y);
+      const across = 23.82 + 4.236 * Math.cos(t * 0.126) - 15.26 * ridge + 16 * harbour;
+      const altitude = Math.max(
+        32 + 4.2 * Math.sin(t * 0.324),
+        point.y + 12.31 + 2.897 * ridge + 3.146 * Math.sin(t * 0.212)
+      );
+      formation.position.set(point.x - f.z * across, altitude, point.z + f.x * across);
+      formation.rotation.set(
+        Math.asin(f.y) * 0.7,
+        Math.atan2(-f.x, -f.z),
+        -0.127 * Math.cos(t * 0.38),
+        'YXZ'
+      );
       const a = t * 0.0431 + 1.238;
       flock.position.set(
         -38 + 109 * Math.cos(a),
@@ -287,9 +340,10 @@ export function wonders(scene, map, u, port, wildlife, compact) {
     sloop,
     cutter,
     flock: flock.flock,
+    formation: flock.formation,
     update(t) {
       lamp(t);
-      flock.update(t);
+      flock.update(t, map);
       whale(t);
       position(sloop, t * 0.0245 - 0.271, t);
       position(cutter, t * 0.0245 - 1.12 - 0.239 * Math.cos(t * 0.026), t + 41);

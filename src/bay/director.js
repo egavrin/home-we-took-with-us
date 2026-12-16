@@ -1,4 +1,15 @@
-import { DAY, breathing, gardenTime, letterTime, pierFlyby } from './map.js';
+import {
+  DAY,
+  POST_CAR,
+  WESTERN_BEND,
+  hourAngle,
+  breathing,
+  deerGlades,
+  stops,
+  gardenTime,
+  letterTime,
+  pierFlyby
+} from './map.js';
 import { Vector3 } from '../../vendor/three.module.min.js';
 import { smooth, randomStream, CABIN_FADE } from '../routes.js';
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -7,7 +18,7 @@ const seat = {
   camper: [[0.053, 1.726, -0.875], [0.159, 1.61, -2.16], 52.5],
   train: [[0.21, 2.266, -1.47], [1.43, 2.269, -2.035], 55.4],
   boat: [[0.108, 1.763, -0.232], [0.183, 1.656, -2.097], 58.61],
-  plane: [[0.292, 2.949, -0.739], [0.336, 2.813, -3.661], 61.71],
+  plane: [[0.277, 2.926, -1.114], [0.572, 2.825, -3.661], 61.12],
   balloon: [[0.112, 1.674, 0.071], [0.516, 0.817, -3.112], 60.4],
   dive: [[0, 0.097, -0.421], [0.027, -0.224, -3.271], 70.6]
 };
@@ -22,25 +33,115 @@ const stage = {
   dive: [6, 0, 0]
 };
 const scores = {
+  river: [
+    'follow',
+    'seat',
+    'letters',
+    'front',
+    'mill',
+    'shore',
+    'seat',
+    'riverbank',
+    'front',
+    'seat',
+    'follow',
+    'shore',
+    'room'
+  ],
+  forest: [
+    'front',
+    'seat',
+    'driver',
+    'follow',
+    'shore',
+    'high',
+    'seat',
+    'front',
+    'high',
+    'seat',
+    'follow',
+    'stump',
+    'room'
+  ],
+  lake: [
+    'riverbank',
+    'seat',
+    'garden',
+    'passage',
+    'seat',
+    'archway',
+    'arrival',
+    'front',
+    'follow',
+    'seat',
+    'meadow',
+    'shore',
+    'room'
+  ],
+  sunset: [
+    'high',
+    'seat',
+    'front',
+    'follow',
+    'seat',
+    'forestRoad',
+    'front',
+    'shore',
+    'seat',
+    'village',
+    'follow',
+    'shore',
+    'room'
+  ],
+  train: [
+    'front',
+    'glade',
+    'follow',
+    'ridge',
+    'arches',
+    'engine',
+    'seat',
+    'passengers',
+    'front',
+    'follow',
+    'glade',
+    'arrival',
+    'room'
+  ],
+  boat: [
+    'front',
+    'seat',
+    'side',
+    'underpass',
+    'high',
+    'follow',
+    'captain',
+    'dolphins',
+    'wide',
+    'side',
+    'swans',
+    'arrival',
+    'room'
+  ],
   emerald: [
     'front',
     'seat',
-    'mill',
-    'follow',
-    'village',
+    'archway',
+    'driver',
+    'front',
     'seat',
-    'riverbank',
+    'bench',
     'high',
     'front',
     'seat',
-    'tower',
+    'archway',
     'arrival',
     'room'
   ],
   aurora: [
     'front',
     'seat',
-    'follow',
+    'guard',
     'ridge',
     'arches',
     'side',
@@ -48,7 +149,7 @@ const scores = {
     'high',
     'front',
     'polar',
-    'seat',
+    'glade',
     'arrival',
     'room'
   ],
@@ -56,13 +157,13 @@ const scores = {
     'front',
     'seat',
     'low',
-    'follow',
-    'side',
+    'flight',
+    'cockpit',
     'falls',
-    'wing',
+    'seat',
     'cascade',
-    'bank',
     'wing',
+    'flight',
     'side',
     'landing',
     'room'
@@ -99,109 +200,185 @@ const scores = {
   ]
 };
 const edits = [0, 10.5, 23, 35.5, 47, 59, 71, 82, 96, 109, 122, 137, CABIN_FADE];
-const flightEdits = [0, 8.1, 16, 30, 44, 58.4, 71, 82, 96, 109, 122, 137, CABIN_FADE];
+const flightEdits = [0, 8.1, 16, 30, 44, 58.4, 71, 82, 96, 109, 117.51, 135, CABIN_FADE];
 
-// The delivery always happens. Later days leave whole chapters to the other cameras.
-const programme = [
-  ['bridge', 'flock', 'mail', 'lights', 'kite', 'station'],
-  ['flock', 'station'],
-  ['bridge', 'lights'],
-  ['bridge', 'mail', 'kite', 'station']
-];
-/** @type {Array<[number, string?, string?, string?]>} Start, nearest seat, shot, chapter. */
-const timetable = [
-  [0, 'boat', 'meeting'],
-  [10.26, 'train', 'winch', 'bridge'],
-  [18.47, 'train', 'descent', 'bridge'],
-  [24.77, 'boat', 'catch', 'bridge'],
-  [35],
-  [44.62, 'camper', 'gate', 'flock'],
-  [53.74, 'camper', 'find', 'flock'],
-  [64.36, 'camper', 'flock', 'flock'],
-  [75.4],
-  [84.16, 'plane', 'arrival', 'mail'],
-  [95.61, 'boat', 'pickup', 'mail'],
-  [102.75, 'plane', 'courier', 'mail'],
-  [115.21, 'boat', 'farewell', 'mail'],
-  [122.62, 'plane', 'takeoff', 'mail'],
-  [135.73, 'plane', 'drop', 'mail'],
-  [142.26, 'plane', 'silk', 'mail'],
-  [151.62, 'camper', 'landingPost', 'mail'],
-  [159.39, 'camper', 'gift', 'mail'],
-  [171.5, 'boat', 'keeper', 'lights'],
-  [182.1, 'boat', 'kitten', 'lights'],
-  [191.64, 'boat', 'paper', 'lights'],
-  [204.267],
-  [218],
-  [231],
-  [243.8, 'camper', 'porch', 'flock'],
-  [255.3],
-  [266.5, 'boat', 'shore', 'lights'],
-  [278.86, 'boat', 'line', 'lights'],
-  [291.4, 'boat', 'star', 'lights'],
-  [304.63],
-  [315.33],
-  [327.7],
-  [339.8, 'camper', 'ribbon', 'kite'],
-  [350.4, 'camper', 'run', 'kite'],
-  [361.5, 'balloon', 'kite', 'kite'],
-  [374, 'plane', 'soar', 'kite'],
-  [387.21, 'train', 'salute', 'kite'],
-  [395.47, 'train', 'station', 'station'],
-  [403.14, 'train', 'outbound', 'station'],
-  [410.3],
-  [423],
-  [434.8],
-  [446.2],
-  [458.6],
-  [472.3]
-];
-
-function runningOrder(map, n) {
-  const chapters = programme[n % programme.length],
-    start = n * DAY;
-  /** @type {Array<[number, string?, string?]>} */
-  const slots = timetable.map(([at, id, shot, scene]) =>
-    scene && !chapters.includes(scene) ? [at] : [at, id, shot]
-  );
-  // The aerostat and camper keep their own timetables. Wait for a real encounter.
-  if (chapters.includes('lights') && pierFlyby(map, start)) {
-    const i = slots.findIndex(([at]) => at === 304.63);
-    slots[i] = [304.63, 'balloon', 'signal'];
-    slots[i + 1] = [315.33, 'balloon', 'answer'];
+// These shots meet scenery at a particular place on the track.
+function cutTime(route, shot, i) {
+  if (route.id === 'plane') return flightEdits[i];
+  if (shot === 'letters') return 21;
+  if (route.id === 'lake' && shot === 'shore') return 139.8;
+  if (route.id === 'boat' && shot === 'high') return 49.5;
+  if (route.subject === 'train') {
+    if (shot === 'ridge') return 31;
+    if (shot === 'glade' && i > 1) return route.id === 'aurora' ? 118 : 114;
+    if (shot === 'arrival') return 130;
   }
-  let garden = false,
-    letter = false;
-  for (let i = slots.length - 2; i > 0; i--) {
-    if (slots[i][1]) continue;
-    const at = slots[i][0];
-    const dt = gardenTime(map.paths, start + at + 6.8);
+  if (route.id === 'emerald' && shot === 'archway' && i > 2) return 127;
+  return edits[i];
+}
+
+// The delivery is physical. A camera can leave a chapter out, but it never
+// changes the transport timetable or the order of the hand-offs.
+const chapters = {
+  bridge: [
+    [10.26, 'train', 'winch'],
+    [18.47, 'train', 'descent'],
+    [24.77, 'boat', 'catch']
+  ],
+  flock: [
+    [44.62, 'camper', 'gate'],
+    [53.74, 'camper', 'find'],
+    [64.36, 'camper', 'flock']
+  ],
+  port: [
+    [84.16, 'plane', 'arrival'],
+    [95.61, 'boat', 'pickup'],
+    [102.75, 'plane', 'courier']
+  ],
+  flight: [
+    [122.62, 'plane', 'takeoff'],
+    [135.73, 'plane', 'drop'],
+    [142.26, 'plane', 'silk'],
+    [151.62, 'camper', 'landingPost'],
+    [159.39, 'camper', 'gift']
+  ],
+  lanterns: [
+    [171.5, 'boat', 'keeper'],
+    [182.1, 'boat', 'kitten'],
+    [191.64, 'boat', 'paper']
+  ],
+  cove: [
+    [266.5, 'boat', 'shore'],
+    [278.86, 'boat', 'line'],
+    [291.4, 'boat', 'star']
+  ],
+  kite: [
+    [339.8, 'camper', 'ribbon'],
+    [350.4, 'camper', 'run'],
+    [361.5, 'balloon', 'kite']
+  ],
+  salute: [
+    [387.21, 'train', 'salute'],
+    [395.47, 'train', 'station'],
+    [403.14, 'train', 'outbound']
+  ]
+};
+
+function runningOrder(map, n, seed, r) {
+  const start = n * DAY;
+  const blocks = [];
+  function reserve(takes, end) {
+    const begin = takes[0][0];
+    if (begin < 7.3 || end > DAY - 7.3) return false;
+    if (blocks.some((b) => begin < b.end + 7.25 && end > b.begin - 7.25)) return false;
+    blocks.push({ begin, takes, end });
+    return true;
+  }
+  // An arc gets the spotlight on a local peak. No array of days to wrap.
+  function featured(key, day = n) {
+    // Keep the first parcel and its reply intact. Let the other threads
+    // enter independently, with a day off between full retellings.
+    if ((key === 5 || key === 7) && day < 2) return day === 0;
+    const draw = (i) => {
+      const hash = seed ^ Math.imul(key, 0x9e3779b1) ^ Math.imul(i, 0x85ebca6b);
+      return randomStream(Math.imul(hash ^ (hash >>> 16), 0x7feb352d))();
+    };
+    return draw(day) > Math.max(draw(day - 1), draw(day + 1));
+  }
+  const delivery = featured(5);
+  // Keep stretches of travel between the linked episodes, especially when
+  // several things happen together on the first evening.
+  const lanterns = featured(11);
+  const sheep = featured(3);
+  const parcelYesterday = n && featured(5, n - 1);
+  if (delivery || (!parcelYesterday && featured(19))) reserve(chapters.bridge, 35);
+  if (delivery) {
+    reserve(chapters.port, 115.21);
+    reserve(chapters.flight, 171.5);
+  } else if (!parcelYesterday && featured(17)) reserve([...chapters.port, [115.21, 'boat', 'farewell']], 123);
+  if (sheep) {
+    const shift = map.farmDelay(n);
     if (
-      !garden &&
-      i > 1 &&
-      !slots[i - 1][1] &&
-      Math.abs(dt) < 4.5 &&
-      at - dt - slots[i - 2][0] > 20 &&
-      slots[i + 1][0] - at + dt > 9.6
-    ) {
-      slots[i - 1] = [at - 11.4 - dt, 'camper', 'garden'];
-      slots[i] = [at - dt, 'camper', 'passage'];
-      garden = true;
-    } else if (map.actor('balloon', start + at + 6, 'world').point.y < 13.46)
-      slots[i] = [at, 'balloon', 'windsock'];
-    else if (!letter) {
-      const offset = at - letterTime(map.paths, start + at + 6.634);
-      if (
-        Math.abs(at - offset) < 4.03 &&
-        offset - slots[i - 1][0] > 8.74 &&
-        slots[i + 1][0] - offset > 8.74
-      ) {
-        slots[i] = [offset, 'camper', 'letters'];
-        letter = true;
-      }
+      reserve(
+        chapters.flock.map(([at, ...take]) => [at + shift, ...take]),
+        75.4 + shift
+      )
+    )
+      reserve([[243.8, 'camper', 'porch']], 255.3);
+  }
+  if (lanterns) {
+    reserve(delivery ? chapters.lanterns.slice(1) : chapters.lanterns, 204.267);
+    reserve(chapters.cove, 304.63);
+    if (pierFlyby(map, start)) reserve([[315.33, 'balloon', 'answer']], 327.7);
+  }
+  if (featured(7)) {
+    reserve(chapters.kite, 374);
+    reserve(chapters.salute, 410.3);
+  } else if (!featured(7, n - 1) && featured(13)) reserve(chapters.salute.slice(1), 410.3);
+  else if (!featured(7, n - 1) && r() < 0.57)
+    reserve(
+      [
+        [374, 'plane', 'soar'],
+        [387.21, 'train', 'salute']
+      ],
+      395.47
+    );
+
+  // Independent events are scheduled by the actual crossing, never by a film offset.
+  function crossing(offset, attempt) {
+    let a = offset(0);
+    for (let i = 2; i < DAY; i += 2) {
+      const b = offset(i);
+      if (a < 0 && b >= 0 && attempt(i - (2 * b) / (b - a))) return;
+      a = b;
     }
   }
-  if (n % programme.length === 0) slots[slots.length - 1] = [472.3, 'train', 'homeward'];
+  if (!sheep && (!n || r() < 0.7) && !(delivery && lanterns))
+    crossing(
+      (t) => gardenTime(map, start + t),
+      (t) =>
+        reserve(
+          [
+            [t - 17.91, 'camper', 'garden'],
+            [t - 6.49, 'camper', 'passage']
+          ],
+          t + 5.73
+        )
+    );
+  if (!(delivery && lanterns) && (!n || r() < 0.48))
+    crossing(
+      (t) => letterTime(map, start + t),
+      (t) => reserve([[t - 6.63, 'camper', 'letters']], t + 5.3)
+    );
+  const trainPass = (mark) => (t) => map.paths.train.offset(map.meters('train', start + t) - mark);
+  for (const i of r() < 0.5 ? [0, 1] : [1, 0]) {
+    if (n && r() < 0.34) continue;
+    crossing(trainPass(deerGlades[i][3]), (t) => reserve([[t - 6.23, 'train', 'glade', i]], t + 5.81));
+  }
+  if (!n || r() < 0.58)
+    crossing(
+      (t) => map.pass(start + t, stops.forest) + 0.29,
+      (t) => reserve([[t - 4.61, 'camper', 'stump']], t + 8.54)
+    );
+  if (n && featured(41))
+    crossing(trainPass(WESTERN_BEND + POST_CAR), (t) => reserve([[t - 5.2, 'train', 'guard']], t + 5.4));
+  blocks.sort((a, b) => a.begin - b.begin);
+  const slots = [];
+  let cursor = 0;
+  function fill(to) {
+    const span = to - cursor;
+    const count = Math.max(1, Math.round(span / (10.381 + r() * 3.716)));
+    for (let i = 0; i < count; i++) {
+      const drift = i ? (r() - 0.5) * Math.min(3.21, span / count - 7) : 0;
+      slots.push([cursor + (span * i) / count + drift]);
+    }
+  }
+  for (const block of blocks) {
+    fill(block.begin);
+    slots.push(...block.takes);
+    cursor = block.end;
+  }
+  fill(DAY);
   return slots;
 }
 
@@ -209,30 +386,49 @@ function liveSequence(map, seed) {
   const span = DAY;
   let page = -1,
     takes = [];
-  function generate(n, prior) {
+  function generate(n) {
     const r = randomStream(seed + Math.imul(n, 0x9e3779b1));
     const list = [];
-    const order = runningOrder(map, n);
-    for (const [i, [offset, actor, shot]] of order.entries()) {
-      let at = n * span + offset;
-      if (!actor) {
-        // Leave the full shot between two dissolves, even when both free views drift inward.
-        const next = n * span + (order[i + 1]?.[0] ?? span);
-        at = Math.max(list[i - 1].at + 6.3, Math.min(next - 6.3, at + r() * 2.9 - 1.45));
-      }
+    const order = runningOrder(map, n, seed, r);
+    const lastSeen = new Map();
+    const landscape = new Set([
+      'lanterns',
+      'beaconSweep',
+      'starlight',
+      'gulls',
+      'regatta',
+      'cascade',
+      'windsock',
+      'shoal',
+      'whale',
+      'rays',
+      'jellies',
+      'flukes',
+      'breath',
+      'stump',
+      'swans'
+    ]);
+    let lastRoad = n * span - (n ? 28 : 60);
+    let remaining = order.filter((row) => !row[1]).length;
+    for (const [i, [offset, actor, shot, herd]] of order.entries()) {
+      const at = n * span + offset;
       if (actor) {
-        const meeting = shot === 'meeting';
+        if (['descent', 'catch', 'pickup', 'takeoff', 'salute', 'outbound', 'guard'].includes(shot))
+          lastSeen.set(actor, at);
         list.push({
           at,
           id: actor,
           shot,
-          story: !meeting,
-          partner: meeting ? 'train' : null,
+          herd,
+          story: shot !== 'glade' && shot !== 'guard',
           side: r() > 0.5 ? 1 : -1,
           angle: Math.floor(r() * 3)
         });
         continue;
       }
+      remaining--;
+      const until = n * span + (order[i + 1]?.[0] ?? span);
+      const nextFree = n * span + (order.slice(i + 1).find((row) => !row[1])?.[0] ?? span);
       const positions = {};
       for (const name in stage) positions[name] = map.actor(name, at + 6, 'world').point;
       const { train, camper, boat, balloon, plane } = positions;
@@ -240,11 +436,35 @@ function liveSequence(map, seed) {
       const offer = (id, shot, score, partner) =>
         candidates.push({ id, shot, score: score + r() * 0.42, partner });
       const near = (p, x, z, range) => Math.max(0, 1 - Math.hypot(p.x - x, p.z - z) / range);
-      const hour = Math.cos((at + 6) * 0.01291 + 0.41),
+      const hour = Math.cos(hourAngle(at + 6)),
         sunset = hour < 0.03;
       const spanOfBridge = near(train, 0, -124, 205);
-      if (i === 4) offer('camper', r() < 0.65 ? 'follow' : 'front', 3.51);
-      if (breathing(at + 6.85) > 0.68) offer('boat', 'breath', 4.271);
+      const speed = (map.meters('camper', at + 9) - map.meters('camper', at + 3)) / 6;
+      const roadDue = nextFree - lastRoad > 44 || (remaining === 0 && n * span + span - lastRoad > 21);
+      if (speed < 2.1) {
+        const arrival = map.meters('camper', until + 0.9) - map.meters('camper', at);
+        offer('camper', arrival < 17 ? 'shore' : 'front', 2.45);
+        offer('camper', 'driver', 1.97);
+      } else {
+        offer('camper', r() < 0.5 ? 'follow' : 'front', 1.431);
+        offer('camper', r() < 0.44 ? 'seat' : 'riverbank', 1.228);
+        if (camper.x < -140 && camper.z < -75 && camper.z > -170 && r() < 0.62)
+          offer('camper', 'archway', 2.42);
+      }
+      if (plane.y > 48) {
+        if (Math.abs(map.flight(at + 6) - map.meters('plane', at + 6)) < 46) offer('plane', 'flight', 2.361);
+        offer('plane', r() < 0.62 ? 'cockpit' : 'wing', 1.762);
+      }
+      if (balloon.y < 13.51) offer('balloon', 'windsock', 2.513);
+      if (Math.abs(train.z + 124) < 23 && Math.abs(train.x) < 133) {
+        offer('train', r() > 0.52 ? 'engine' : 'passengers', 2.36);
+        if (Math.abs(train.x) < 70 && !n) offer('boat', 'meeting', 1.31);
+      }
+      const channel = map.meters('boat', at + 6) % map.paths.boat.length;
+      if (Math.hypot(boat.x + 60, boat.z - 77) < 34) offer('boat', 'swans', 3.09);
+      if (channel > 181 && channel < 248) offer('boat', 'dolphins', 3.24);
+      else if (Math.abs(boat.z + 124) > 27) offer('boat', 'captain', 1.227);
+      if (breathing(at + 5.6) > 0.977 && breathing(until - 1.8) > 0.12) offer('boat', 'breath', 4.271);
       else if (breathing(at + 18.92) > 0.805) offer('dive', 'whale', 3.852);
       if (hour < -0.54 && Math.abs(Math.sin(((at + 5.73 - 212) * Math.PI) / 38)) < 0.362)
         offer('train', 'starlight', 2.93);
@@ -270,10 +490,22 @@ function liveSequence(map, seed) {
         const seats = ['boat', 'camper', 'balloon', 'train', 'plane'];
         offer(seats[Math.floor(r() * seats.length)], 'seat', 2.043);
       }
-      if (spanOfBridge > 0.09) offer('train', 'arches', 0.88 + 0.67 * spanOfBridge);
+      if (
+        spanOfBridge > 0.09 &&
+        map.actor('train', until + 1.6).point.x < 179 &&
+        map.actor('train', at).point.x > -175
+      )
+        offer('train', 'arches', 0.88 + 0.67 * spanOfBridge);
       if (Math.abs(boat.z + 124) < 32 && Math.abs(boat.x) < 66) offer('boat', 'underpass', 1.45);
       if (plane.y < 33) offer('plane', r() > 0.5 ? 'landing' : 'low', 1.68 - 0.012 * plane.y);
-      if (camper.x > 176 && camper.z > -49 && camper.z < -16) offer('camper', 'tower', 1.52);
+      if (
+        camper.x > 176 &&
+        camper.z > -81 &&
+        camper.z < -56 &&
+        map.actor('camper', at).point.z > -94 &&
+        map.actor('camper', until + 1.65).point.z < -39
+      )
+        offer('camper', 'tower', 2.352);
       if (near(camper, -221, 26, 103)) offer('camper', 'village', 1.44);
       if (near(balloon, -174, -87, 33)) offer('balloon', 'millCrossing', 1.85);
       else if (near(balloon, -199, 28, 112)) offer('balloon', 'mill', 1.38);
@@ -297,27 +529,55 @@ function liveSequence(map, seed) {
           ['shoal', 'whale', 'reef', 'rays', 'jellies', 'flukes'][Math.floor(r() * 6)],
           i % 4 === 2 ? 2.16 : 1.04
         );
-      if (Math.cos((at + 6) * 0.01291 + 0.41) < -0.4 && Math.abs(train.z) < 58) offer('train', 'polar', 1.83);
+      if (hour < -0.4 && Math.abs(train.z) < 58) offer('train', 'polar', 1.83);
       if (i % 5 === 3) offer('balloon', 'high', 1.297);
+      if (balloon.y > 18) offer('balloon', r() > 0.49 ? 'basket' : 'balloonBridge', 1.294);
+      offer('dive', r() < 0.5 ? 'follow' : 'front', 1.046);
       for (const id of ['camper', 'train', 'boat', 'balloon', 'plane']) {
         let shot = ['seat', 'follow', 'front', 'side', 'wide', 'high'][Math.floor(r() * 6)];
         // Pick the track before the dissolve. Never jump to a new camera at the end of the bridge.
         if (id === 'train' && shot === 'side' && (Math.abs(train.x) > 85 || train.z > -115)) shot = 'quarter';
+        if (id === 'boat' && shot === 'side' && Math.abs(boat.z + 124) < 40) shot = 'underpass';
         offer(id, shot, 0.65 + r() * 0.52);
       }
-      const recent = list.slice(-5).reverse();
-      for (const c of candidates)
+      const recent = list.slice(-7).reverse();
+      const last = list.at(-1);
+      const next = order[i + 1];
+      const cutaway =
+        !roadDue &&
+        remaining > 6 - lastSeen.size &&
+        !recent.slice(0, 3).some((c) => landscape.has(c.shot)) &&
+        r() < 0.24;
+      for (const c of candidates) {
         for (const [age, past] of recent.entries()) {
-          if (past.id === c.id) c.score -= [4.2, 0.824, 0.34, 0.186, 0.08][age];
-          if (past.shot === c.shot) c.score -= 1.212;
+          if (!past.story && past.id === c.id) c.score -= [3.2, 0.89, 0.39, 0.236, 0.11, 0.08, 0.044][age];
+          if (past.shot === c.shot) c.score -= 2.71 - age * 0.244;
           if (past.partner === c.id) c.score -= 0.183;
         }
-      candidates.sort((a, b) => b.score - a.score);
-      const last = list.at(-1) ?? prior;
-      const next = order[(i + 1) % order.length];
-      const winner =
-        candidates.find((c) => c.id !== last?.id && c.id !== next[1] && c.shot !== last?.shot) ??
-        candidates[0];
+        if (c.shot === last?.shot || c.shot === next?.[2]) c.score -= 6;
+        if (landscape.has(c.shot)) {
+          if (cutaway) c.score += 2.76;
+        } else {
+          const seen = lastSeen.get(c.id);
+          // A lighthouse cutaway is not a boat ride. Give the least seen
+          // travellers time on screen, even during a very busy delivery.
+          c.score +=
+            seen == null ? 5.026 : Math.min(3.68, (at - seen) / 58) + 2.12 * smooth(102, 164, at - seen);
+        }
+      }
+      const roadside = (take) => take.id === 'camper' && !landscape.has(take.shot);
+      const unseen = (c) => !lastSeen.has(c.id) && !landscape.has(c.shot);
+      const introduce = lastSeen.size < 6 && (offset > 61 || remaining < 2 * (6 - lastSeen.size));
+      const choices = roadDue
+        ? candidates.filter(roadside)
+        : introduce
+          ? candidates.filter(unseen)
+          : candidates;
+      choices.sort((a, b) => b.score - a.score);
+      const winner = choices[0];
+      if (!landscape.has(winner.shot)) lastSeen.set(winner.id, at);
+      if (roadside(winner)) lastRoad = until;
+      if (['windsock', 'swans'].includes(winner.shot)) winner.story = true;
       if (winner.shot === 'together' || winner.shot === 'beacon') {
         const other = winner.partner ? positions[winner.partner] : v(-99, 15, 26);
         const right = other.clone().sub(positions[winner.id]);
@@ -339,9 +599,16 @@ function liveSequence(map, seed) {
     const n = Math.floor(time / span);
     if (n !== page) {
       const prior = n ? (n === page + 1 ? takes.at(-1) : generate(n - 1).at(-1)) : null;
-      takes = generate(n, prior);
+      takes = generate(n);
       page = n;
-      if (prior) takes.unshift(prior);
+      if (prior) {
+        const first = takes[0];
+        if (first.id === prior.id && first.shot === prior.shot) {
+          first.shot = ['follow', 'seat', 'front'].find((key) => key !== prior.shot && key !== takes[1].shot);
+          first.story = false;
+        }
+        takes.unshift(prior);
+      }
     }
     return takes;
   };
@@ -352,8 +619,10 @@ export function director(map, route, seed) {
   const sequence = film
     ? null
     : scores[route.id].map((shot, i) => ({
-        at: shot === 'tower' ? 128 : shot === 'ridge' ? 31 : route.id === 'plane' ? flightEdits[i] : edits[i],
+        at: cutTime(route, shot, i),
+        story: ['stump', 'swans', 'letters', 'garden', 'passage', 'bench'].includes(shot),
         id: route.subject,
+        herd: shot === 'glade' && i === 1 ? 1 : 0,
         shot,
         side: i % 2 ? 1 : -1
       }));
@@ -419,10 +688,11 @@ export function compose(camera, take, t, fleet, shoal, map, look, events) {
   function place(eye, goal, fov, protect = true) {
     if (protect && id === 'dive') eye.y = Math.min(eye.y, -1.47);
     if (protect && id !== 'dive') {
-      eye.y = Math.max(eye.y, map.height(eye.x, eye.z) + 1.62, 1.14);
+      const headroom = id === 'camper' ? 0.62 : 1.62;
+      eye.y = Math.max(eye.y, map.height(eye.x, eye.z) + headroom, 1.14);
     }
     camera.position.copy(eye);
-    const fit = Math.min(2.15, Math.max(1, 1.74 / camera.aspect));
+    const fit = Math.min(shot === 'seat' && id === 'plane' ? 1.545 : 2.15, Math.max(1, 1.74 / camera.aspect));
     camera.fov = (Math.atan(Math.tan((fov * Math.PI) / 360) * fit) * 360) / Math.PI;
     camera.lookAt(goal);
     camera.rotation.y += look?.x || 0;
@@ -471,15 +741,75 @@ export function compose(camera, take, t, fleet, shoal, map, look, events) {
     const [eye, aim, fov] = seat[id];
     return place(local(...eye), local(...aim), fov, false);
   }
+  if (shot === 'glade') {
+    const { center, right, forward } = events.tales.herds[take.herd];
+    const eye = center
+      .clone()
+      .addScaledVector(right, 6.53 - 0.633 * k)
+      .addScaledVector(forward, -2.54 + 3.46 * k);
+    eye.y += 1.116 + 0.631 * k;
+    return place(eye, center.clone().add(v(0, 1.336, 0)), 31.71 + 3.4 * k, false);
+  }
+  if (shot === 'flight') {
+    const gulls = events.formation.position;
+    // Keep a lateral baseline as the flock passes above the plane.
+    // Looking straight down here would roll the horizon through the crossing.
+    const delta = gulls.clone().sub(target);
+    const shoulder = v(1, 0, 0)
+      .applyQuaternion(obj.quaternion)
+      .multiplyScalar(15.7 * (1 - smooth(17, 58, delta.length())));
+    const across = delta.add(shoulder).normalize();
+    const eye = gulls
+      .clone()
+      .add(shoulder)
+      .addScaledVector(across, 9.131 + 3.46 * k);
+    eye.add(v(0, 3.376 + 1.631 * k, 0));
+    const offset = v(-across.z, 0, across.x);
+    eye.addScaledVector(offset, 6.651 - 2.118 * k);
+    const mid = target.clone().lerp(gulls, 0.657);
+    return place(eye, mid, 49.12);
+  }
+  if (shot === 'cockpit')
+    return place(local(-4.536 - 2.61 * k, 2.95 - 0.34 * k, -3.64 + 2.17 * k), local(0, 2.392, -0.75), 32.54);
+  if (shot === 'captain')
+    return place(
+      local(-4.93 - 0.515 * k, 2.15 + 0.83 * k, -3.18 - 2.9 * k),
+      local(-0.22, 1.451, -0.61),
+      34.72
+    );
+  if (shot === 'driver')
+    return place(
+      local(-3.12 - 0.316 * k, 1.694 + 0.202 * k, -0.976 - 1.006 * k),
+      local(-0.24, 1.296, -0.935),
+      39.46
+    );
   if (id === 'train') {
+    if (shot === 'guard')
+      return place(
+        track(-POST_CAR - 3.475 - 0.549 * k, -1.231 - 1.449 * k, 2.649 - 0.46 * k),
+        track(-POST_CAR - 0.411, -0.321, 2.19),
+        29.87
+      );
+    if (shot === 'engine')
+      return place(
+        track(7.942 + 1.498 * k, 4.264 + 0.51 * k, 2.649 + 0.297 * k),
+        track(6.492, 0.63, 2.438),
+        35.4
+      );
+    if (shot === 'passengers')
+      return place(
+        track(-6.37 - 3.01 * k, 4.681 + 0.411 * k, 2.451 + 0.342 * k),
+        track(-8.071, 0.69, 2.216),
+        32.16
+      );
     if (shot === 'front')
       return place(
-        track(25.28 + 3.26 * k, s * (2.637 + 0.534 * k), 3.7 + 0.942 * k),
+        track(25.28 + 3.26 * k, s * (1.477 + 0.594 * k), 3.923 + 0.942 * k),
         track(7.7, 0, 1.82),
         32.7
       );
     if (shot === 'follow')
-      return place(track(-24.4 - 15.8 * k, -1.77, 4.56 + 0.71 * k), track(-8.3, 0, 2.13), 35.6 - 13.4 * k);
+      return place(track(-24.4 - 15.8 * k, -0.086, 4.891 + 0.71 * k), track(-8.3, 0, 2.13), 35.6 - 13.4 * k);
     if (shot === 'arrival')
       return place(track(27 - 2.2 * k, 3.83 + k, 5.75 - 1.42 * k), track(4.21, -0.819, 1.97), 37.55);
     if (shot === 'quarter') return place(track(22.54, -2.4, 4.91), track(6.7, 0, 2.27), 35.2);
@@ -493,14 +823,55 @@ export function compose(camera, take, t, fleet, shoal, map, look, events) {
     if (shot === 'front')
       return place(track(9.81 + 1.8 * k, s * (3.174 - 1.21 * k), 2.52 + 0.8 * k), target, 34.3);
     if (shot === 'follow') return place(track(-10 - 0.816 * k, -1.873, 3.221), track(1.63, 0, 1.37), 35.17);
-    if (shot === 'wide' || shot === 'side' || shot === 'high')
-      return place(track(-14.21, -2.86, 13.43 + 4.89 * k), track(3.21, 0, 0.967), 42.3);
+    if (shot === 'wide' || shot === 'side' || shot === 'high') {
+      // Rise over the deck before the road passes under the viaduct.
+      const rise = 1 - smooth(18, 76, Math.abs(p.z + 124));
+      return place(
+        track(-14.21 + 6.6 * rise, -2.86, 13.43 + 4.89 * k + 14.2 * rise),
+        track(3.21, 0, 0.967),
+        42.3
+      );
+    }
+    if (shot === 'archway') return place(track(-12.842, 1.25, 3.764), track(1.63, 0, 1.847), 44.16);
+    if (shot === 'shore') {
+      // A low camera on the road leaves the opposite shore above the roof.
+      // Keep the selected shot through the whole dissolve, even on departure.
+      const stop = map.pullIn(map.meters('camper', at + 7));
+      if (stop === 'river')
+        return place(local(-7.3 - k, 2.526, -6.61 + 2.7 * k), local(1.7, 2.05, 3.8), 39.75);
+      if (stop === 'sunset')
+        return place(local(-11.32 - 0.62 * k, 3.21, 4.72 - 3.27 * k), local(1.7, 2.97, 2.97), 38.47);
+      if (stop === 'lake')
+        return place(
+          local(-6.928 - 0.41 * k, 3.42 + 0.18 * k, 4.83 - 1.452 * k),
+          local(2.05, 2.235, -3.29),
+          46.12
+        );
+      if (stop === 'forest') return place(local(-5.84, 2.46, 7.42), local(0.32, 2.422, -2.61), 42.65);
+      const eye = track(-9.53 + 3.43 * k, -4.96 - 1.77 * k, 2.64 - 0.352 * k);
+      return place(eye, track(1.13, 2.875, 2.057), 43.8);
+    }
+    if (shot === 'meadow' || shot === 'forestRoad')
+      return place(track(-21.42, 0.87, 22.97 + 9.51 * k), track(6.51, 0, 1.07), 44.69);
     if (shot === 'arrival') {
       const eye = track(-17.4 - 3.4 * k, 5.9 + 1.1 * k, 4.13 + 2.6 * k);
       return place(eye, skyline(eye), 62.47);
     }
   }
+  if (id === 'boat' && shot === 'wide') {
+    // Follow the channel rather than cutting across the bridge piers.
+    const open = smooth(23, 87, Math.abs(p.z + 124));
+    return place(track(-19.14, -2.36 - 8.67 * open, 6.17 + 6.46 * open), track(1.47, 0, 1.326), 41.72);
+  }
+  if (id === 'boat' && shot === 'high')
+    return place(p.clone().add(v(14.1 + 3.46 * k, 24.46 + 4.16 * k, 16.3 - 7.76 * k)), target, 41.68);
   switch (shot) {
+    case 'dolphins':
+      return place(
+        track(8.42 - 11.54 * k, 13.43 + 1.24 * k, 3.187 + 4.74 * k),
+        track(0, 4.117, 0.661),
+        41.72
+      );
     case 'regatta': {
       const hull = events.sloop.position,
         second = events.cutter.position;
@@ -562,8 +933,17 @@ export function compose(camera, take, t, fleet, shoal, map, look, events) {
     }
     case 'underpass':
       return place(track(-14.37, 2.82, 3.413), track(1.1, 0, 2.76), 43);
-    case 'riverbank':
-      return place(track(-10.47, 3.16, 6.1 + 2.4 * k), track(0.972, 0, 1.36), 39.4);
+    case 'riverbank': {
+      // The road cuts diagonally under two arches. Ease down into the lane
+      // while the camera is passing beneath the railway.
+      const distance = Math.abs(map.paths.camper.at(obj.userData.meters - 10.47).z + 119);
+      const open = smooth(9, 43, distance);
+      return place(
+        track(-10.47, 0.83 + 2.33 * open, 3.23 + (2.87 + 2.4 * k) * open),
+        track(0.972, 0, 1.36),
+        39.4
+      );
+    }
     case 'balloonBridge':
       return place(
         v(p.x - 49, 95 - 7 * k, p.z + 34 + 9 * k),
@@ -577,7 +957,7 @@ export function compose(camera, take, t, fleet, shoal, map, look, events) {
           target.clone().lerp(v(-231, 15, -52), 0.33),
           46.5
         );
-      return place(v(-166 - 12 * k, 24 + 13 * k, p.z + 23), target, 36.1);
+      return place(v(-166 - 12 * k, 33 + 12 * k, p.z + 23), target, 36.1);
     case 'mill': {
       if (id === 'camper')
         return place(track(-14.63 - 5.73 * k, 3.31 * k, 12.617), track(6.51, -1, 1.74), 43.1);

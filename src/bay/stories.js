@@ -1,7 +1,9 @@
 import * as T from '../../vendor/three.module.min.js';
 import { group, V } from '../camper/workshop.js';
 import { smooth } from '../routes.js';
-import { DAY } from './map.js';
+import { DAY, deerGlades, course } from './map.js';
+import { deer, squirrel, swan } from './animals.js';
+import { person } from './figures.js';
 import { post } from './post.js';
 import { rigPoint } from './fleet.js';
 import { farm } from './farm.js';
@@ -12,7 +14,7 @@ import { village } from './village.js';
 // The train picks up tomorrow’s parcel while today’s matching kite is still aloft.
 const ribbons = [0xd71923, 0x087dc6, 0xb73877, 0x0c8b7b, 0x7237ac];
 
-export function stories(scene, map, port, fleet, maps) {
+export function stories(scene, map, port, fleet, maps, wakes, waterLevel) {
   const m = port.materials;
   const root = group(scene),
     mail = post(root, map, m, fleet, maps);
@@ -24,6 +26,48 @@ export function stories(scene, map, port, fleet, maps) {
   const { boat, plane, camper, balloon } = fleet.subject;
   const patch = garden(root, map, m, camper);
   const locals = village(root, m, map, port.sites);
+  const { forest, river } = port.places;
+  const stump = group(root, forest.at.toArray(), [0, forest.yaw, 0]);
+  const visitor = squirrel(stump);
+  visitor.root.rotation.y = 0.379;
+  const bench = group(root, river.at.toArray(), [0, river.yaw, 0]);
+  const watcher = person(bench, {
+    name: 'Bridge watcher',
+    coat: 0x964033,
+    hat: 'wool',
+    trim: 0xf7b64f,
+    scale: 0.94,
+    seated: true
+  });
+  watcher.root.position.set(0.451, -0.232, 0.026);
+  const herds = deerGlades.map(([x, z, y, station], i) => {
+    const rail = map.paths.train;
+    const forward = rail
+      .at(station + 1)
+      .sub(rail.at(station - 1))
+      .normalize();
+    const right = V(-forward.z, 0, forward.x);
+    const center = V(x, y, z);
+    const herd = group(root, [x, y, z], [0, Math.atan2(-right.x, -right.z), 0]);
+    const family = (i ? ['hind', 'calf'] : ['stag', 'hind', 'calf']).map((kind, j) => {
+      const pet = deer(herd, kind);
+      pet.root.position.set(
+        ...[
+          [-1.81, 0, -0.343],
+          [0.607, 0, 0.27],
+          [1.923, 0, -0.638]
+        ][j]
+      );
+      pet.root.rotation.y = [0.976, -1.364, -0.872][j];
+      return pet;
+    });
+    return { center, right, forward, family };
+  });
+  const cove = course(
+    (f) => V(-60.78 + 10.06 * Math.sin(f * 2 * Math.PI), 0, 67.83 + 4.22 * Math.cos(f * 2 * Math.PI)),
+    256
+  );
+  const family = wakes.map((_, i) => swan(root, i > 0));
   const shade = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -33,21 +77,26 @@ export function stories(scene, map, port, fleet, maps) {
       'varying vec2 p; void main(){gl_FragColor=vec4(.054,.028,.011,.59*pow(max(0.,1.-dot(p,p)),2.));}'
   });
   const ellipse = new T.PlaneGeometry(1, 1);
-  for (const stage of [root, boat, plane, camper, balloon])
+  for (const stage of [root, ...Object.values(fleet.subject)])
     stage.traverse((o) => {
       if (o.isSkinnedMesh) {
         o.material.map = maps.knit;
-        o.material.color.multiplyScalar(3.21);
+        o.material.color.multiplyScalar(o.parent.userData.seated ? 3.76 : 3.21);
         o.material.normalMap = maps.fleece;
         o.material.normalScale.set(0.27, 0.27);
         players.push(o.parent);
-        if (o.parent.name === 'Camper driver') return;
+        if (o.parent.userData.seated || ['swan', 'cygnet'].includes(o.parent.name)) return;
         const contact = new T.Mesh(ellipse, shade);
         contact.rotation.x = -Math.PI * 0.5;
         contact.position.y = 0.019;
-        const pet = ['lamb', 'dog', 'ewe', 'cat'].includes(o.parent.name);
+        const pet = ['lamb', 'dog', 'ewe', 'cat', 'stag', 'hind', 'calf'].includes(o.parent.name);
         contact.scale.set(pet ? 0.973 : 1.034, pet ? 1.796 : 0.743, 1);
+        if (['stag', 'hind', 'calf'].includes(o.parent.name)) contact.scale.set(1.32, 2.38, 1);
         if (o.parent.name === 'rabbit') contact.scale.set(0.611, 0.868, 1);
+        if (o.parent.name === 'squirrel') {
+          contact.scale.set(0.256, 0.294, 1);
+          contact.position.y = 0.002;
+        }
         o.parent.add(contact);
       }
       if (stage === root && (o.isMesh || o.isLight)) o.layers.enable(1);
@@ -92,6 +141,27 @@ export function stories(scene, map, port, fleet, maps) {
     const lamb = hill.lamb.root.position.clone().add(hill.yard.position);
     const dog = hill.dog.root.position.clone().add(hill.yard.position);
     switch (shot) {
+      case 'bench':
+        return view(
+          rigPoint(bench, -1.689 + 1.541 * k, 2.231 - 0.53 * k, 4.079 - 1.17 * k),
+          rigPoint(bench, 1.864, 0.967 + 0.045 * k, -0.641),
+          39.51 + 5.68 * k
+        );
+      case 'swans': {
+        const mid = family[0].root.position.clone().lerp(family[3].root.position, 0.389);
+        mid.y = 0;
+        return view(
+          mid.clone().add(V(-1.6 + 3 * k, 1.02 + 0.59 * k, -4.78 - 2 * k)),
+          mid.add(V(0, 0.522, 0.2)),
+          31
+        );
+      }
+      case 'stump': {
+        const eye = rigPoint(stump, 1.086 + 0.633 * k, 0.386 - 0.07 * k, 0.326 + 0.264 * k);
+        const mid = rigPoint(stump, -0.061, 0.214 + 0.124 * k, 0.017 - 0.127 * k);
+        focus.copy(mid);
+        return place(eye, mid, 31.4 + 12.37 * k, false);
+      }
       case 'winch': {
         const target = rigPoint(wagon, -0.208, 1.987, -0.331);
         const load = smooth(14, 19, t);
@@ -381,17 +451,49 @@ export function stories(scene, map, port, fleet, maps) {
   return {
     focus,
     mail,
+    herds,
     hill,
     lights,
     view,
     frame,
     update(time) {
-      const t = time % DAY,
-        day = Math.floor(time / DAY);
+      const calendar = map.localTime(time),
+        t = calendar % DAY,
+        day = Math.floor(calendar / DAY);
       const color = ribbons[day % ribbons.length];
       mail.update(t, time, t > 376 ? ribbons[(day + 1) % ribbons.length] : color);
-      hill.update(t, time, color);
+      const delay = map.farmDelay(day) * smooth(8, 36, t) * (1 - smooth(88, 126, t));
+      hill.update(t - delay, time, color);
       lights.update(t, time, color);
+      for (const { center, family } of herds) {
+        const d = center.distanceTo(fleet.subject.train.position);
+        family.forEach((pet, i) => pet.graze(time + 7.731 * i, 1 - smooth(23, 61 - 8 * i, d)));
+      }
+      family.forEach((bird, i) => {
+        const s = (time - 141.9) * 0.567 - [0, 1.064, 1.743, 2.407][i];
+        const f = cove
+          .at(s + 0.27)
+          .sub(cove.at(s - 0.27))
+          .normalize();
+        const p = bird.root.position.copy(cove.at(s));
+        const drift = i ? 0.122 * Math.sin(1.34 * time - 1.6 * i) : 0;
+        p.x += drift * f.z;
+        p.z -= drift * f.x;
+        p.y = waterLevel(p.x, p.z);
+        wakes[i].set(p.x, p.z, f.x, f.z);
+        bird.root.rotation.y = Math.atan2(f.x, f.z) + (i ? 0.227 * Math.cos(1.34 * time - 1.6 * i) : 0);
+        bird.update(time - i * 4.77);
+      });
+      visitor.update(time, 1 - smooth(5.4, 16, forest.at.distanceTo(camper.position)));
+      const passing = 1 - smooth(26, 79, river.at.distanceTo(fleet.subject.train.position));
+      watcher.pose(time, {
+        turn: 0.42 * Math.sin(time * 0.318),
+        lean: 0.136,
+        nod: -0.078,
+        wave: passing * (0.5 + 0.5 * Math.sin(time * 1.17)),
+        left: [-0.17, 0.04, 0.327],
+        right: [0.183, 0.049, 0.317]
+      });
       patch.update(time);
       locals.update(time);
     }

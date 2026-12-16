@@ -6,7 +6,7 @@ These original journeys use a camper, a steam train, a wooden launch, a floatpla
 
 The seven sample prints are original miniature illustrations made for this demo. All views and previews here use those illustrations.
 
-The paper boat, fireflies, balloon lantern and glass heart are original 3D models and effects. The lantern uses the same geometry as the balloon over the meadow. All four camper routes share a baked light map for the cabin. The bake used the public camper geometry with neutral colors in the frames. It stores light and visibility only. The approach to indirect lighting drew on [Building Afterlight with Astra](https://developers.openai.com/blog/building-afterlight-with-astra). All lighting and rendering code for these sequences was written for this project.
+The paper boat, fireflies, balloon lantern and glass heart are original 3D models and effects. The lantern uses the same geometry as the balloon over the meadow. All five camper journeys share a baked light map for the cabin. The bake used the public camper geometry with neutral colors in the frames. It stores light and visibility only. The approach to indirect lighting drew on [Building Afterlight with Astra](https://developers.openai.com/blog/building-afterlight-with-astra). All lighting and rendering code for these sequences was written for this project.
 
 The illustrated selector, icon of the camper, twilight backdrop and canopy surface were created for this project with [OpenAI ImageGen](https://openai.com/policies/terms-of-use/). The scene uses true three-dimensional meshes for the camper, its contents, plants, road, hills and mountains. The printed artwork uses textures in actual frames. The sky shader lights cloud textures from three sky surveys. Water uses a reflected camera view.
 
@@ -101,3 +101,11 @@ These photographs informed the proportions, materials and movement of the origin
 The people, animals, moving joints, mail wagon, crane, parcel, dock, farm, garden, postboxes, lamps, paper boats and kite are original Three.js models and animation for this project. The motion and materials use the existing renderer and its bundled maps. The preview and stills come from the player.
 
 For the collie's white bib, ears and low working posture, see [a working collie at Buttermere](https://www.photographybyfrankie.com/journal/working-collie-buttermere). The rabbit studies used [a side view](https://commons.wikimedia.org/wiki/File:Oryctolagus_cuniculus_-_euqirneto_-_419737670_%28cropped%29.jpeg) and [a resting rabbit in A Coruña](https://commons.wikimedia.org/wiki/File:Oryctolagus_cuniculus.011_-_A_Coru%C3%B1a_%28cropped_2%29.jpg). These photographs served as visual references only. The project includes no copies of them.
+
+### Wildlife in the valley
+
+The deer, red squirrel, swan family and flying gulls use original geometry and animation. The following photographs informed the proportions, posture and colour of the animals. The project includes no copies of these photographs.
+
+- Red deer and calves in [Deeldenatuur’s red deer gallery](https://www.deeldenatuur.nl/tag/cervus%20elaphus)
+- Red squirrel [feeding on a stump](https://www.ardeaprints.com/uk-wildlife/red-squirrel-sitting-old-stump-eating-woodland-8707411.html) and [Scottish Highland wildlife](https://www.captureamoment.co.uk/portfolio/scottish-highlands-wildlife)
+- Adult mute swan and cygnets from the [Romanian Ornithological Society](https://pasaridinromania.sor.ro/specii/188/lebada-de-vara-cygnus-olor) and [Steve Forman’s photographs at Bruce’s Pond](https://www.svtweb.org/news/nature-sightings/mute-swans-bruces-pond-hudson)

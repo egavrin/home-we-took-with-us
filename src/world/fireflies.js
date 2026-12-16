@@ -46,10 +46,14 @@ function lights(parent, count, diameter) {
 
 export function fireflies(vehicle, { badge, stitches }, route) {
   const random = randomStream(route.seed + 300);
+  const { point: clearing, forward } = route.map.actor('camper', 150, 'forest');
   const glade = Array.from({ length: 92 }, (_, i) => {
-    const d = (i % 2 ? 1 : -1) * (2.1 + 16 * random()),
-      s = route.length - 10 + random() * 34;
-    return V(route.path(s) + d, route.ground(d, s) + 0.53 + random() * 1.69, -s);
+    const d = (i % 2 ? 1 : -1) * (2.1 + 16 * random());
+    const p = clearing.clone().addScaledVector(forward, -10 + random() * 34);
+    p.x -= forward.z * d;
+    p.z += forward.x * d;
+    p.y = route.map.height(p.x, p.z) + 0.53 + random() * 1.69;
+    return p;
   });
   const outside = lights(vehicle.parent, glade.length, 0.59);
   const inside = lights(vehicle, stitches.length, 0.109);

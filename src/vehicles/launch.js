@@ -23,8 +23,7 @@ import { lacquer } from './finishes.js';
 import { cow, plushPalette } from '../camper/plush.js';
 
 const sides = [-1, 1],
-  face = [H, 0, 0],
-  rim = [0, H, 0];
+  face = [H, 0, 0];
 
 // Longitudinal stations run from the stem to the transom. Water is at y=0.
 function section(u, v) {
@@ -357,7 +356,7 @@ function rig(g, m) {
   oval(g, m.gold, [0, 4.151, 0.221], [0.067, 0.067, 0.067]);
 }
 
-export function buildLaunch(vehicle, m, route, maps) {
+export function buildLaunch(vehicle, m, route, maps, uniforms) {
   Object.assign(m, {
     blue: lacquer(0x075667, 0.313, 0.201),
     navy: paint(0x0b303d, 0.318, 0.24),
@@ -369,6 +368,11 @@ export function buildLaunch(vehicle, m, route, maps) {
   wheelhouse(craft, m, maps[route.id]);
   rig(craft, m);
   assemble(craft, 'Cedar and brass launch');
+  const chair = group(vehicle);
+  disk(chair, m.brass, [-0.318, 0.816, -0.465], 0.089, 0.414);
+  block(chair, m.leather, [-0.318, 0.986, -0.428], [0.559, 0.136, 0.512], 0.059);
+  block(chair, m.leather, [-0.318, 1.178, -0.183], [0.559, 0.48, 0.101], 0.047);
+  assemble(chair, 'Helm chair', false);
   const wheel = helm(vehicle, m);
   const pennant = surface(vehicle, paint(0xf34923, 0.71, 0, { side: T.DoubleSide }), 13, 1, (u, v) => [
     0,
@@ -379,9 +383,9 @@ export function buildLaunch(vehicle, m, route, maps) {
   const glow = new T.PointLight(0xffaf52, 0.328, 2.89, 1.9);
   glow.position.set(-0.227, 2.052, -0.415);
   vehicle.add(glow);
-  return (meters, turn, t) => {
+  return (_meters, turn, t) => {
     wheel.rotation.z = turn * 6.9;
-    glow.intensity = 0.377 + 0.658 * smooth(38, 142, t);
+    glow.intensity = 0.377 + 0.658 * smooth(0.19, 0.84, uniforms.warmth.value);
     for (let i = 0; i < uv.count; i++) {
       const u = uv.getX(i);
       position.setX(i, u * (0.185 + 0.088 * Math.sin(10.3 * u - 3.1 * t)) - 0.003);

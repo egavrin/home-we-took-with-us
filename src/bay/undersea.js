@@ -12,7 +12,6 @@ import {
   disk,
   ring,
   surface,
-  mesh,
   HALF_PI as H,
   TAU
 } from '../camper/workshop.js';
@@ -156,6 +155,12 @@ export function submersible(parent, m, maps, photo) {
   bar(g, m.steel, [-0.314, 1.196, 0.654], [-0.314, 1.728, 0.654], 0.019);
   oval(g, m.amber, [-0.314, 1.731, 0.654], [0.044, 0.081, 0.044]);
   block(g, keel, [0, -0.93, -0.292], [1.423, 0.156, 1.714], 0.061);
+  block(g, keel, [-0.296, -0.531, -0.424], [0.512, 0.132, 0.511], 0.049);
+  block(g, frost, [-0.296, -0.325, -0.217], [0.519, 0.432, 0.117], 0.047);
+  for (const dx of [-0.153, 0.153]) {
+    bar(g, m.steel, [dx - 0.296, -0.757, -0.814], [dx - 0.296, -0.404, -0.772], 0.024);
+    oval(g, keel, [dx - 0.296, -0.36, -0.772], [0.038, 0.072, 0.038]);
+  }
   const panel = group(g, [0, -0.349, -1.214], [-0.515, 0, 0]);
   block(panel, keel, [0, 0, 0], [1.216, 0.277, 0.166], 0.051);
   const gauges = group(panel, [0, 0, 0.079]);

@@ -137,7 +137,7 @@ export function garden(root, map, m, camper) {
   driver.root.position.set(-0.443, 0.358, -1.151);
   driver.root.rotation.y = PI;
   function update(time) {
-    const t = gardenTime(map.paths, time);
+    const t = gardenTime(map, time);
     const low = smooth(-15.43, -12.63, t) - smooth(-7.71, -4.43, t);
     const turn = smooth(-5.3, -1.49, t) - smooth(1, 6, t);
     const hello = smooth(-3.17, -1.06, t) - smooth(2.36, 4.52, t);
@@ -168,7 +168,7 @@ export function garden(root, map, m, camper) {
     treat.visible = grab > 0.001;
     visitors.forEach(({ root, pose }, i) => {
       const enter = smooth(-17 + i * 1.22, -11.43 + i * 1.773, t);
-      const exit = smooth(5.169 + i * 1.423, 12.377 + i * 1.417, t);
+      const exit = smooth(5.912 + i * 1.423, 12.841 + i * 1.417, t);
       const walk = enter - exit;
       const beat = TAU * (walk * (i ? 5 : 4)),
         bounce = 0.5 - 0.5 * cos(beat);
@@ -184,7 +184,7 @@ export function garden(root, map, m, camper) {
         1.162 +
         0.343 * walk -
         1.837 * listen -
-        PI * (smooth(3.3 + i, 5.37 + i, t) - smooth(13.71 + i, 16.3 + i, t));
+        PI * (smooth(2.651 + i, 5.832 + i, t) - smooth(14.03 + i, 17.316 + i, t));
       pose(time + 0.438 * i, bounce, sin(beat), listen, nibble);
     });
   }

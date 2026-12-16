@@ -396,6 +396,7 @@ export function person(parent, style) {
     return { s, upper, lower, hand, thigh, shin, foot };
   });
   bind(root, style.name);
+  root.userData.seated = !!style.seated;
   root.scale.setScalar(style.scale ?? (child ? 0.733 : 1));
   function pose(
     t,

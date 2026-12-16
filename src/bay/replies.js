@@ -360,12 +360,16 @@ export function replies(root, m, map, balloon) {
       );
       ship.visible = t > (i ? 172 : 153) && t < 324;
     }
-    const catWalk = smooth(175, 186, t) - smooth(204, 214, t);
+    const out = smooth(175, 186, t),
+      back = smooth(204, 214, t);
+    const catWalk = out - back;
     cat.root.position.set(-62.81 - 1.871 * catWalk, 0.786, 82.058 + 0.477 * catWalk);
-    cat.root.rotation.y = -1.24 + 0.32 * sin(0.863 * time);
+    cat.root.rotation.y =
+      -1.321 + PI * (smooth(200.4, 204, t) - smooth(215, 218.6, t)) + 0.064 * sin(0.863 * time);
     cat.pose(time, {
-      walk: sin(PI * catWalk),
-      stride: catWalk * TAU * 3.5,
+      walk: smooth(0, 0.031, catWalk) * (1 - smooth(0.969, 1, catWalk)),
+      stride: (out + back) * TAU * 3.5,
+      period: 0.552,
       turn: 0.334 * sin(0.975 * time),
       nod: 0.19 + 0.272 * (launch - smooth(199, 203, t)),
       wag: 0.299

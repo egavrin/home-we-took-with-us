@@ -4,7 +4,9 @@ import { STILL } from '../routes.js';
 import { canopyShadows, skyVertex } from '../world/light.js';
 import { clipMirror, windSea, lakeVertex, lakeShader } from '../world/waves.js';
 import { bay } from './map.js';
+import { pod } from '../world/pod.js';
 import { daylight, land, makeSky } from './land.js';
+import { weather } from './weather.js';
 import { wonders } from './wonders.js';
 import { stories } from './stories.js';
 import { falls } from './falls.js';
@@ -43,7 +45,6 @@ function ocean(scene, u, compact) {
     new T.PlaneGeometry(2, 2, n, n),
     new T.ShaderMaterial({
       uniforms: { ...u, vehicle: u.launch, course: u.beam },
-      defines: { AT_SEA: 1, BAY: 1 },
       vertexShader: lakeVertex,
       fragmentShader: lakeShader
     })
@@ -52,7 +53,8 @@ function ocean(scene, u, compact) {
   scene.add(surface);
 }
 export function createBay(renderer, route, maps, compact, probe) {
-  const map = bay(route.endless),
+  const seed = route.endless ? Math.floor(Math.random() * 4294967296) : 0;
+  const map = bay(route.id, seed),
     scene = new T.Scene();
   scene.environment = probe;
   const camera = new T.PerspectiveCamera(54, 16 / 9, 0.029, 3200);
@@ -66,6 +68,7 @@ export function createBay(renderer, route, maps, compact, probe) {
     minFilter: T.LinearMipmapLinearFilter,
     generateMipmaps: true
   });
+  const refraction = new T.WebGLRenderTarget(compact ? 288 : 560, compact ? 162 : 315);
   const arch = new T.HemisphereLight(0xe4eeff, 0xd4be9e, 1.52);
   const sun = new T.DirectionalLight(0xffcd86, 2.42);
   arch.layers.enable(1);
@@ -86,17 +89,18 @@ export function createBay(renderer, route, maps, compact, probe) {
     seconds: value(0),
     warmth: value(0),
     night: value(0),
+    overcast: value(0),
+    rain: value(0),
+    haze: value(0),
+    wet: value(0),
     snow: value(0),
     aurora: value(0),
-    gilded: value(route.id === 'emerald' ? 1 : 0),
     sunDir: value(vec(1, 0.48, -1).normalize()),
     blue: value(vec(0.339, 0.549, 0.783)),
     mist: value(vec(0.772, 0.797, 0.842)),
-    density: value(0.00144),
-    end: value(1000),
-    coast: value(0),
-    timber: value(0),
-    mountains: value(1),
+    coast: value(route.coast ? 1 : 0),
+    timber: value(route.timber ?? 0),
+    mountains: value(route.coast || route.timber || route.id === 'river' ? 0 : 1),
     vehicle: value(vec()),
     car: value(vec()),
     headlight: value(new T.Vector4()),
@@ -122,8 +126,10 @@ export function createBay(renderer, route, maps, compact, probe) {
     orientation: value(new T.Matrix3()),
     swell: value(sea.texture),
     reflected: value(reflection.texture),
+    submerged: value(refraction.texture),
     capsule: value(vec()),
-    surfacing: value(new T.Vector4())
+    surfacing: value(new T.Vector4()),
+    swans: value(Array.from({ length: 4 }, () => new T.Vector4()))
   };
   for (const [key, texture] of Object.entries(maps))
     if (texture?.isTexture && key !== route.id && !route.gallery.includes(key))
@@ -144,17 +150,19 @@ export function createBay(renderer, route, maps, compact, probe) {
   submerged.frustumCulled = false;
   submerged.layers.set(3);
   land(scene, map, u, maps.alps, compact);
-  ocean(scene, u, compact);
   falls(scene, u);
   const port = harbour(scene, map, u, route.id);
+  const swim = pod(scene, port.materials, map.paths.boat, u);
+  ocean(scene, u, compact);
   const trees = grove(scene, map, u, port.sites, compact);
   const crew = fleet(scene, map, route, maps, u, sea);
   const wildlife = shoal(scene, u, compact);
   const garden = reef(scene, map, u, compact);
   const events = wonders(scene, map, u, port, wildlife, compact);
-  if (route.endless) events.tales = stories(scene, map, port, crew, maps);
+  events.tales = stories(scene, map, port, crew, maps, u.swans.value, sea.height);
+  const forecast = weather(scene, u, compact, seed, route);
   const shadow = canopyShadows(renderer, scene, u, compact);
-  const shots = director(map, route, Math.floor(Math.random() * 4294967296));
+  const shots = director(map, route, seed);
   const screen = projection(renderer, camera, quad, view);
   function paint(eye, background, target) {
     orientSky(eye, u);
@@ -173,11 +181,11 @@ export function createBay(renderer, route, maps, compact, probe) {
     crew.frame(camera, room, take.shot === 'seat' || take.shot === 'wing' ? take.id : null);
     camera.layers.set(deep ? 3 : 0);
     scene.fog = deep ? deepFog : islandFog;
+    events.tales.view(camera);
     if (deep) {
       garden.view(camera.position);
       return paint(camera, submerged, null);
     }
-    events.tales?.view(camera);
     u.vehicle.value.copy(
       take.story ? events.tales.focus : crew.subject[room ? crew.cabinId : take.id].position
     );
@@ -194,37 +202,55 @@ export function createBay(renderer, route, maps, compact, probe) {
     trees(mirror, true);
     shadow.update();
     paint(mirror, sky, reflection);
+    // Refract just the portions of the three swimmers below the waterline.
+    if (u.podVisible.value) {
+      const alpha = renderer.getClearAlpha();
+      camera.layers.set(4);
+      u.submergedView.value = true;
+      renderer.setRenderTarget(refraction);
+      renderer.setClearAlpha(0);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.setClearAlpha(alpha);
+      u.submergedView.value = false;
+      camera.layers.set(0);
+    }
     trees(camera);
     paint(camera, sky, null);
   }
   function draw(time, manual = 0, look = null, change = null, who = 'auto') {
-    const t = route.endless ? time : Math.min(time, STILL);
+    const t = route.endless ? map.clock(time) : Math.min(time, STILL);
     u.seconds.value = t;
+    forecast?.(t);
     daylight(u, route.id, t);
     const dusk = u.warmth.value,
-      night = u.night.value;
-    arch.intensity = 1.62 - 0.48 * dusk - 0.31 * night;
+      night = u.night.value,
+      sky = u.overcast.value;
+    arch.intensity = 1.69 - 0.38 * dusk - 0.31 * night + sky * 0.19;
     arch.groundColor.setRGB(0.637 - 0.296 * night, 0.469 - 0.156 * night, 0.317 + 0.18 * night);
-    sun.intensity = 2.61 - 1.11 * dusk - 0.155 * night;
+    sun.intensity = (2.77 - 1.08 * dusk - 0.155 * night) * (1 - 0.72 * sky);
     sun.color.setRGB(
       1 - 0.55 * night,
       0.791 - 0.37 * dusk + 0.279 * night,
       0.554 - 0.396 * dusk + 0.813 * night
     );
-    scene.environmentIntensity = 0.888 - 0.288 * dusk - 0.276 * night;
+    scene.environmentIntensity = 0.991 - 0.147 * dusk - 0.356 * night;
+    islandFog.density = 0.00144 + 0.00282 * u.haze.value + 0.00087 * sky;
     islandFog.color.setRGB(...u.mist.value.toArray()).convertSRGBToLinear();
     sea.update(t);
     port.update(t);
     crew.update(t);
+    swim(t, crew.subject.boat.userData.meters);
     wildlife.update(t);
     events.update(t);
-    events.tales?.update(t);
-    screen.show(shots.take(t, manual, who, change), t, look);
+    events.tales.update(t);
+    const cut = change && route.endless ? { ...change, time: map.clock(change.time) } : change;
+    screen.show(shots.take(t, manual, who, cut), t, look);
     return !route.endless && time >= STILL && !look?.x && !look?.y;
   }
   return {
     draw,
-    subjectAt: shots.subjectAt,
+    subjectAt: (time) => shots.subjectAt(map.clock(time)),
     warmUp() {
       // Compile close-up materials and the first dissolve before starting the audio clock.
       if (route.endless) {
@@ -244,6 +270,7 @@ export function createBay(renderer, route, maps, compact, probe) {
     dispose() {
       screen.dispose(scene, maps, [
         reflection,
+        refraction,
         bank,
         garden.shade,
         shadow,

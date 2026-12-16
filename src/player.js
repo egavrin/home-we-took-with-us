@@ -26,25 +26,27 @@ let active = null,
   animation,
   hide,
   pointer;
-const viewNames = ['Кино', 'В кабине', 'Следом', 'Спереди', 'В домике', 'Общий план'];
+const viewNames = ['Кино', 'От первого лица', 'Следом', 'Спереди', 'В домике', 'Общий план'];
 const viewOrder = [0, 5, 3, 2, 1, 4];
 function visit(id) {
   changeView(id === 'auto' ? 0 : 1, id);
 }
 function describeView(index) {
   const button = $('camera');
-  const name = routes[active.card.dataset.route].views?.[index] ?? viewNames[index];
+  const name =
+    index === 4
+      ? { camper: 'В домике', boat: 'В каюте', train: 'В купе' }[active.route.cabin]
+      : viewNames[index];
   button.querySelector('span').textContent = name;
   button.title = 'Сменить ракурс. Сейчас — ' + name;
   button.setAttribute('aria-label', button.title);
 }
 function changeView(index, subject) {
   if (!active?.movie || pressed('listen') || $('camera').hidden) return;
-  if (active.route.subject) {
-    if (!index) subject = 'auto';
-    else if (!subject)
-      subject = active.subject === 'auto' ? active.movie.subjectAt(active.audio.time()) : active.subject;
-  }
+  if (!index) subject = 'auto';
+  else if (index === 4) subject = active.route.cabin;
+  else if (!subject)
+    subject = active.subject === 'auto' ? active.movie.subjectAt(active.audio.time()) : active.subject;
   if (index === active.camera && subject === active.subject) return;
   active.transition = playing()
     ? { from: active.camera, subject: active.subject, time: active.audio.time() }
@@ -83,9 +85,8 @@ function setPhase(state) {
   $('full').hidden = home || !document.fullscreenEnabled;
   if (state === 'paused') icon('pause', 'play-icon', 'Продолжить');
   else icon('pause', 'pause-icon', 'Пауза');
-  $('seats').hidden = $('camera').hidden || !active?.route.subject;
-  const arrived =
-    active?.route.arrived ?? (active?.card.dataset.route === 'boat' ? 'Мы приплыли' : 'Мы приехали');
+  $('seats').hidden = $('camera').hidden;
+  const arrived = active?.route.arrived;
   $('notice').textContent = state === 'ended' ? arrived : state === 'paused' ? 'Пауза' : '';
   wake();
 }
@@ -116,7 +117,7 @@ function showMovie() {
 function draw() {
   const { movie, audio, camera, look } = active;
   const t = phase() === 'ended' ? DURATION : audio.time();
-  if (!active.settling && active.route.subject && !active.route.endless && t >= CABIN_FADE) {
+  if (!active.settling && !active.route.endless && t >= CABIN_FADE) {
     active.settling = true;
     $('seats').hidden = $('camera').hidden = true;
   }
@@ -161,7 +162,7 @@ async function start(card) {
   const trip = {
     card,
     route,
-    subject: route.subject ? 'auto' : undefined,
+    subject: 'auto',
     camera: 0,
     look: { x: 0, y: 0, time: 0 }
   };
@@ -324,7 +325,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyA') $('listen').click();
   else if (e.code === 'KeyM') $('mute').click();
   else if (e.code === 'KeyN') $('voice').click();
-  else if (active?.route.subject && ['KeyV', 'ArrowRight', 'ArrowLeft'].includes(e.code)) {
+  else if (active && ['KeyV', 'ArrowRight', 'ArrowLeft'].includes(e.code)) {
     e.preventDefault();
     const i = seats.findIndex((s) => s.dataset.subject === active.subject);
     visit(seats[(i + (e.code === 'ArrowLeft' ? -1 : 1) + seats.length) % seats.length].dataset.subject);

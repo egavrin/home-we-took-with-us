@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.module.min.js';
-import { distance, randomStream, smooth } from '../routes.js';
+import { randomStream, smooth } from '../routes.js';
 import {
   HALF_PI as H,
   TAU,
@@ -452,13 +452,10 @@ function plume(scene, route, uniforms, loco) {
   const chimney = new T.Vector3();
   return (time) => {
     loco.localToWorld(chimney.set(0, 3.669, -2.317));
-    const stack = (at) => {
-      if (route.track) return route.track.at(route.station(at) + spacing + 2.317);
-      const s = distance(at, route) + spacing + 2.317;
-      return new T.Vector3(route.path(s), route.road(s), -s);
-    };
+    const stack = (at) => route.track.at(route.station(at) + spacing + 2.317);
     const now = stack(time);
-    const dx = chimney.x - now.x, dz = chimney.z - now.z;
+    const dx = chimney.x - now.x,
+      dz = chimney.z - now.z;
     for (let i = 0; i < centers.count; i++) {
       const age = (seeds[3 * i] + time * 0.29) % 1;
       const at = time - age / 0.29;
@@ -487,9 +484,18 @@ export function buildTrain(vehicle, m, route, maps, scene, uniforms) {
   });
   const loco = group(vehicle),
     rear = group(vehicle);
+  loco.name = 'Locomotive';
+  rear.name = 'Passenger coach';
   loco.position.z = -spacing;
   rear.position.z = 9.455;
   engine(loco, m);
+  const controls = group(loco, [0, 0, 2.325]);
+  block(controls, m.leather, [0.831, 1.883, 0.147], [0.593, 0.136, 0.587], 0.043);
+  for (const dx of [-0.186, 0.186]) {
+    bar(controls, m.brass, [0.889 + dx, 1.921, -0.589], [0.921 + dx, 2.161, -0.318], 0.023);
+    oval(controls, m.walnut, [0.921 + dx, 2.161, -0.318], [0.044, 0.069, 0.045]);
+  }
+  assemble(controls, 'Driver controls', false);
   coach(vehicle, m, true, maps.train);
   coach(rear, m, false);
   const axles = [];
@@ -506,43 +512,27 @@ export function buildTrain(vehicle, m, route, maps, scene, uniforms) {
   assemble(drive, 'Polished connecting rods', false);
   const smoke = plume(scene, route, uniforms, loco);
   const inverse = new T.Quaternion();
-  const align = (part, s, meters) => {
-    if (route.track) {
-      const rail = route.track;
-      const at = s + meters;
-      const vec = rail.at(at + 2).sub(rail.at(at - 2)).normalize();
-      part.position.copy(rail.at(at)).sub(vehicle.position).applyQuaternion(inverse);
-      part.rotation.set(Math.asin(vec.y), Math.atan2(-vec.x,-vec.z), 0, 'YXZ');
-      part.quaternion.premultiply(inverse);
-      return;
-    }
-    const az = Math.atan((route.path(s + 2) - route.path(s - 2)) / 4);
-    s += meters * Math.cos(az);
-    const yaw = Math.atan((route.path(s + 2.5) - route.path(s - 2.5)) / 5);
-    part.position
-      .set(route.path(s), route.road(s) - 0.008, -s)
-      .sub(vehicle.position)
-      .applyQuaternion(inverse);
-    part.rotation.set(
-      Math.atan(((route.road(s + 1.35) - route.road(s - 1.35)) * Math.cos(yaw)) / 2.7),
-      -yaw,
-      0,
-      'YXZ'
-    );
+  const align = (part, at) => {
+    const rail = route.track;
+    const vec = rail
+      .at(at + 2)
+      .sub(rail.at(at - 2))
+      .normalize();
+    part.position.copy(rail.at(at)).sub(vehicle.position).applyQuaternion(inverse);
+    part.rotation.set(Math.asin(vec.y), Math.atan2(-vec.x, -vec.z), 0, 'YXZ');
     part.quaternion.premultiply(inverse);
   };
-  return (meters, turn, t) => {
+  return (meters, _turn, t) => {
     inverse.copy(vehicle.quaternion).invert();
-    const s = route.track ? meters : -vehicle.position.z;
-    align(loco, s, spacing);
-    align(rear, s, -9.455);
+    align(loco, meters + spacing);
+    align(rear, meters - 9.455);
     for (const roll of axles) roll(meters);
     drive.position.set(
       0,
       wheelRadius + 0.205 * Math.cos(-meters / wheelRadius),
       0.205 * Math.sin(-meters / wheelRadius)
     );
-    m.lit.emissiveIntensity = 0.33 + 1.49 * smooth(75, 148, t);
+    m.lit.emissiveIntensity = 0.33 + 1.49 * smooth(0.31, 0.88, uniforms.warmth.value);
     smoke(t);
   };
 }

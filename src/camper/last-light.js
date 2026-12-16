@@ -88,9 +88,10 @@ function suncatcher(vehicle) {
       .add(hanging.position);
     transmission.value = 0.47 + 0.22 * (1 - side) - 0.31 * dusk;
     rays.value.set(
-      -0.093 + 0.206 * settle - localSun.x,
-      -0.085 - 0.209 * settle - localSun.y,
-      0.71 * smooth(113, 151, time) * (1 - side) * (1 - smooth(159.7, 163.8, time))
+      // The drop now receives the glancing light through the right window.
+      -0.093 + 0.206 * settle - 0.018 * localSun.x,
+      -0.085 - 0.209 * settle - 0.196 * localSun.y,
+      0.71 * smooth(113, 151, time) * side * (1 - smooth(159.7, 163.8, time))
     );
   }
   return { fragment: spectrumFragment, uniforms: { spectrum: rays, prismPoint: point }, update };

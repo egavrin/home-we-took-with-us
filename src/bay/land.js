@@ -1,28 +1,27 @@
 import * as T from '../../vendor/three.module.min.js';
 import { grid, mountains } from '../world/terrain.js';
-import { groundVertex, shadowCoordinates, camperShadow, skyColour, skyVertex } from '../world/light.js';
+import {
+  groundVertex,
+  shadowCoordinates,
+  camperShadow,
+  skyColour,
+  skyVertex,
+  bayAir
+} from '../world/light.js';
 import { smooth } from '../routes.js';
+import { bearing, turnout, hourAngle } from './map.js';
 
-export const air = /* glsl */ `
+export const air =
+  /* glsl */ `
 uniform vec3 sunDir, mist;
-uniform float seconds,warmth,night,snow;
+uniform float warmth,snow,wet;
 uniform sampler2D noise;
-vec3 airlight(vec3 c,vec3 p){
-  vec3 ray=p-cameraPosition;
-  float r=length(ray);
-  float glare=pow(max(0.,dot(ray/r,sunDir)),7.);
-  float strength=1.-exp(-r*(.00085+.000729*glare));
-  vec3 horizon=mist+vec3(.195,.096,.029)*glare*(1.-night);
-  float cloud=smoothstep(.72,.93,texture2D(noise,p.xz*.00162+seconds*.0004).r);
-  float veil=.116*cloud*smoothstep(78.,350.,r)*(1.-smoothstep(14.,55.,p.y));
-  c=mix(c,c*vec3(.41,.545,.766)+vec3(.014,.024,.051),night);
-  return mix(c,horizon,min(.995,strength+veil));
-}`;
+` + bayAir;
 
 const heavens =
   skyColour +
   /* glsl */ `
-uniform float night, aurora;
+uniform float night, aurora, overcast, haze;
 uniform sampler2D noise;
 varying vec3 direction;
 vec3 ribbon(vec3 d,float k){
@@ -74,6 +73,18 @@ void main() {
   dark=mix(dark,vec3(.996,.96,.754),(1.-smoothstep(.016,.0178,disc))*smoothstep(.015,.017,length(d-normalize(moon+vec3(.012,.004,.0)))));
   sky=mix(sky,dark,night);
   if(aurora>.001)sky+=aurora*(ribbon(d,0.)+.64*ribbon(d,1.173))*smoothstep(.04,.19,y)*(1.-smoothstep(.72,.98,y));
+  if(overcast+haze>.0001){
+    vec2 uv=d.xz/(y+.154);
+    vec2 drift=vec2(-.0038,.00194)*seconds;
+    vec3 fold=texture2D(noise,uv*.094+drift).rgb;
+    float shower=texture2D(noise,uv*.32+fold.rg*.094+drift*2.7).g;
+    float deck=.645*fold.r+.261*shower+.094*fold.b;
+    vec3 silver=mix(mist,vec3(.356,.434,.529),smoothstep(.0,.54,y))*(1.-.41*night);
+    silver+=vec3(.364,.333,.303)*(deck-.438)*(1.-.53*night);
+    float cover=overcast*(.613+.37*smoothstep(.23,.615,deck+.28*overcast));
+    sky=mix(sky,silver,cover);
+    sky=mix(sky,mist,.498*haze*exp(-9.8*y));
+  }
   gl_FragColor=vec4(sky,1.);
 }`;
 
@@ -92,19 +103,30 @@ export function makeSky(u, quad) {
   mesh.layers.enable(1);
   return mesh;
 }
+const evening = {
+  river: [-2.711, 0.243],
+  forest: [-1.135, 0.245],
+  lake: [-1.55, 0.19],
+  sunset: [1.71, 0.196]
+};
 export function daylight(u, story, t) {
-  const cycle = t * 0.01291;
+  const cycle = hourAngle(t);
   const live = story === 'world';
-  const dim = live ? 0.5 - 0.5 * Math.cos(cycle + 0.41) : smooth(18, 158, t);
+  const dim = live ? 0.5 - 0.5 * Math.cos(cycle) : smooth(18, 158, t);
   const polar = story === 'aurora';
   const night = live
     ? smooth(0.62, 0.992, dim)
     : polar
       ? 0.18 + 0.82 * smooth(12, 82, t)
-      : 0.33 * smooth(112, 162, t);
+      : (evening[story] ? 0.112 : 0.33) * smooth(112, 162, t);
   const dusk = polar ? 0.865 : live ? smooth(0.07, 0.82, dim) : 0.074 + 0.82 * dim;
-  const a = 0.72 + 0.32 * dusk + (live ? 0.29 * Math.sin(t * 0.0047) : 0);
-  u.sunDir.value.set(Math.sin(a), 0.539 - 0.37 * dusk, -Math.cos(a)).normalize();
+  const light = evening[story];
+  // Long eastern shadows after dawn, a low western sun, then soft light from the moon.
+  const a = live
+    ? 0.46 + 1.62 * Math.sin(cycle) + 0.17 * Math.sin(t * 0.0047)
+    : (light?.[0] ?? 1.04) - 0.32 * (1 - dusk);
+  const elevation = light ? light[1] + 0.241 * (1 - dim) : 0.539 - 0.37 * dusk + 0.242 * night;
+  u.sunDir.value.set(Math.sin(a), elevation, -Math.cos(a)).normalize();
   u.warmth.value = dusk;
   u.night.value = night;
   u.aurora.value = polar
@@ -112,12 +134,15 @@ export function daylight(u, story, t) {
     : live
       ? smooth(0.45, 0.97, night) * (0.793 + 0.206 * Math.sin(t * 0.062))
       : 0;
-  u.snow.value = polar ? 0.96 : 0;
+  u.snow.value = polar ? 0.96 : story === 'train' ? 0.22 * smooth(102, 155, t) : 0;
   u.mist.value.set(
     0.754 + 0.074 * dusk - 0.545 * night,
     0.792 - 0.124 * dusk - 0.317 * night,
     0.829 - 0.174 * dusk - 0.109 * night
   );
+  u.mist.value.x -= 0.084 * u.overcast.value;
+  u.mist.value.y += 0.041 * u.haze.value;
+  u.mist.value.z += 0.053 * u.overcast.value;
 }
 
 // Terrain, living shoots and masonry share the same aerial perspective.
@@ -129,7 +154,11 @@ const soil =
 varying vec3 world,norm;
 varying vec2 ds;
 uniform sampler2D earth,ground,moss,pasture,gravel,outcrop,gneiss,contact,strata,shale;
-uniform float gilded;
+#ifdef LAYBYS
+varying float bypass;
+#else
+const float bypass=0.;
+#endif
 uniform vec4 headlight;
 // Broad, soft pools on the road and track. The passing engine never lights the water below the bridge.
 float lamp(vec2 point,float spacing){
@@ -151,7 +180,7 @@ void main(){
   vec3 rock=texture2D(gneiss,st*.143+p.zy*.17).rgb;
   vec3 bed=texture2D(outcrop,st*.085+p.zy*.086).rgb;
   float facet=smoothstep(.51,.89,n.y+.31*(dapple-.45));
-  float wet=1.-smoothstep(.03,1.43,p.y+.33*(pebble.r-.49));
+  float shoreline=1.-smoothstep(.03,1.43,p.y+.33*(pebble.r-.49));
   float cover=smoothstep(.228,.71,.68*wide+.32*dapple);
   vec3 lawn=texture2D(pasture,st*.052+st.yx*.039).rgb;
   vec3 litter=texture2D(moss,st*.289).rgb;
@@ -178,18 +207,22 @@ void main(){
   float flecks=texture2D(noise,p.xz*.276).g;
   float talus=1.-smoothstep(.47,3.54,p.y+(flecks-.45)*2.1);
   c=mix(c,mix(cliff,pebble*vec3(1.1,1.06,1.),.43),talus);
-  c*=1.-.39*wet;
+  c*=1.-.39*shoreline;
   float snowline=smoothstep(147.,204.,p.y+(n.y-.51)*58.+(rock.r-.47)*45.+56.*(dapple-.54));
   float frost=max(snow,snowline)*smoothstep(.321,.785,n.y+.615*(flecks-.46));
   c=mix(c,vec3(.867,.918,.963)*(.757+.43*pebble.r),frost);
   vec2 drops=texture2D(contact,st/860.+.5).rg*(1.-smoothstep(396.,428.,max(abs(st.x),abs(st.y))));
   float field=mix(1.,1.-drops.r,smoothstep(.0,.036,.5-max(abs(st.x),abs(st.y))/860.));
   #ifndef DISTANT
-    float shoulder=abs(ds.x)+.71*(flecks-.55)+.3*(pebble.r-.53);
+    float road=abs(ds.x+bypass);
+    float verge=abs(ds.x);
+    float shoulder=min(road,verge+.165*bypass)+.71*(flecks-.55)+.3*(pebble.r-.53);
     vec3 dust=texture2D(earth,vec2(.219*ds.x,.153*ds.y)).rgb;
-    float rut=exp(-pow(abs(abs(ds.x)-.879)*2.97,2.));
+    float rut=exp(-pow(min(abs(road-.879),abs(verge-.879))*2.97,2.));
     vec3 track=mix(dust,pebble,.278+.23*flecks)*(1.09-.187*rut);
     track=mix(track,vec3(.761,.719,.671)*(.84+.26*grain.r-.21*rut),.863*snow);
+    // A band of local paving belongs to the towers from every viewpoint.
+    float gilded=1.-smoothstep(42.,95.,length(st-vec2(197.,-56.)));
     if(gilded>.01&&shoulder<3.51){
       vec2 uv=ds*vec2(2.7,3.98);
       uv.x+=.5*mod(floor(uv.y),2.);
@@ -201,7 +234,16 @@ void main(){
     }
     float paths=texture2D(contact,st/860.+.5).a*smoothstep(1.98,3.21,p.y);
     c=mix(c,mix(pebble*vec3(1.16,1.02,.824),lawn,.195),paths*.78*(1.-snow));
-    c=mix(c,track,1.-smoothstep(2.42,3.39,shoulder));
+    if(wet>.001 && shoulder<3.51){
+      float pools=wet*smoothstep(.34,.69,flecks+.21*rut+.19*(grain.r-.5));
+      vec3 eye=normalize(cameraPosition-p);
+      float glint=pow(1.-clamp(dot(n,eye),0.,1.),3.);
+      track=mix(track,track*vec3(.596,.657,.743)+vec3(.168,.185,.217)*glint,wet);
+      track=mix(track,vec3(.638,.745,.812),pools*(.128+.462*glint));
+    }
+    float island=(1.-smoothstep(.17,.715,abs(ds.x+2.31)+.33*(flecks-.5)))*smoothstep(4.5,5.25,bypass);
+    track=mix(track,mix(pebble,dust,.25)*vec3(1.,.97,.85),.76*smoothstep(1.88,4.3,bypass)*(1.-smoothstep(1.18,2.06,verge)));
+    c=mix(c,track,(1.-smoothstep(2.42,3.39,shoulder))*(1.-.93*island));
     c*=mix(1.,contactShadow(underCar(st)),1.-smoothstep(3.,4.,abs(ds.x)));
     float occl=treeShade(shadowCoordinatesFor(p),1.53);
     field*=1.-.65*occl;
@@ -213,7 +255,7 @@ void main(){
   vec3 lit=vec3(1.152,1.02,.779)*(.73+.59*direct);
   lit=mix(lit,vec3(1.36,.898,.546)*(.525+.85*direct),warmth);
   vec3 sky=vec3(.486,.61,.786)*(1.-.26*warmth);
-  c*=mix(sky,lit,field*(.83+.17*smoothstep(.24,.56,sweep)));
+  c*=mix(sky,lit,mix(field,.555,overcast*.64)*(.83+.17*smoothstep(.24,.56,sweep)));
   c*=.96-.42*drops.g;
   c+=vec3(.017,.024,.034);
   if(p.y<0.)c=mix(c,vec3(.082,.361,.397),smoothstep(-.06,4.6,-p.y));
@@ -227,7 +269,7 @@ void main(){
     vec3 cap=mix(vec3(.537,.586,.681),vec3(1.,.945,.851),light);
     c=mix(base,mix(stoneColor,cap,ice),exposed);
     c*=mix(vec3(1.),vec3(1.05,.679,.653),warmth*light);
-    gl_FragColor=vec4(mix(c*mix(vec3(1.),vec3(.351,.497,.681),night),mist,.27+.57*(1.-exp(-dist*.000657))),1.);
+    gl_FragColor=vec4(mix(c*mix(vec3(1.),vec3(.351,.497,.681),night),mist,.27+.71*(1.-exp(-dist*(.000608+.00251*haze+.0009*overcast)))),1.);
   #else
     vec3 surface=airlight(c,p);
     if(night>.37 && p.y>1.){
@@ -276,6 +318,7 @@ function partition(scene, geo, mat, n, m, nx, nz) {
 }
 export function land(scene, map, u, alps, compact) {
   const material = new T.ShaderMaterial({
+    defines: { LAYBYS: 1 },
     uniforms: { ...u, vehicle: u.car },
     vertexShader: groundVertex,
     fragmentShader: soil,
@@ -303,6 +346,7 @@ export function land(scene, map, u, alps, compact) {
       z = -rows[j];
     return [x, map.height(x, z), z, 100, 0];
   });
+  geo.setAttribute('inset', new T.BufferAttribute(new Float32Array(points * points), 1));
   partition(scene, geo, material, points - 1, points - 1, 7, 7);
   // Keep the sampled crest in each band of the distant relief map.
   const [colsDEM, rowsDEM] = alps,
@@ -320,11 +364,12 @@ export function land(scene, map, u, alps, compact) {
         peak = Math.max(peak, alps[start + s * colsDEM]);
       relief[2 + j * columns + i] = peak;
     }
-  const peaks = mountains({ id: 'lake', length: 0 }, relief);
+  const peaks = mountains(relief);
   partition(scene, peaks, far, columns, bands - 1, 12, 1);
   const road = map.paths.camper;
   const count = Math.ceil(road.length / 0.86),
     cols = [-4.39, -3.62, -3.1, -2.62, -2.34, -1.62, -0.851, 0, 0.851, 1.62, 2.34, 2.62, 3.1, 3.62, 4.39];
+  const insets = new Float32Array((count + 1) * cols.length);
   const strip = grid(count + 1, cols.length, (i, j) => {
     const s = (road.length * j) / count;
     const p = road.at(s),
@@ -332,11 +377,14 @@ export function land(scene, map, u, alps, compact) {
         .at(s + 0.3)
         .sub(road.at(s - 0.3))
         .normalize();
-    const d = cols[i],
+    const inset = turnout(bearing(p.x, p.z));
+    const d = cols[i] - inset * smooth(0, 3.1, -cols[i]),
       x = p.x - side.z * d,
       z = p.z + side.x * d;
     const y = map.height(x, z) + 0.059;
+    insets[j * cols.length + i] = inset;
     return [x, y, z, d, s];
   });
+  strip.setAttribute('inset', new T.BufferAttribute(insets, 1));
   partition(scene, strip, material, cols.length - 1, count, 1, 16);
 }

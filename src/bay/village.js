@@ -42,7 +42,7 @@ function letterBox(root, m, map, [, , , door, lane], style, i) {
   assemble(envelope, 'A letter with a star seal', false);
 
   function update(time) {
-    const t = letterTime(map.paths, time + 13.41 * i);
+    const t = letterTime(map, time + 13.41 * i);
     const enter = smooth(-15.53, -3.88, t),
       leave = smooth(6.07, 18.16, t);
     const along = enter - leave;
