@@ -2,7 +2,7 @@ import { group, block, bar, disk, ring, assemble, HALF_PI as H, V } from '../cam
 import { rigPoint } from './fleet.js';
 import { person } from './figures.js';
 import { walk } from './farm.js';
-import { smooth } from '../routes.js';
+import { clamp, smooth } from '../routes.js';
 import { DAY } from './map.js';
 const { sin, cos } = Math;
 
@@ -28,7 +28,7 @@ export function westPier({ scene, map, port, crew, events, route }) {
   }
   for (let i = 0; i < 41; i++) {
     const z = (i - 21.5) * 0.24;
-    block(base, i % 4 ? m.deck : m.pine, [0, -0.056, z], [2.46, 0.11, 0.228]);
+    block(base, m.oak, [0, -0.056, z], [2.46, 0.11, 0.228]);
     for (const sign of [-1, 1]) disk(base, m.iron, [sign * 0.923, 0.002, z], 0.017, 0.006, null, 0.017, 6);
   }
   for (const z of [-4.711, 3.719]) {
@@ -92,7 +92,7 @@ export function westPier({ scene, map, port, crew, events, route }) {
   assemble(steps, 'Stairway from the picnic lawn');
   const boards = [0, 1, 2].map(() => {
     const g = group(root);
-    block(g, m.deck, null, [2.46, 0.11, 0.228], 0.009, null, 1);
+    block(g, m.pine, null, [2.46, 0.11, 0.228], 0.009, null, 1);
     for (const s of [-1, 1]) disk(g, m.iron, [0.923 * s, 0.057, 0], 0.017, 0.006, null, 0.017, 7);
     return assemble(g, 'The last three boards', false);
   });
@@ -119,8 +119,9 @@ export function westPier({ scene, map, port, crew, events, route }) {
       [-0.053, 3.603]
     ],
     18,
-    23.41,
-    0.917
+    22.14,
+    0.917,
+    [21.1, 22.11, 0]
   );
   const catchLine = walk(
     [
@@ -144,19 +145,8 @@ export function westPier({ scene, map, port, crew, events, route }) {
     const site = route.endless && map.day(time) === 0;
     const progress = site ? t : 88;
     helper.root.userData.offDuty = !site || t < 11 || t > 73;
-    const beat = progress < 24 ? progress : 24 + ((progress - 24) % 13);
-    if (!helper.root.userData.offDuty) {
-      const curb = smooth(27.54, 30.18, beat) - smooth(33.37, 36.16, beat);
-      const grasp = (s) => [0.373 * s, 0.085 - 0.117 * curb, 0.291 + 0.268 * curb];
-      helper.pose(time, {
-        ...worker(helper.root, progress),
-        left: grasp(-1),
-        right: grasp(1),
-        crouch: curb,
-        lean: 0.431 * curb,
-        nod: curb * 0.63
-      });
-    }
+    const index = Math.max(0, Math.min(boards.length - 1, Math.floor((progress - 22) / 13)));
+    const beat = progress - 13 * index;
     for (const [i, piece] of boards.entries()) {
       const start = 25 + 13 * i;
       const up = smooth(start, start + 2.21, progress),
@@ -168,6 +158,43 @@ export function westPier({ scene, map, port, crew, events, route }) {
       );
       piece.rotation.y = -H * (1 - up);
       piece.rotation.x = 0.114 * sin(up * Math.PI);
+    }
+    if (!helper.root.userData.offDuty) {
+      const board = boards[index];
+      const pick = smooth(22.19, 24.97, beat) - smooth(25.46, 27.1, beat);
+      const put = smooth(28.3, 31.32, beat) - smooth(32, 34.04, beat);
+      const carry = smooth(23.58, 24.95, beat) - smooth(31.42, 32.69, beat);
+      const across = smooth(27.81, 31.19, beat) - smooth(32.24, 34.93, beat);
+      const turn = smooth(22.3, 24.87, beat) - smooth(25.12, 27.18, beat);
+      const gait = worker(helper.root, progress);
+      const reach = 0.45 + 0.226 * index;
+      const step = 4 * (clamp((beat - 27.69) / 3.52) - clamp((beat - 32.03) / 2.92));
+      helper.root.rotation.y -= H * turn;
+      helper.root.position.x -= 0.143 * turn;
+      helper.root.position.z += across * reach - 0.199 * turn;
+      // The trailing foot closes the stance before the carpenter bends to lay the board.
+      const feet = [-1, 1].map((s) => {
+        const offset = s < 0 ? 0 : 1;
+        const swivel = smooth(offset + 0.045, offset + 0.955, 2 * turn);
+        const first = smooth(offset + 0.043, offset + 0.957, step);
+        const last = smooth(offset + 2.043, offset + 2.957, step);
+        const lift = swivel * (1 - swivel) + first * (1 - first) + last * (1 - last);
+        return V(-0.053 + s * 0.127, 0, 3.603)
+          .lerp(V(-0.196, 0, 3.404 + s * 0.127), swivel)
+          .add(V(0, 0.262 * lift, reach * (last + ((first - last) * (1 + offset)) / 3)));
+      });
+      const hold = (s) => ({ point: rigPoint(board, 0.368 * s, 0.097 - 0.009 * put, -0.07), weight: carry });
+      helper.pose(time, {
+        ...gait,
+        left: [-0.321, -0.035, 0.192],
+        right: [0.321, -0.035, 0.192],
+        leftContact: hold(-1),
+        rightContact: hold(1),
+        footTargets: progress >= 22.14 ? feet : null,
+        crouch: pick * (0.781 + index * 0.202) + 1.405 * put,
+        lean: 0.592 * pick + 0.796 * put,
+        nod: 0.273 * carry + 0.35 * (pick + put)
+      });
     }
     const visit = route.id === 'cinema' ? time : route.endless && map.day(time) % 4 === 0 ? t - 172.2 : -1;
     const arrived = visit > 37 && visit < (route.endless ? 95 : 175);
@@ -196,6 +223,7 @@ export function westPier({ scene, map, port, crew, events, route }) {
   }
   return {
     stage: root,
+    stairs: { a, end, across, count },
     skipper,
     helper,
     update,
@@ -203,7 +231,11 @@ export function westPier({ scene, map, port, crew, events, route }) {
       const k = smooth(-1, 10.4, time - take.at);
       const p = (...xyz) => rigPoint(root, ...xyz);
       if (take.shot === 'craft')
-        return view(p(2.211 - 0.27 * k, 1.311 - 0.46 * k, 5.972), p(-0.135, 0.712, 3.827), 40.63);
+        return view(
+          p(2.94 - 0.203 * k, 1.59 + 0.403 * k, 6.93),
+          p(-0.122, 0.814 - 0.245 * k, 3.94 + 0.291 * k),
+          40.1
+        );
       return view(p(-3.247 + 0.812 * k, 2.423 - 0.87 * k, 2.927), p(1.79, 1.176, -1.472), 37.42);
     }
   };

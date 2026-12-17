@@ -1,3 +1,6 @@
+import { watchLight, wayUp } from './beacon.js';
+import { afterShower, waterMill } from './brook.js';
+import { breakfast } from './breakfast.js';
 import { crossing } from './crossing.js';
 import { fair } from './fair.js';
 import { skywatch } from './skywatch.js';
@@ -14,6 +17,75 @@ import { westPier } from './jetty.js';
 import { sailCinema } from './cinema.js';
 
 const films = {
+  beacon: {
+    build: watchLight,
+    cuts: [
+      [0, 'front', 'camper'],
+      [8.71, 'tender', null, 'boat'],
+      [17.71, 'cargo', null, 'boat'],
+      [26.92, 'headland', null, 'boat'],
+      [35.34, 'berth', null, 'boat'],
+      [42.25, 'takeLight', null, 'boat'],
+      [49.62, 'gangway'],
+      [58.44, 'switchback'],
+      [68.88, 'steep'],
+      [79.7, 'helix'],
+      [90.86, 'lastSteps'],
+      [100.41, 'socket'],
+      [109.27, 'lanternOn'],
+      [119.61, 'goldTrain', null, 'train'],
+      [129.09, 'warmVillage'],
+      [138.7, 'glimmer'],
+      [147.91, 'littleLight'],
+      [155.3, 'room', 'camper']
+    ]
+  },
+  brook: {
+    build: afterShower,
+    cuts: [
+      [0, 'mill'],
+      [8.44, 'spout'],
+      [17.02, 'front', 'camper'],
+      [26.56, 'paddle'],
+      [34.39, 'maker'],
+      [43.12, 'sliding'],
+      [51.23, 'alongside'],
+      [61.33, 'ripples'],
+      [71.46, 'belowMill'],
+      [80.17, 'meetShip', null, 'boat'],
+      [88.68, 'hoop', null, 'boat'],
+      [99.2, 'scoop', null, 'boat'],
+      [109.16, 'porthole', null, 'boat'],
+      [117.64, 'drying', null, 'boat'],
+      [127.18, 'shore', 'boat'],
+      [137.04, 'returnWave'],
+      [145.76, 'pillow', null, 'boat'],
+      [155.3, 'room', 'boat']
+    ]
+  },
+  bread: {
+    build: breakfast,
+    cuts: [
+      [0, 'shuttersUp'],
+      [8.7, 'baker'],
+      [16.4, 'crumble'],
+      [24.9, 'greeting'],
+      [32.43, 'load'],
+      [41.38, 'pedal'],
+      [50.94, 'courtyard'],
+      [60.2, 'front', 'train'],
+      [68.33, 'arrivalBread', null, 'train'],
+      [77.1, 'openSash', null, 'train'],
+      [85.35, 'hamper', null, 'train'],
+      [94.1, 'share', null, 'train'],
+      [103.77, 'breakfast', null, 'train'],
+      [114.7, 'returnBread', null, 'train'],
+      [123.68, 'basketHome'],
+      [132.68, 'follow', 'train'],
+      [142.12, 'picnic'],
+      [155.3, 'room', 'camper']
+    ]
+  },
   paint: {
     build: livingDrawings,
     cuts: [
@@ -141,8 +213,7 @@ const films = {
       [33, 'willows'],
       [43, 'bank'],
       [55, 'drop'],
-      [64, 'heels'],
-      [74, 'pool'],
+      [64, 'pool'],
       [112, 'carriage'],
       [122, 'farewell'],
       [135, 'shore', 'camper'],
@@ -167,13 +238,16 @@ export function episodeSequence(id) {
 
 export function episodes(scene, route, map, u, crew, events, port, maps, compact, wildlife, height) {
   const built = {};
-  const context = { scene, route, map, u, crew, events, port, maps, compact, wildlife, height };
+  const context = { scene, route, map, u, crew, events, port, maps, compact, wildlife, height, sets: built };
+  built.apples = appleTrain(context);
   built.station = roundhouse(context);
   built.crossing = crossing(context);
   built.pier = westPier(context);
+  built.mill = waterMill(context);
+  context.stair = wayUp(scene, port.materials, events.tales.lights.gallery.keeper.root.position.y, map);
   built.shelters = shelters(context);
   for (const [id, film] of Object.entries(films)) {
-    if (route.id === id || route.endless || id === 'apples') built[id] = film.build(context);
+    if (id !== 'apples' && (route.id === id || route.endless)) built[id] = film.build(context, built.apples);
   }
   if (route.endless) {
     built.neighbours = neighbours(context, built);

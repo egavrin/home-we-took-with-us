@@ -126,6 +126,8 @@ function signal(root, m, map) {
     keeper,
     lamp,
     update(t, time) {
+      keeper.root.position.copy(base).add(V(2.36, 14.261, 0.582));
+      keeper.root.rotation.y = 1.154;
       const greet =
         smooth(172.77, 176.8, t) - smooth(184, 189, t) + smooth(295, 298, t) - smooth(304, 309, t);
       const lift = smooth(173.13, 176.47, t) - smooth(196.54, 201, t);
@@ -382,5 +384,5 @@ export function replies(root, m, map, balloon) {
     bounce.position.y += 0.074;
     bounce.intensity = 0.816 * (smooth(174, 176, t) - smooth(315, 320, t));
   }
-  return { lead, watch, lamp, gallery, air, update };
+  return { lead, watch, lamp, gallery, air, bounce, update };
 }

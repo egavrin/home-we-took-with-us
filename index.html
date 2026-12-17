@@ -19,6 +19,9 @@
     <symbol id="mic-off" viewBox="0 0 24 24"><path d="M8.2 5.2A4 4 0 0 1 16 6v5.5M8 9v2a4 4 0 0 0 5.9 3.5M4.6 11a7.4 7.4 0 0 0 12.35 5.5M19 13.45q.4-1.1.4-2.45M12 18.5V22m-4 0h8M3 3l18 18"/></symbol>
     <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM15.6 8a5.6 5.6 0 0 1 0 8m2.8-11a9.5 9.5 0 0 1 0 14"/></symbol>
     <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="mix-music" viewBox="0 0 24 24"><path d="M8 17.5V6l12-3v12M8 9l12-3"/><ellipse cx="5" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></symbol>
+    <symbol id="mix-world" viewBox="0 0 24 24"><path d="M2 7q2 2 5 0t5 0 5 0 5 0M2 12q2 2 5 0t5 0 5 0 5 0M2 17q2 2 5 0t5 0 5 0 5 0"/></symbol>
+    <symbol id="mix-blend" viewBox="0 0 24 24"><path d="M2 16q2 2 5 0t5 0 5 0 5 0M2 20q2 2 5 0t5 0 5 0 5 0M13 10V2l6 2"/><ellipse cx="10" cy="10" rx="3" ry="2.2"/></symbol>
     <symbol id="phones" viewBox="0 0 24 24"><path d="M3 15v-2a9 9 0 0 1 18 0v2"/><rect x="2.6" y="12.2" width="4.3" height="7.9" rx="1.8" fill="currentColor"/><rect x="17.1" y="12.2" width="4.3" height="7.9" rx="1.8" fill="currentColor"/></symbol>
     <symbol id="cinema" viewBox="0 0 24 24"><rect x="2.4" y="6" width="13.4" height="12" rx="2.6"/><path d="m15.8 10.4 5.7-3.1v9.4l-5.7-3.1"/><path d="M6.3 13.4a3 3 0 0 1 4.9-3.3m0-1.6v2h-2m2.8.2a3 3 0 0 1-4.9 3.2m0 1.6v-2h2" stroke-width="1.15"/></symbol>
     <symbol id="pause-icon" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="2.5"/></symbol>
@@ -32,11 +35,17 @@
     <div class="brand"><img src="assets/selector/van.webp" alt=""><span>Домик, который взяли с собой</span></div>
     <h1><svg aria-hidden="true"><use href="#star"/></svg>Куда поедем сегодня?<svg aria-hidden="true"><use href="#star"/></svg></h1>
     <nav id="pages" aria-label="Выбор путешествий">
-      <button data-page="novellas" aria-controls="novellas" aria-pressed="true">Новые истории</button>
+      <button data-page="chapters" aria-controls="chapters" aria-pressed="true">Три встречи</button>
+      <button data-page="novellas" aria-controls="novellas" aria-pressed="false">Истории</button>
       <button data-page="bay" aria-controls="bay" aria-pressed="false">Вокруг бухты</button>
       <button data-page="stories" aria-controls="stories" aria-pressed="false">Вдоль берега</button>
     </nav>
-    <div id="novellas" class="routes" role="group" aria-label="Новые истории">
+    <div id="chapters" class="routes" role="group" aria-label="Три встречи">
+      <button data-route="bread"><span>Утренний хлеб</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
+      <button data-route="brook"><span>После дождя</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
+      <button data-route="beacon"><span>Старый маяк</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
+    </div>
+    <div id="novellas" class="routes" role="group" aria-label="Истории" hidden>
       <button data-route="rain"><span>Паровоз в луже</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
       <button data-route="wings"><span>У моря выросли крылья</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
       <button data-route="apples"><span>Яблочный поезд</span><i><svg aria-hidden="true"><use href="#arrow"/></svg></i></button>
@@ -100,6 +109,14 @@
       <svg class="off" aria-hidden="true"><use href="#mic-off"/></svg>
       <span>Рассказчик</span><i aria-hidden="true"></i>
     </button>
+    <label id="soundscape" title="Музыка">
+      <svg aria-hidden="true"><use href="#mix-music"/></svg>
+      <select id="mix" aria-label="Звуки путешествия">
+        <option value="music">Музыка</option>
+        <option value="blend">Музыка и звуки мира</option>
+        <option value="world">Звуки мира</option>
+      </select>
+    </label>
     <button id="listen" aria-label="Только звук" aria-pressed="false" title="Только звук"><svg aria-hidden="true"><use href="#phones"/></svg></button>
     <button id="mute" aria-label="Выключить звук" aria-pressed="false" title="Выключить звук"><svg aria-hidden="true"><use href="#sound"/></svg></button>
     <button id="camera" aria-label="Сменить ракурс" hidden><svg aria-hidden="true"><use href="#cinema"/></svg><span aria-live="polite"></span></button>

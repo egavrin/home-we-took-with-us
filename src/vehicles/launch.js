@@ -202,7 +202,7 @@ function helm(parent, m) {
   return assemble(wheel, 'Eight-spoke helm', false);
 }
 
-function aftCabin(g, m) {
+function aftCabin(g, m, open) {
   const at = 2.43;
   const wall = new T.Shape();
   wall.moveTo(-1.058, 0.936).lineTo(1.058, 0.936).lineTo(1.058, 2.351).lineTo(-1.058, 2.351).closePath();
@@ -215,7 +215,7 @@ function aftCabin(g, m) {
     }
     hole.closePath();
     wall.holes.push(hole);
-    disk(g, m.window, [x, 1.871, at], 0.257, 0.018, face);
+    if (!open || s > 0) disk(g, m.window, [x, 1.871, at], 0.257, 0.018, face);
     for (const dir of sides) {
       ring(g, m.brass, [x, 1.871, at + 0.042 * dir], 0.277, 0.037, null, 52);
       ring(g, m.gold, [x, 1.871, at + 0.063 * dir], 0.24, 0.013, null, 52);
@@ -274,7 +274,7 @@ function compass(g, m) {
   });
   oval(bowl, lens, [0, 0.038, 0], [0.079, 0.024, 0.079], null, 24);
 }
-function wheelhouse(g, m, photo) {
+function wheelhouse(g, m, photo, open) {
   compass(g, m);
   for (const s of sides) block(g, m.enamel, [1.028 * s, 1.071, 0.364], [0.126, 0.578, 4.137], 0.041);
   block(g, m.enamel, [0, 1.073, -1.653], [2.166, 0.578, 0.118], 0.037);
@@ -314,7 +314,7 @@ function wheelhouse(g, m, photo) {
     disk(lamp, m.brass, [0, -0.106, 0], 0.046, 0.086, null, 0.099);
     oval(lamp, m.light, [0, -0.149, 0], [0.054, 0.046, 0.054]);
   }
-  aftCabin(g, m);
+  aftCabin(g, m, open);
   block(g, m.walnut, [0, 2.364, 0.363], [2.367, 0.157, 4.493], 0.071);
   block(g, m.gold, [0, 2.36, 0.363], [2.39, 0.031, 4.495], 0.011);
   block(g, m.enamel, [0, 2.431, 0.36], [2.242, 0.108, 4.348], 0.051);
@@ -356,7 +356,7 @@ function rig(g, m) {
   oval(g, m.gold, [0, 4.151, 0.221], [0.067, 0.067, 0.067]);
 }
 
-export function buildLaunch(vehicle, m, route, maps, uniforms) {
+export function buildLaunch(vehicle, m, route, maps, uniforms, openPort) {
   Object.assign(m, {
     blue: lacquer(0x075667, 0.313, 0.201),
     navy: paint(0x0b303d, 0.318, 0.24),
@@ -365,7 +365,7 @@ export function buildLaunch(vehicle, m, route, maps, uniforms) {
   });
   const craft = group(vehicle);
   hull(craft, m);
-  wheelhouse(craft, m, maps[route.id]);
+  wheelhouse(craft, m, maps[route.id], openPort);
   rig(craft, m);
   assemble(craft, 'Cedar and brass launch');
   const chair = group(vehicle);

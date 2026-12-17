@@ -546,6 +546,12 @@ export function sailCinema({ scene, route, crew, events, maps, u, map, compact }
           43.72
         );
       case 'case':
+        if (route.endless)
+          return view(
+            site(-4.64 - 0.884 * k, 1.438 + 0.372 * k, 2.94 + 2.682 * k),
+            face(cast.child).add(V(0, -0.212, 0)),
+            41.4
+          );
         return view(
           site(1.642 - 1.693 * k, 1.44 - 0.268 * k, 7.189 - 3.78 * k),
           face(cast.child).add(V(0, -0.171, 0)),

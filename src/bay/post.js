@@ -251,6 +251,15 @@ function silk(root, m, stripe) {
   return g;
 }
 
+// The red bands on the sides are the two physical grips. The courier faces the opposite stamp.
+function grips(position, rotation, weight, facing = 1) {
+  const grip = (side) => ({
+    point: V(0.325 * side * facing, 0.209, 0).applyQuaternion(rotation).add(position),
+    weight
+  });
+  return { leftContact: grip(-1), rightContact: grip(1) };
+}
+
 function depot(root, map, m) {
   const way = map.paths.train;
   const at = map.meters('train', 402, 'world') - POST_CAR;
@@ -309,12 +318,15 @@ function depot(root, map, m) {
     const set = smooth(396.144, 398.84, t);
     const pass = smooth(401.79, 402.61, t);
     const leave = smooth(412.19, 415.67, t) + smooth(422.49, 425.66, t);
-    const holding = smooth(382.46, 383.62, t) - pass;
+    const holding = smooth(382.4, 383.4, t) - pass;
     const wave = smooth(404.04, 405.61, t) - smooth(410.6, 412.19, t);
     const grip = (s) => [s * (0.278 + 0.039 * holding), -0.149 + 0.362 * holding, 0.15 + 0.339 * holding];
     clerk.root.position.set(3.24 - 3.19 * step, 0, -3.856 + 0.267 * step + 0.191 * sin(PI * step));
     clerk.root.rotation.y = -PI + H * (turn + set + leave);
+    parcel.set(3.241, 1.017, -4.659).lerp(rigPoint(clerk.root, 0, 0.828, 0.489), draw);
     clerk.pose(time, {
+      ...grips(parcel, clerk.root.quaternion, holding),
+      lean: 0.315 * (holding - draw + pass),
       walk: smooth(0, 0.081, step) * (1 - smooth(0.919, 1, step)),
       period: 1.081,
       stride: (outward + returning) * 3 * TAU,
@@ -331,11 +343,7 @@ function depot(root, map, m) {
       nod: -0.341,
       turn: -0.231 + 0.141 * sin(0.743 * time)
     });
-    parcel
-      .set(3.241, 1.017, -4.659)
-      .lerp(rigPoint(clerk.root, 0, 0.828, 0.489), draw)
-      .applyQuaternion(stage.quaternion)
-      .add(stage.position);
+    parcel.applyQuaternion(stage.quaternion).add(stage.position);
   }
   return { stage, parcel, clerk, update };
 }
@@ -387,7 +395,7 @@ export function post(root, map, m, fleet, maps) {
   const stripe = paint(0xdb3432, 0.77, 0, { side: T.DoubleSide });
   const chute = silk(root, m, stripe);
   const launch = map.actor('plane', 139.62, 'world');
-  const tumble = new T.Quaternion().setFromEuler(flightAngle(launch)).multiply(heading(H));
+  const tumble = new T.Quaternion().setFromEuler(flightAngle(launch)).multiply(heading(-H));
   const drop = V(...apron)
     .applyEuler(flightAngle(launch))
     .add(launch.point);
@@ -445,6 +453,7 @@ export function post(root, map, m, fleet, maps) {
       turn: -0.361 + 1.174 * village - 0.143 * sin(time * 0.8),
       wave: salute
     });
+    skipper.root.position.z = 2.89;
     skipper.root.rotation.y = 1.012 + 0.572 * sin(0.414 * time + 0.617);
     skipper.pose(time, {
       wave: smooth(26.5, 27.8, t) - smooth(30.65, 32.4, t) + smooth(94, 96, t) - smooth(99, 101, t),
@@ -457,7 +466,7 @@ export function post(root, map, m, fleet, maps) {
         box.quaternion.copy(station.stage.quaternion).multiply(station.clerk.root.quaternion);
       } else {
         box.position.copy(tip).y = y;
-        box.quaternion.copy(wagon.quaternion);
+        box.quaternion.copy(station.stage.quaternion).slerp(wagon.quaternion, smooth(401.79, 403, t));
       }
     } else if (t < 31) {
       box.position.copy(tip).y = y;
@@ -496,7 +505,20 @@ export function post(root, map, m, fleet, maps) {
       -0.135 + 0.334 * receive - 0.045 * reach + 0.422 * push,
       0.137 + 0.343 * receive + 0.157 * reach + 0.275 * push
     ];
+    if (t >= 31 && t < 139.62) {
+      const carry = rigPoint(courier.root, 0, 0.828 + 0.028 * walk * cos(12 * TAU * along), 0.49);
+      box.position
+        .copy(rigPoint(boat, ...rack))
+        .lerp(carry, lift)
+        .lerp(rigPoint(plane, ...apron), unload);
+      box.quaternion
+        .copy(boat.quaternion)
+        .multiply(heading(H))
+        .slerp(heading(PI * turn), lift)
+        .slerp(plane.quaternion.clone().multiply(heading(-H)), unload);
+    }
     courier.pose(time, {
+      ...(receive ? grips(box.position, box.quaternion, receive, -1) : {}),
       walk:
         walk +
         smooth(0, 0.066, back) * (1 - smooth(0.934, 1, back)) +
@@ -512,17 +534,6 @@ export function post(root, map, m, fleet, maps) {
       right: grip(1),
       wave: takeOff
     });
-    if (t < 31 || t >= 139.62) return;
-    const carry = rigPoint(courier.root, 0, 0.828 + 0.028 * walk * cos(12 * TAU * along), 0.49);
-    box.position
-      .copy(rigPoint(boat, ...rack))
-      .lerp(carry, lift)
-      .lerp(rigPoint(plane, ...apron), unload);
-    box.quaternion
-      .copy(boat.quaternion)
-      .multiply(heading(H))
-      .slerp(heading(PI * turn), lift)
-      .slerp(plane.quaternion.clone().multiply(heading(H)), unload);
   }
   function delivery(t) {
     const age = t - 139.62;
@@ -553,6 +564,7 @@ export function post(root, map, m, fleet, maps) {
   return {
     box,
     wagon,
+    skipper,
     courier,
     stop,
     station,

@@ -10,7 +10,9 @@ The paper boat, fireflies, balloon lantern and glass heart are original 3D model
 
 The original illustrated selector, icon of the camper, twilight backdrop and canopy surface were created for this project with [OpenAI ImageGen](https://openai.com/policies/terms-of-use/). The scene uses true three-dimensional meshes for the camper, its contents, plants, road, hills and mountains. The printed artwork uses textures in actual frames. The sky shader lights cloud textures from three sky surveys. Water uses a reflected camera view.
 
-The score is an original 180-second arrangement for piano and a synthesized sustained accompaniment. The performance uses [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, distributed under [Creative Commons Attribution 3.0 Unported](https://creativecommons.org/licenses/by/3.0/). The sampled notes from the [Tone.js distribution](https://tonejs.github.io/audio/salamander/) were repitched, enveloped, filtered, mixed and given room reverberation for this recording.
+Both scores are original 180-second arrangements for piano and a synthesized sustained accompaniment. The second score, Lamplight, uses a separate melody and phrasing. Both performances use [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, distributed under [Creative Commons Attribution 3.0 Unported](https://creativecommons.org/licenses/by/3.0/). The sampled notes from the [Tone.js distribution](https://tonejs.github.io/audio/salamander/) were repitched, enveloped, filtered, mixed and given room reverberation for this recording.
+
+The optional sound of the valley uses four [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) sources from OpenGameArt. They include [VistulaShort.mp3](https://opengameart.org/content/sea-and-river-wave-sounds) by RandomMind, [park_ambience_wind.wav](https://opengameart.org/content/park-ambiences) by Thimras, [3.ogg and 4.ogg](https://opengameart.org/content/rain-loopable) by Ylmir and [rustling.ogg](https://opengameart.org/content/fabric-rustling) by Iochi Glaucus. We trimmed, filtered and blended the recordings, softened bird calls and added original synthesized sounds for the vehicles, room, bakery and water. The player changes the mix as the listener moves.
 
 The river, pine forest and lake trips use the stock Sarah voice from [elevenlabs.io](https://elevenlabs.io/) with Eleven Multilingual v2. The coastal, train, boat and shared world trips use synthetic narration created with [ElevenLabs Voice Design](https://elevenlabs.io/docs/api-reference/text-to-voice/design). All optional Russian lines use the bundled script. There is no voice clone or speech service in the player. The clips are normalized, encoded as MP3 and played at reduced gain. See the [ElevenLabs publication guidance](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform) and [terms](https://elevenlabs.io/terms-of-use). The public demo credits elevenlabs.io in the page title. This is a noncommercial project.
 
@@ -18,11 +20,17 @@ The train, launch, buildings, dolphins, snow globe and pearl are original models
 
 ## After the rain, the village and the seasons
 
-The six cards on **Новые истории** and all the stills and video previews are captures from this edition's Three.js renderer. The painted birds, station café, pie, carousel, shed, winch, turntable, sail, projector, plants, tools and drawings of the journeys were made for this project. The optical effects use local geometry, lighting, textures and shaders. The camper bake retains the original visibility data for fixed parts. The wipers now move separately.
+The nine cards on **Три встречи** and **Истории** and all the stills and video previews are captures from this edition's Three.js renderer. The painted birds, station café, pie, carousel, shed, winch, turntable, sail, projector, plants, tools and drawings of the journeys were made for this project. The optical effects use local geometry, lighting, textures and shaders. The camper bake retains the original visibility data for fixed parts. The wipers now move separately.
 
 The palette for the birds and flowers comes from the two local album pictures. The program samples their colours in memory. The house, garden and birds have authored shapes and motion. The projector shows local pictures and hand-drawn travel sketches.
 
 The wheel sounds in `assets/audio/wheels.mp3` are an original synthesized percussion part. The new Russian lines use an original synthetic voice created with [ElevenLabs Voice Design](https://elevenlabs.io/docs/api-reference/text-to-voice/design). Only the script and voice description were used for narration. The player reads the finished MP3 files locally. The script is in [lines.txt](assets/personal/lines.txt).
+
+## Additions in V17–V22
+
+The bicycle, breakfast basket, landing net, mill stream, lamp, small tender and lighthouse nightlight are original meshes built for the shared bay. The windmill gallery and its braces were studied against [De Walvisch in Schiedam](https://www.molendatabase.nl/molens/ten-bruggencate-nr-01171). No photograph from the reference is included.
+
+The page-turning hand is an original articulated mesh. The people and animals credited below received baked contact shading. Some of the hair shapes were trimmed to keep the eyes visible. The camper bake retains the body and omits the former fixed axles. The scripts assemble its moving gear and the locomotive rods at runtime. The three additional stories reuse licensed voice recordings already in this edition.
 
 ## Code and type
 

@@ -1,11 +1,18 @@
 import { DURATION, PARKED } from './routes.js';
+import { harbourSound, listening } from './bay/soundscape.js';
 
 // One audio clock controls both the camera and the score. Suspending it freezes both.
-export function soundtrack({ id, arrival = 'end', endless, railAt }, onEnd) {
+export function soundtrack(route, onEnd) {
+  const { id, arrival = 'end', endless, railAt } = route;
   const ctx = new AudioContext({ sampleRate: 32000 });
   const output = ctx.createGain(),
-    voice = ctx.createGain();
+    voice = ctx.createGain(),
+    musicBus = ctx.createGain(),
+    atmosphere = ctx.createGain();
   voice.connect(output);
+  musicBus.connect(output);
+  atmosphere.gain.value = 0;
+  atmosphere.connect(output);
   output.connect(ctx.destination);
   let epoch = 0,
     lines = [],
@@ -13,12 +20,18 @@ export function soundtrack({ id, arrival = 'end', endless, railAt }, onEnd) {
     muted = false,
     pausedAt = null,
     closed = false,
+    mode = 'music',
+    screenOff = false,
+    bank = null,
+    wheelCue,
+    field,
+    beat,
     fade;
   const volume = () => (muted || pausedAt !== null || closed ? 0 : 1);
-  function level(bus, value) {
+  function level(bus, value, smooth = 0.009) {
     const t = ctx.currentTime;
     bus.gain.cancelScheduledValues(t);
-    bus.gain.setTargetAtTime(value, t, 0.009);
+    bus.gain.setTargetAtTime(value, t, smooth);
   }
   async function decode(file) {
     const response = await fetch('assets/' + file + '.mp3');
@@ -66,24 +79,57 @@ export function soundtrack({ id, arrival = 'end', endless, railAt }, onEnd) {
       }
     }
   }
+  function hear(tone, seconds = time()) {
+    if (!closed && field && mode !== 'music') field(tone ?? listening(route, seconds), seconds);
+  }
+  function mix(choice, only = screenOff, opening = false) {
+    if (closed) return;
+    mode = choice;
+    screenOff = only;
+    clearInterval(beat);
+    if (!epoch) return;
+    if (mode !== 'music' && bank && !field) {
+      field = harbourSound(ctx, bank, atmosphere, epoch, endless);
+      if (wheelCue && time() <= railAt) play(wheelCue, atmosphere, railAt, wheelCue.duration);
+    }
+    const scoreLevel = mode === 'music' || !field ? 1 : mode === 'blend' ? 0.74 : 0;
+    if (opening) musicBus.gain.value = scoreLevel;
+    else level(musicBus, scoreLevel, 0.225);
+    level(atmosphere, mode === 'music' ? 0 : mode === 'blend' ? 0.31 : 0.69, 0.225);
+    if (field && mode !== 'music' && screenOff) {
+      hear();
+      beat = setInterval(() => hear(), 223);
+    }
+  }
   return {
     time,
     narrate,
+    mix,
+    hear,
+    get spatial() {
+      return mode !== 'music' && !!field;
+    },
     async prepare() {
       const local = (name) => decode('personal/' + name).catch(() => null);
-      const [music, start, end, wheels] = await Promise.all([
-        decode('audio/music'),
-        local(id),
+      const evening =
+        ['sunset', 'beacon', 'aurora', 'cinema', 'dive', 'depot', 'rain'].includes(id) ||
+        (endless && route.visit % 2 === 1);
+      const [music, start, end, wheels, coast] = await Promise.all([
+        decode(evening ? 'audio/lamplight' : 'audio/music'),
+        local(route.departure ?? id),
         endless ? null : local(arrival),
         railAt == null ? null : decode('audio/wheels'),
+        decode('audio/bay').catch(() => null),
         ctx.resume()
       ]);
       if (closed) return;
       return function startTrip() {
         epoch = ctx.currentTime + 0.075;
         output.gain.value = volume();
-        const score = play(music, output, 0, endless ? Infinity : DURATION);
-        if (wheels) play(wheels, output, railAt, wheels.duration);
+        bank = coast;
+        wheelCue = wheels;
+        const score = play(music, musicBus, 0, endless ? Infinity : DURATION);
+        mix(mode, screenOff, true);
         score.onended = () => {
           if (!closed) onEnd();
         };
@@ -109,6 +155,7 @@ export function soundtrack({ id, arrival = 'end', endless, railAt }, onEnd) {
     close() {
       if (closed) return;
       closed = true;
+      clearInterval(beat);
       clearTimeout(fade);
       level(output, 0);
       if (ctx.state === 'suspended') ctx.close();

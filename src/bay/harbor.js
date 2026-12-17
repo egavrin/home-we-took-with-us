@@ -50,7 +50,7 @@ function railway(root, m, map) {
     [0, 3.8, -0.52, 0.397, m.stone],
     ...side.flatMap((s) => [
       [0.744 * s, 0.14, -0.132, 0.074, m.iron],
-      [0.744 * s, 0.072, -0.07, 0.103, m.silvery]
+      [0.744 * s, 0.072, -0.0515, 0.103, m.silvery]
     ])
   ]) {
     const shape = [
@@ -130,26 +130,54 @@ function viaduct(root, m, map) {
 function mill(g, m, spinners, scale) {
   const tower = group(g);
   disk(tower, m.stone, [0, 5, 0], 2.96, 10.4, null, 4.27, 16);
-  disk(tower, m.slate, [0, 12, 0], 0.28, 4.05, null, 3.475, 16);
-  for (const h of [1.71, 6.42, 9.78])
-    disk(tower, m.trim, [0, h, 0], 4.41 - h * 0.133, 0.2, null, 4.41 - h * 0.133, 16);
-  for (let i = 0; i < 8; i++) {
-    const k = group(tower, null, [0, (i * TAU) / 8, 0]);
-    block(k, m.oak, [0, 4.7, 3.657], [1.077, 1.9, 0.26]);
-    block(k, m.lamp, [0, 4.7, 3.795], [0.72, 1.62, 0.026]);
-    block(k, m.oak, [0, 4.7, 3.831], [0.748, 0.068, 0.071]);
+  disk(tower, m.slate, [0, 10.49, 0], 3.19, 0.95, null, 3.53, 16);
+  disk(tower, m.slate, [0, 11.71, 0], 1.99, 1.5, null, 3.19, 16);
+  disk(tower, m.slate, [0, 12.94, 0], 0.44, 0.97, null, 2.01, 16);
+  disk(tower, m.trim, [0, 13.42, 0], 0.14, 0.51, null, 0.48, 12);
+  for (const h of [0.42, 2.99, 9.84])
+    disk(tower, m.trim, [0, h, 0], 4.41 - h * 0.133, 0.18, null, 4.41 - h * 0.133, 16);
+  // A timber gallery leaves just enough room to walk behind the sails.
+  disk(tower, m.oak, [0, 6.08, 0], 4.78, 0.225, null, 4.78, 16);
+  for (let i = 0; i < 16; i++) {
+    const k = group(tower, null, [0, (i * TAU) / 16, 0]);
+    block(k, m.oak, [0, 6.61, 4.68], [0.125, 1.18, 0.126]);
+    bar(k, m.oak, [0, 4.62, 3.57], [0, 6.02, 4.7], 0.103, 0.092, 6);
+    const rail = group(k, null, [0, TAU / 32, 0]);
+    for (const h of [6.69, 7.18]) block(rail, m.trim, [0, h, 4.59], [1.907, 0.076, 0.1]);
+    if (i % 2) continue;
+    const window = group(k, [0, 4.35, 3.744], [-0.125, 0, 0]);
+    block(window, m.oak, [0, 0, 0], [1.008, 1.76, 0.245]);
+    block(window, m.lamp, [0, 0, 0.132], [0.713, 1.431, 0.026]);
+    block(window, m.oak, [0, 0, 0.16], [0.748, 0.067, 0.06]);
+    block(window, m.oak, [0, 0, 0.16], [0.059, 1.47, 0.061]);
+    block(window, m.trim, [0, -0.84, 0.089], [1.194, 0.123, 0.416]);
+    if (i % 4) continue;
+    for (const [h, r] of [
+      [1.41, 4.075],
+      [7.28, 3.315]
+    ]) {
+      const door = group(k, [0, h, r], [-0.125, 0, 0]);
+      block(door, m.trim, [0, 0, 0], [1.61, 2.407, 0.218]);
+      block(door, m.oak, [0, -0.071, 0.121], [1.376, 2.29, 0.065]);
+      for (const y of [-0.796, 0.694]) block(door, m.iron, [0, y, 0.18], [1.257, 0.095, 0.059]);
+      block(door, m.iron, [0, -0.085, 0.172], [0.045, 2.27, 0.052]);
+    }
   }
-  const rotor = group(g, [0, 9.014, 4.32]);
-  disk(rotor, m.iron, [0, 0, -0.291], 0.558, 2.56, [H, 0, 0]);
+  const rotor = group(g, [0, 9.014, 5.47]);
+  disk(rotor, m.iron, [0, 0, -1.032], 0.39, 3.04, [H, 0, 0], 0.51, 12);
+  disk(rotor, m.oak, [0, 0, 0.099], 0.585, 0.51, [H, 0, 0], 0.614, 12);
+  disk(rotor, m.trim, [0, 0, 0.373], 0.317, 0.068, [H, 0, 0], 0.365, 12);
   for (let i = 0; i < 4; i++) {
     const sail = group(rotor, null, [0, 0, i * H]);
     block(sail, m.oak, [0, 4.12, 0], [0.244, 8.52, 0.275]);
     block(sail, m.oak, [-1.42, 5.21, 0], [0.12, 6.35, 0.116]);
     for (let j = 0; j < 12; j++) block(sail, m.oak, [-0.799, 2.11 + j * 0.563, 0], [1.94, 0.087, 0.134]);
-    surface(sail, m.canvas, 7, 5, (u, v) => [
+    for (const h of [0.72, 1.06, 2.06, 8.19]) block(sail, m.iron, [0, h, 0], [0.303, 0.134, 0.337]);
+    bar(sail, m.iron, [-1.43, 2.138, 0], [0, 1.028, 0], 0.042, 0.042, 5);
+    surface(sail, m.canvas, 6, 12, (u, v) => [
       -0.136 - 1.204 * u,
       2.63 + 5.503 * v,
-      0.024 - 0.196 * Math.sin(u * Math.PI) + 0.125 * v
+      0.116 + Math.sin(u * Math.PI) * (0.227 - 0.036 * Math.cos(v * TAU * 5))
     ]);
   }
   assemble(tower, 'Flour mill');
@@ -236,7 +264,7 @@ function terrace(g, m) {
     block(dock, m.oak, [4.376 + i * 0.29, -0.193 - i * 0.17, 0], [0.327, 0.174, 2.117]);
 }
 
-function lightHouse(g, m) {
+export function lightHouse(g, m) {
   disk(g, m.stone, [0, 0.02, 0], 3.72, 2.77, null, 4.16, 28);
   disk(g, m.trimStone, [0, 1.31, 0], 3.83, 0.24, null, 3.88, 28);
   // Painted brick, a cast gallery, the narrower copper lantern and its ventilator.

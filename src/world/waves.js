@@ -139,7 +139,28 @@ export function windSea(seed, compact) {
     vehicle.rotation.x -= 0.0048 * pitch * calm;
     vehicle.rotation.z += 0.025 * roll * calm;
   }
-  return { texture, update, floatHull, height };
+  function floatPontoons(vehicle, yaw, dusk, wet, speed) {
+    const { x, z } = vehicle.position;
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw);
+    let lift = 0,
+      pitch = 0,
+      roll = 0;
+    for (const side of [-1.164, 1.164]) {
+      for (const along of [-2.32, -0.73, 0.86]) {
+        const h = height(x + side * c - along * s, z + along * c + side * s);
+        lift += h;
+        roll += h * side;
+        pitch += h * (along + 0.73);
+      }
+    }
+    const calm = 1 - 0.49 * T.MathUtils.smoothstep(dusk, 0.63, 1);
+    const response = calm * wet * (1 - 0.59 * speed);
+    vehicle.position.y += (response * lift) / 6 + 0.098 * speed * wet;
+    vehicle.rotation.x += 0.037 * speed * wet - 0.042 * pitch * response;
+    vehicle.rotation.z += 0.048 * roll * response;
+  }
+  return { texture, update, floatHull, floatPontoons, height };
 }
 
 // Extra border lets small waves refract the edges of the reflected image.
@@ -183,7 +204,8 @@ vec3 gravelLight(vec2 point,vec3 sun){
 
 const seaCommon = /* glsl */ `
 uniform sampler2D swell,bottomChart;
-uniform float seconds,warmth,speed;
+uniform float seconds,warmth,speed,propWash;
+uniform vec4 floatWake;
 uniform vec3 launch;
 uniform vec2 beam;
 varying vec3 world;
@@ -202,6 +224,11 @@ vec2 wash(vec2 p){
   float along=dot(rel,vec2(-beam.y,beam.x));
   vec2 boat=vec2(dot(rel,beam),along);
   return vec2(boat.x+.5*curve*pow(clamp(along,0.,28.),2.),boat.y);
+}
+float floatTrail(float s){
+  float a=mix(thrust,floatWake.y,smoothstep(1.2,6.6,s));
+  a=mix(a,floatWake.z,smoothstep(6.6,15.2,s));
+  return mix(a,floatWake.w,smoothstep(15.2,26.,s))*(1.-smoothstep(8.,28.,s));
 }
 float hull(float s){
  return 1.41*(1.-exp(-.908*max(0.,s+.06)))*(1.-.276*smoothstep(5.2,7.37,s));
@@ -224,7 +251,16 @@ void main(){
   float x=abs(boat.x);
   float kelvin=x-hull(s)-.191*max(0.,s-1.42);
   float bow=exp(-abs(kelvin*2.4))+.45*sin(5.31*kelvin)*exp(-abs(kelvin*.85));
-  y+=.128*bow*speed*smoothstep(-.4,.72,s)*(1.-smoothstep(1.4,16.,s));
+  float washEnergy=mix(speed,propWash,smoothstep(4.,14.,s));
+  y+=.145*bow*washEnergy*smoothstep(-.4,.72,s)*(1.-smoothstep(1.4,16.,s));
+  vec2 rel=p-plane.xz;
+  float aft=dot(rel,vec2(-heading.y,heading.x))+3.21;
+  if(aft>0.&&aft<28.&&abs(dot(rel,heading))<9.){
+    float outboard=abs(dot(rel,heading))-1.164;
+    float shoulder=abs(outboard)-.236-.133*max(0.,aft-2.86);
+    float bowRise=exp(-abs(shoulder)*4.81)-.46*exp(-abs(outboard)*5.325);
+    y+=.112*bowRise*floatTrail(aft)*smoothstep(0.,1.43,aft);
+  }
   y*=mix(1.,.51,smoothstep(.63,1.,warmth));
   world=vec3(p.x,y,p.y);
   clip=projectionMatrix*viewMatrix*vec4(world,1.);
@@ -238,7 +274,7 @@ export const lakeShader =
   /* glsl */ `
 uniform sampler2D reflected,noise;
 uniform vec3 sunDir,mist;
-uniform vec4 swimmers[3], swans[4];
+uniform vec4 swimmers[3], swans[4], tender;
 uniform sampler2D submerged;
 uniform bool podVisible;
 
@@ -288,14 +324,15 @@ void main(){
     vec3 curl=texture2D(noise,stream*vec2(.169,.071)+.24*low.gb).rgb-.5;
     float wavering=trail+(.42+2.6*spreadOut)*edge+(.16+spreadOut*2.7)*curl.g;
     float shoulder=abs(wavering);
-    float fan=smoothstep(-.39,.676,s)*(1.-smoothstep(8.,34.,s))*speed;
+    float washEnergy=mix(speed,propWash,smoothstep(4.,14.,s));
+    float fan=smoothstep(-.39,.676,s)*(1.-smoothstep(8.,34.,s))*washEnergy;
     float breaker=exp(-shoulder/width);
     float roll=exp(-.729*abs(trail))*sin((trail+edge*.653)*6.-.47*s)*fan;
     vec2 transverse=vec2(-beam.y,beam.x);
     float wave=sin(4.5*s+9.7*edge-.44*seconds-2.53*side);
     float diverge=exp(-abs(side-.343*s-.63+edge)/max(.21,width))*fan;
     float core=exp(-pow(abs(q.x+.34*edge+.137*sin(s*1.14))/(.268+.085*max(0.,s)),2.));
-    float screw=smoothstep(6.52,8.35,s)*(1.-smoothstep(11.,33.,s))*core*speed;
+    float screw=smoothstep(6.52,8.35,s)*(1.-smoothstep(11.,33.,s))*core*propWash;
     float bow=side-hull(s);
     float join=exp(-abs(bow+.25*edge)/.163)*smoothstep(-.18,.371,s)*(1.-smoothstep(3.,7.57,s));
     contact=(1.-smoothstep(-.09,.29,bow+.184*ripple))*smoothstep(-.38,.47,s)*(1.-smoothstep(6.46,7.094,s));
@@ -314,12 +351,35 @@ void main(){
     swash+=(cells.rg-.5)*(.192*activity);
   }
   vec2 delta=p-plane.xz;
-  float trail=dot(delta,vec2(-heading.y,heading.x))+2.6;
-  float lateral=abs(dot(delta,heading));
-  float spray=abs(lateral-1.17-.155*max(0.,trail-1.)+.38*v);
-  float foam=exp(-spray/(.117+.046*max(0.,trail)))*smoothstep(.0,.93,trail)*(1.-smoothstep(3.,25.,trail))*thrust;
-  froth+=foam*(.43+.75*swellNoise.b);activity+=foam;
-  swash+=.113*foam*heading*sign(dot(delta,heading));
+  float trail=dot(delta,vec2(-heading.y,heading.x))+3.21;
+  float lateral=dot(delta,heading);
+  if(trail>-.37&&trail<28.&&abs(lateral)<9.){
+    float edge=abs(lateral)-1.164;
+    float body=smoothstep(-.37,.81,trail)*(1.-smoothstep(3.,4.975,trail));
+    contact=max(contact,.88*floatWake.x*body*(1.-smoothstep(.17,.53,abs(edge))));
+    float aft=max(0.,trail-2.86);
+    float line=abs(edge)-.236-.133*aft;
+    float water=floatTrail(trail)*smoothstep(0.,1.09,trail);
+    float den=.106+.041*max(0.,trail);
+    float fringe=exp(-abs(line+(.17+.08*aft)*v+.094*ripple)/den);
+    float bubbles=exp(-abs(edge+.141*ripple)/den)*smoothstep(2.81,5.75,trail);
+    float foam=water*(fringe+.49*bubbles)*(.27+.89*swellNoise.b+.26*mid.a);
+    froth+=foam;
+    activity+=foam;
+    swash+=.147*water*heading*sign(lateral*edge)*(fringe+.301*sin(11.*line)*exp(-abs(line)*1.69));
+  }
+  vec2 skiff=p-tender.xy;
+  if(dot(skiff,skiff)<95. && dot(tender.zw,tender.zw)>.001) {
+    vec2 axis=normalize(tender.zw),side=vec2(-axis.y,axis.x);
+    float aft=1.67-dot(skiff,axis);
+    float lane=dot(skiff,side),turn=abs(lane)-.29-.205*aft;
+    float wake=length(tender.zw)*smoothstep(0.,1.24,aft)*(1.-smoothstep(2.7,9.,aft));
+    float line=wake*exp(-abs(turn+.12*ripple)*6.8);
+    float lace=.16+.72*swellNoise.b+.26*mid.a;
+    froth+=line*lace;
+    activity+=line;
+    swash+=.201*line*side*sign(lane)*sin(turn*18.);
+  }
   if(length(p-swans[0].xy)<6.){
     for(int i=0;i<4;i++){
       vec2 d=p-swans[i].xy, axis=swans[i].zw, right=vec2(-axis.y,axis.x);

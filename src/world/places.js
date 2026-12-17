@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.module.min.js';
-import { buildingLight, bayAir, camperShadow } from './light.js';
+import { buildingLight, bayAir, camperShadow, harbourLight } from './light.js';
 
 const vertexShader = /* glsl */ `
 varying vec3 world,norm;
@@ -17,6 +17,7 @@ void main(){
 
 const fragmentShader =
   buildingLight +
+  harbourLight +
   bayAir +
   camperShadow +
   /* glsl */ `
@@ -100,6 +101,7 @@ void main(){
       float curtains=.61+.37*texture2D(noise,vec2(world.x+world.z,world.y*.31)*.72).g;
       vec3 lamplight=mix(vec3(.994,.671,.371),vec3(1.37,.943,.408),curtains);
       float lit=smoothstep(.127,.727,warmth+.251*curtains);
+      if(world.y>28.28 && distance(world.xz,vec2(-99.,26.))<1.173) lit*=harbourRay.w;
       float pane=1.-.33*length(2.*st-1.);
       col=mix(sky,lamplight,lit)*(.656+.477*pane);
       col*=1.+vec3(.86,.43,.042)*night;
@@ -110,6 +112,7 @@ void main(){
       col=col*(1.-.213*wet)+vec3(.31,.259,.183)*wet*top*sheen;
       col=mix(col,mix(vec3(.559,.647,.76),vec3(.996,.951,.887),cover*lit)*(.854+.265*grain),snow*top);
     }
+    col+=passingLight(world)*vec3(.978,.556,.172)*(.128+.943*col);
     gl_FragColor=vec4(airlight(col,world),1.);
 }`;
 

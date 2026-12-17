@@ -2,6 +2,7 @@ import {
   DAY,
   POST_CAR,
   WESTERN_BEND,
+  MORNING,
   hourAngle,
   breathing,
   deerGlades,
@@ -12,7 +13,7 @@ import {
 } from './map.js';
 import { episodeSequence } from './episodes.js';
 import { CatmullRomCurve3, Vector3 } from '../../vendor/three.module.min.js';
-import { smooth, randomStream, CABIN_FADE } from '../routes.js';
+import { smooth, randomStream, CABIN_FADE, VIEW_BLEND } from '../routes.js';
 const v = (x, y, z) => new Vector3(x, y, z);
 
 const seat = {
@@ -25,6 +26,15 @@ const seat = {
 };
 const slipCamera = { front: 13.55, captain: 7.42, wide: -17.97, follow: -13.6, side: -10.73 };
 const views = ['auto', 'seat', 'follow', 'front', 'room', 'wide'];
+// Only pairs with a clear path between the two lenses can share a moving camera.
+const glides = {
+  'tumble/rescue': 3.47,
+  'give/crust': 3.87,
+  'bridge/turn': 4.74,
+  'wheels/tools': 3.34,
+  'lamp/kitten': 4.2,
+  'moth/ears': 3.48
+};
 const stage = {
   // Typical length in the frame, eye level and the amount of lead.
   camper: [9, 1.21, 0],
@@ -304,7 +314,7 @@ function runningOrder(map, n, seed, r) {
   // any vehicle. Split long sequences into glimpses separated by travel.
   const part = (name, takes, end) =>
     reserve(
-      takes.map(([at, shot, id = 'camper']) => [at, id, shot, null, name]),
+      takes.map(([at, shot, id = 'camper', episode = name]) => [at, id, shot, null, episode]),
       end
     );
   const season = visit % 4;
@@ -314,6 +324,35 @@ function runningOrder(map, n, seed, r) {
   // chapter, the consequences of the story, or an unusual change of weather.
   const feature = yearOne || r() < 0.361;
   if (season === 0) {
+    // When the western pier is busy with the film show, see a glimpse across the water.
+    if (visit === 4 || (visit > 4 && featured(53))) {
+      part(
+        'brook',
+        [
+          [150.38, 'mill', 'boat'],
+          [159.2, 'spout', 'boat']
+        ],
+        168.17
+      );
+      part(
+        'brook',
+        [
+          [184.14, 'maker', 'boat'],
+          [192.83, 'sliding', 'boat'],
+          [202.17, 'alongside', 'boat']
+        ],
+        211.72
+      );
+      part(
+        'brook',
+        [
+          [235.69, 'hoop', 'boat'],
+          [244.83, 'scoop', 'boat'],
+          [254.14, 'porthole', 'boat']
+        ],
+        265.91
+      );
+    }
     if (visit === 0) {
       part('pier', [[46.27, 'craft']], 60.63);
       part('neighbours', [[68.214, 'sow']], 76.71);
@@ -335,8 +374,10 @@ function runningOrder(map, n, seed, r) {
         'cinema',
         visit === 0 || r() < 0.471
           ? [
+              ...(visit === 0 ? [[179.12, 'paddle', 'boat', 'brook']] : []),
               [187.73, 'raising'],
-              [196.23, 'knot']
+              [195.52, 'knot'],
+              [201.81, 'case']
             ]
           : [
               [191.27, 'case'],
@@ -452,6 +493,20 @@ function runningOrder(map, n, seed, r) {
       );
     if (visit === 1 || r() < 0.48) part('skywatch', [[350.63, 'flakes', 'balloon']], 366.254);
   } else if (season === 2) {
+    // The operator brings the brass star before the evening lantern exchange.
+    if (yearOne || featured(17)) {
+      part('beacon', [[85.79, 'takeLight', 'boat']], 92.4);
+      if (sights.starlings)
+        reserve(
+          [
+            [123.97, 'boat', 'helix', null, 'beacon'],
+            [133.72, 'plane', 'starlings', null, 'skywatch']
+          ],
+          149.482
+        );
+      else part('beacon', [[123.97, 'helix', 'boat']], 133.6);
+      part('beacon', [[156.84, 'lanternOn', 'boat']], 163.792);
+    }
     if (sights.fair) part('fair', [[18.141, 'buffetCar']], 34.491);
     if (yearOne || r() < 0.373)
       part(
@@ -520,6 +575,27 @@ function runningOrder(map, n, seed, r) {
         249.413
       );
   } else {
+    if (yearOne || featured(47)) {
+      reserve(
+        [
+          [MORNING + 2, 'camper', 'shuttersUp', null, 'bread'],
+          [62.61, 'camper', 'sow', null, 'neighbours'],
+          [76.32, 'camper', 'greeting', null, 'bread'],
+          [83.48, 'camper', 'load', null, 'bread']
+        ],
+        94.12
+      );
+      part(
+        'bread',
+        [
+          [MORNING + 77.55, 'openSash', 'train'],
+          [MORNING + 85.88, 'hamper', 'train'],
+          [MORNING + 95, 'share', 'train']
+        ],
+        MORNING + 103.68
+      );
+      part('bread', [[MORNING + 114.71, 'returnBread', 'train']], MORNING + 125.496);
+    }
     if (yearOne || r() < 0.374) part('neighbours', [[62.6, 'sow']], 78.5);
     if (yearOne || r() < 0.586) {
       part('neighbours', [[103.23, 'reed', 'boat']], 117.5);
@@ -970,20 +1046,28 @@ export function director(map, route, seed) {
         shot,
         side: i % 2 ? 1 : -1
       })));
-  function shotAt(t, manual, who) {
+  // An ending has one entry point. If a cabin shot is imminent, wait for that shot.
+  const ending = sequence?.findLast((shot) => shot.at <= CABIN_FADE + 2);
+  function shotAt(t, manual, who, finishSwitch = 0) {
     const list = film ? film(t) : sequence;
     const i = list.findLastIndex((e) => e.at <= t),
       main = list[i];
-    const direct = manual && (route.endless || t < CABIN_FADE);
-    if (direct) return [{ id: who && who !== 'auto' ? who : main.id, shot: views[manual], at: 0, side: 1 }];
-    const fade = main.shot === 'room' ? 2.58 : 1.68;
-    if (!main.relay && i > 0 && t < main.at + fade) {
-      const prior =
-        manual && main.shot === 'room'
-          ? { id: who && who !== 'auto' ? who : main.id, shot: views[manual], at: 0, side: 1 }
-          : list[i - 1];
-      return [prior, main, smooth(main.at, main.at + fade, t)];
+    if (manual) {
+      const first = Math.max(CABIN_FADE, ending?.at ?? 0, finishSwitch);
+      const seat = { id: who && who !== 'auto' ? who : main.id, shot: views[manual], at: 0, side: 1 };
+      if (route.endless || t <= first) return [seat];
+      if (t < first + 2.58) return [seat, ending, smooth(first, first + 2.58, t)];
     }
+    const prior = list[i - 1];
+    if (main.episode && prior?.episode === main.episode) {
+      const travel = glides[prior.shot + '/' + main.shot];
+      if (travel) {
+        const blend = smooth(main.at, main.at + travel, t);
+        return [blend < 1 ? { ...main, glide: prior, blend } : main];
+      }
+    }
+    const fade = main.shot === 'room' ? 2.58 : 1.68;
+    if (!main.relay && prior && t < main.at + fade) return [prior, main, smooth(main.at, main.at + fade, t)];
     return [main];
   }
   return {
@@ -992,16 +1076,17 @@ export function director(map, route, seed) {
       return (w > 0.5 ? b : a).id;
     },
     take(t, manual, who, change) {
-      const [a, b, w] = shotAt(t, manual, who);
-      if (change && t < change.time + 1.23) {
-        const prior = shotAt(t, change.from, change.subject);
-        return [
-          prior[2] > 0.5 ? prior[1] : prior[0],
-          w > 0.5 ? b : a,
-          smooth(change.time, change.time + 1.23, t)
-        ];
-      }
-      return [a, b, w];
+      const finish = change ? change.time + VIEW_BLEND : 0;
+      const result = shotAt(t, manual, who, finish);
+      if (!change || t >= finish) return result;
+      const prior = shotAt(t, change.from, change.subject, finish);
+      if (t <= change.time) return prior;
+      const destination = shotAt(finish, manual, who, finish);
+      return [
+        prior[2] > 0.5 ? prior[1] : prior[0],
+        destination[2] > 0.5 ? destination[1] : destination[0],
+        smooth(change.time, finish, t)
+      ];
     }
   };
 }
@@ -1121,7 +1206,14 @@ export function compose(camera, take, t, fleet, shoal, map, look, events) {
       events.tales.focus.copy(goal);
       place(eye, goal, fov, false);
     };
-    return events.films[take.episode].frame(take, t, view);
+    const film = events.films[take.episode];
+    if (!take.glide) return film.frame(take, t, view);
+    return film.frame(take.glide, t, (from, focus, angle) =>
+      film.frame(take, t, (to, goal, fov) => {
+        const w = take.blend;
+        view(from.lerp(to, w), focus.lerp(goal, w), angle + (fov - angle) * w);
+      })
+    );
   }
   if (take.story) return events.tales.frame(take, t, place);
   if (shot === 'room') {
@@ -1162,7 +1254,13 @@ export function compose(camera, take, t, fleet, shoal, map, look, events) {
   }
   if (shot === 'seat') {
     const [eye, aim, fov] = seat[id];
-    return place(local(...eye), local(...aim), fov, false);
+    const goal =
+      id === 'camper'
+        ? v(...aim)
+            .applyQuaternion(obj.userData.level)
+            .add(obj.position)
+        : local(...aim);
+    return place(local(...eye), goal, fov, false);
   }
   if (shot === 'glade') {
     const { center, right, forward } = events.tales.herds[take.herd];
@@ -1291,11 +1389,7 @@ export function compose(camera, take, t, fleet, shoal, map, look, events) {
   if (id === 'boat' && shot === 'side') {
     // Drift in as we round the fishing pier so the rod stays behind the camera.
     const distance = 15.95 + (5.41 - 7.42 * smooth(6, 45, p.z)) * k;
-    return place(
-      local(s * distance, 2.03 + 1.273 * k, 6.37 * (k - 0.58)),
-      local(0, 2.74, -0.241),
-      39.75
-    );
+    return place(local(s * distance, 2.03 + 1.273 * k, 6.37 * (k - 0.58)), local(0, 2.74, -0.241), 39.75);
   }
   if (id === 'boat' && shot === 'high')
     return place(p.clone().add(v(14.1 + 3.46 * k, 24.46 + 4.16 * k, 16.3 - 7.76 * k)), target, 41.68);
@@ -1400,8 +1494,12 @@ export function compose(camera, take, t, fleet, shoal, map, look, events) {
         );
       return place(v(-166 - 12 * k, 33 + 12 * k, p.z + 23), target, 36.1);
     case 'mill': {
-      if (id === 'camper')
-        return place(track(-14.63 - 5.73 * k, 3.31 * k, 12.617), track(6.51, -1, 1.74), 43.1);
+      if (id === 'camper') {
+        const eye = track(-23.49 - 6.14 * k, 3.39 + 5.75 * k, 11.15 + 3.1 * k);
+        const sail = v(-234, 18.1, -50).sub(eye).normalize();
+        const van = target.clone().sub(eye).normalize();
+        return place(eye, eye.clone().add(van.lerp(sail, 0.558)), 47.8);
+      }
       return place(v(p.x + 62 + 7 * k, p.y + 46, p.z + 53 - 18 * k), target, 39.2);
     }
     case 'millCrossing': {

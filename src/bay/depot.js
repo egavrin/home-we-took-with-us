@@ -7,6 +7,7 @@ import {
   oval,
   disk,
   ring,
+  surface,
   tube,
   paint,
   assemble,
@@ -87,26 +88,66 @@ function pillow(g, maps) {
   pad.geometry.setAttribute('color', shade);
   assemble(desk, 'Wicker basket and warm tools');
   const scarf = group(g);
-  const red = paint(0xb92215, 0.88, 0, { map: maps.knit });
+  const red = paint(0xffffff, 0.88, 0, { map: maps.knit, side: T.DoubleSide, vertexColors: true });
+  tube(
+    scarf,
+    red,
+    [
+      [-0.058, -0.05, 0],
+      [0, 0.041, 0],
+      [0.058, -0.049, 0]
+    ],
+    0.025
+  );
   for (const s of both) {
-    tube(
-      scarf,
-      red,
-      [
-        [0, 0, 0],
-        [s * 0.036, 0.013, -0.012],
-        [s * 0.067, -0.233, 0.024],
-        [s * 0.064, -0.375 - s * 0.047, 0.083]
-      ],
-      0.043
-    );
-    for (let i = 0; i < 5; i++) {
-      const x = s * 0.064 + 0.014 * (i - 2);
-      bar(scarf, red, [x, -0.375 - s * 0.047, 0.085], [x + 0.009 * sin(i), -0.457 - s * 0.047, 0.092], 0.006);
+    const hem = -0.375 - s * 0.047;
+    const fold = (u, v) => [
+      s * (0.036 + 0.031 * smooth(0, 0.71, v)) + (u - 0.5) * (0.064 + 0.049 * v),
+      -0.025 + v * (hem + 0.025),
+      0.019 + 0.053 * v * v + 0.012 * sin(10 * u + v * 3) + s * (u - 0.5) * 0.032
+    ];
+    surface(scarf, red, 10, 26, (u, v) => [...fold(u, v), 0.34 * u, v]);
+    for (let i = 0; i < 10; i++) {
+      const start = fold((i + 0.5) / 10, 1);
+      bar(
+        scarf,
+        red,
+        start,
+        [start[0] + 0.006 * sin(i), hem - 0.058 + 0.006 * cos(4 * i), start[2] + 0.008],
+        0.004
+      );
     }
   }
   assemble(scarf, 'Red knitted scarf', false);
-  return scarf;
+  const geo = scarf.children[0].geometry,
+    attr = geo.attributes.position;
+  const rest = attr.clone(),
+    dye = new T.BufferAttribute(new Float32Array(attr.count * 3), 3);
+  const yarn = new T.Color(0xcd2c23),
+    oatmeal = new T.Color(0xf3cb85);
+  for (let i = 0; i < rest.count; i++) {
+    const edge = rest.getY(i) + 0.375 + Math.sign(rest.getX(i)) * 0.047;
+    const stripe = edge > 0.021 && edge < 0.047;
+    const color = stripe ? oatmeal : yarn;
+    dye.setXYZ(i, color.r, color.g, color.b);
+  }
+  geo.setAttribute('color', dye);
+  function drape(t, trail) {
+    const loose = 1 - smooth(124, 127.9, t);
+    const age = Math.max(0, t - 128.06);
+    const settle = Math.exp(-1.87 * age) * (1 - smooth(2.34, 3.08, age));
+    for (let i = 0; i < attr.count; i++) {
+      const length = Math.max(0, -rest.getY(i)) / 0.49;
+      const weight = length * length;
+      const step = sin(5.83 * t - 2.45 * length);
+      const swing = settle * sin(7.84 * age - length * 1.366) * smooth(0, 0.22, age);
+      attr.setX(i, rest.getX(i) + weight * (loose * (trail.x + 0.032 * step) + 0.043 * swing));
+      attr.setZ(i, rest.getZ(i) + weight * (loose * (trail.z + 0.017 * step) + 0.021 * swing));
+    }
+    attr.needsUpdate = true;
+    geo.computeVertexNormals();
+  }
+  return { scarf, drape };
 }
 
 function prints(g) {
@@ -283,11 +324,12 @@ function tuckIn(camper, maps) {
   };
 }
 
-export function lastTrain({ scene, map, crew, events, route, maps, u }) {
+export function lastTrain({ scene, map, crew, events, route, maps, u, port }) {
   const { yard } = map,
     { camper, train } = crew.subject;
   const root = group(scene, yard.center.toArray(), [0, yard.angle, 0]);
-  const scarf = pillow(root, maps),
+  const { scarf, drape } = pillow(root, maps),
+    previous = new T.Object3D(),
     tracks = prints(root);
   const driver = train.getObjectByName('Engine driver');
   const cat = animal(root, 'cat');
@@ -300,10 +342,28 @@ export function lastTrain({ scene, map, crew, events, route, maps, u }) {
     beard: true,
     noScarf: true
   });
+  const deck = -0.039;
+  const stairs = group(root);
+  const rise = (0.863 - deck) / 5;
+  for (let i = 0; i < 5; i++) {
+    const z = -16.1 + 0.302 * i;
+    const h = 0.863 - i * rise;
+    block(stairs, port.materials.oak, [-1.825, h - 0.028, z], [0.864, 0.056, 0.312], 0.012);
+    block(stairs, port.materials.iron, [-1.825, h - 0.103, z + 0.13], [0.832, 0.147, 0.039]);
+    for (const x of [-2.156, -1.492])
+      block(stairs, port.materials.dark, [x, 0.5 * (h + deck), z], [0.084, h - deck, 0.221]);
+  }
+  assemble(stairs, 'Engine steps');
+  const onStairs = ({ x, z }) => {
+    if (x > -1.3 || x < -2.32 || z > -14.67) return deck;
+    const step = (z + 16.1) / 0.302;
+    const tread = Math.floor(step);
+    return 0.863 - rise * Math.max(0, Math.min(5, tread + smooth(0.39, 0.61, step - tread)));
+  };
   const stepDown = walk(
     [
-      [-1.331, -15.977],
-      [-1.797, -15.784],
+      [-1.772, -16.12],
+      [-1.818, -15.67],
       [-1.836, -14.939],
       [-1.63, -12.669]
     ],
@@ -327,12 +387,18 @@ export function lastTrain({ scene, map, crew, events, route, maps, u }) {
     [124.3, 125.21, 2.813]
   );
   const alight = group(scene, yard.platform.toArray(), [0, yard.platformYaw, 0]);
+  const steps = group(alight, [-1.23, 0, 0]);
+  const onPlatform = ({ x }) => 1.136 - 0.123 * (smooth(1.569, 1.629, -x) + smooth(1.985, 2.045, -x));
   const passengers = [
     ['Window traveller', 0.835, 0xe9a33e, 'bow', 3.69, { braid: true, skin: 0xb47850 }],
     ['Young passenger', 0.715, 0x1e8076, 'wool', 6.024, { child: true }],
     ['Reader', 0.844, 0x913935, 'guard', 12.867, {}]
   ].map(([name, scale, coat, hat, z, options], i) => {
     const seated = train.getObjectByName(name);
+    block(steps, port.materials.oak, [-0.185, 1.102, z - 0.114], [0.37, 0.068, 1.048], 0.014);
+    block(steps, port.materials.iron, [-0.598, 0.979, z - 0.114], [0.456, 0.068, 1.048], 0.016);
+    for (const side of [-1, 1])
+      block(steps, port.materials.dark, [-0.41, 0.954, z - 0.114 + 0.38 * side], [0.788, 0.061, 0.066]);
     const actor = person(alight, { name: 'Alighting ' + name, coat, scale, hat, ...options });
     const step = 33 + 0.873 * i;
     const walkOut = walk(
@@ -351,6 +417,7 @@ export function lastTrain({ scene, map, crew, events, route, maps, u }) {
     );
     return { actor, seated, walkOut, step };
   });
+  assemble(steps, 'Retractable platform steps', false);
   const putToBed = route.endless ? null : tuckIn(camper, maps);
   events.tales.register(root);
   events.tales.register(alight);
@@ -360,13 +427,21 @@ export function lastTrain({ scene, map, crew, events, route, maps, u }) {
     const arriving = t >= 106.2;
     driver.userData.offDuty = arriving;
     engineer.root.userData.offDuty = !arriving;
+    const extended = smooth(30.73, 32.89, t) - smooth(39.2, 41.15, t);
+    steps.visible = extended > 0;
+    steps.scale.x = Math.max(0.001, extended);
     for (const { actor, seated, walkOut, step } of passengers) {
       seated.userData.offDuty = t > step;
       actor.root.userData.offDuty = t <= step || t > 57;
       if (actor.root.userData.offDuty) continue;
       const gait = walkOut(actor.root, t);
       actor.root.position.y = 1.136 - 0.246 * smooth(step, step + 1.96, t);
-      actor.pose(t, { ...gait, wave: during(39, 44, t), turn: 0.227 });
+      actor.pose(t, {
+        ...gait,
+        floorAt: t < step + 3 ? onPlatform : null,
+        wave: during(39, 44, t),
+        turn: 0.227
+      });
     }
     putToBed?.(t);
     scarf.visible = arriving;
@@ -383,7 +458,7 @@ export function lastTrain({ scene, map, crew, events, route, maps, u }) {
     paired?.(map.day(time) % 4 === 2 ? time % DAY : -1);
     if (!arriving) return;
     const gait = t < 116 ? stepDown(engineer.root, t) : around(engineer.root, t);
-    engineer.root.position.y = -0.133 + 0.996 * (1 - smooth(105.98, 109.06, t));
+    engineer.root.position.y = deck + 5 * rise * (1 - smooth(106.05, 109.1, t));
     const kneel = during(111.35, 117.36, t),
       hang = during(123.81, 130.3, t),
       pet = smooth(136.21, 139.76, t) - smooth(146.49, 149.04, t);
@@ -395,14 +470,14 @@ export function lastTrain({ scene, map, crew, events, route, maps, u }) {
       0.129 + 0.686 * hang - 0.105 * kneel,
       0.241 + 0.243 * kneel + 0.14 * hang
     );
-    if (pet) {
-      const crown = cat.head.localToWorld(V(0.004, 0.129, 0.064 + 0.032 * sin(t * 2.64)));
-      const reach = engineer.root.worldToLocal(crown);
-      reach.sub(V(0, 0.85 - 0.347 * 0.271, 0.042 * 0.271)).applyAxisAngle(V(1, 0, 0), -0.247 * 0.271);
-      stroke.lerp(reach, pet);
-    }
+    const peg = V(2.521, 1.474, -10.673);
+    const hook = smooth(124.54, 126.33, t) - smooth(128.15, 129.96, t);
+    const crown =
+      pet && root.worldToLocal(cat.head.localToWorld(V(0.004, 0.129, 0.064 + 0.032 * sin(t * 2.64))));
     engineer.pose(time, {
       ...gait,
+      floorAt: t < 110 ? onStairs : null,
+      rightContact: pet ? { point: crown, weight: pet } : { point: peg, weight: hook },
       crouch: 0.839 * kneel + 0.271 * pet,
       turn: 0.13 * sin(t * 0.71) + 0.133 * pet,
       nod: 0.61 * kneel + 0.32 * pet - 0.149 * hang,
@@ -410,8 +485,10 @@ export function lastTrain({ scene, map, crew, events, route, maps, u }) {
       right: stroke.toArray()
     });
     const hand = root.worldToLocal(engineer.hands[1].getWorldPosition(V(0, 0, 0)));
-    scarf.position.copy(hand).lerp(V(2.521, 1.474, -10.673), smooth(126.33, 128.133, t));
-    scarf.rotation.z = 0.041 + 0.131 * sin(t * 3) * (1 - smooth(124, 128, t));
+    scarf.position.copy(hand).lerp(peg, smooth(126.33, 128.133, t));
+    // Sample the preceding step, so the loose ends lag a turn even after a seek.
+    (t < 116 ? stepDown : around)(previous, t - 0.33);
+    drape(t, previous.position.sub(engineer.root.position).multiplyScalar(0.23));
   }
   const home = (x, y, z) => rigPoint(camper, x, y, z);
   const station = (x, y, z) => rigPoint(alight, x, y, z),
@@ -493,7 +570,11 @@ export function lastTrain({ scene, map, crew, events, route, maps, u }) {
           41.24
         );
       case 'peg':
-        return view(p(1.156 + 0.48 * k, 1.364, -8.755), p(2.827, 1.212, -10.341), 33.2);
+        return view(
+          p(4.028 - 0.53 * k, 1.373 + 0.128 * k, -9.53 - 0.32 * k),
+          p(2.353 + 0.16 * k, 1.256 - 0.044 * k, -10.27 - 0.27 * k),
+          43.76 - 4.256 * k
+        );
       case 'lamp':
         return view(p(4.115 - 1.794 * k, 1.367 + 0.433 * k, -6.021), p(1.896, 1.823, -10.594), 39.88);
       case 'kitten':

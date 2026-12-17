@@ -101,6 +101,8 @@ function rainPool(root, u, compact) {
   });
   const pool = mesh(root, mat, new T.PlaneGeometry(3.72, 2.92), null, [-HALF_PI, 0, 0]);
   pool.name = 'Rain pool · viaduct mirror';
+  const frustum = new T.Frustum();
+  const projection = new T.Matrix4();
   return {
     image,
     level: center.y,
@@ -108,13 +110,25 @@ function rainPool(root, u, compact) {
     sip,
     source,
     near(camera) {
-      const show =
+      const nearby =
         root.visible && camera.position.distanceToSquared(center) < 169 && camera.position.y > center.y;
-      pool.visible = show;
-      return show;
+      pool.visible =
+        nearby && frustum.setFromProjectionMatrix(
+          projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        ).intersectsObject(pool);
+      return pool.visible;
     }
   };
 }
+
+// Ground for the water's edge and the collie's four independent paw contacts.
+function edgeHeight(x, z) {
+  const d = Math.hypot(0.661 * x, 0.87 * z) + 0.023 * sin(7 * x - 5 * z);
+  const lip = smooth(0.937, 1.162, d);
+  const bank = 0.024 + 0.009 * sin(5.1 * x + 3.298 * z) + 0.005 * sin(12 * z - 7.3 * x);
+  return -0.024 + (bank + 0.024) * lip - 0.21 * smooth(3.21, 3.73, d);
+}
+const pawHeight = ({ x, z }) => center.y + Math.max(0, edgeHeight(x - center.x, z - center.z));
 
 function margin(root, maps, compact) {
   const r = randomStream(35189),
@@ -124,6 +138,14 @@ function margin(root, maps, compact) {
     roughnessMap: maps.outcrop,
     envMapIntensity: 1.04
   });
+  const bed = surface(root, clay, compact ? 48 : 88, compact ? 21 : 36, (u, v) => {
+    const a = TAU * u;
+    const d = 0.792 + 3.04 * v ** 1.52;
+    const x = (cos(a) * d) / 0.661, z = (sin(a) * d) / 0.87;
+    return [x, edgeHeight(x, z), z, x * 0.872, z * 0.872];
+  });
+  bed.name = 'Clay at the waterline';
+  bed.receiveShadow = true;
   const rock = paint(0xab9984, 0.247, 0, { map: maps.gneiss, bumpMap: maps.gravel, bumpScale: 0.0018 });
   const moss = paint(0x9ba350, 0.72, 0, { map: maps.moss });
   const stem = paint(0x78872c, 0.64, 0, { side: T.DoubleSide });
@@ -318,6 +340,7 @@ export function afterRain({ scene, route, crew, events, maps, u, compact, map })
         ...pace,
         crouch: sip * 0.773,
         lap: sip * 0.68,
+        pawHeight,
         nod: sip * (0.965 + 0.05 * cos(9.18 * t)) - 0.21 * smooth(102.2, 106.5, t),
         turn: 0.13 * sin(t * 0.915),
         wag: 0.52
@@ -352,18 +375,23 @@ export function afterRain({ scene, route, crew, events, maps, u, compact, map })
           return view(poolPoint(8.7 - 2.4 * k, 3.54 - 1.6 * k, 6.8), local(0, 1.31, -0.23), 37);
         case 'drop':
           return view(local(1.211, 1.974, -1.45), local(0.994, 2.157 - 0.039 * k, -1.048), 24 - k * 5);
-        case 'heels':
-          return view(poolPoint(-2.87 + 0.792 * k, 0.366, 0.97), poolPoint(1.273, 0.6 - 0.29 * k, -0.53), 33);
         case 'pool': {
           const h = swimTime(time);
           const pan = smooth(87, 101, h),
             up = smooth(102.14, 113.36, h);
+          // Sweep from the rear wheels down to the reflected viaduct.
+          const arc = live ? 1 : smooth(65.16, 84.92, h);
+          const linger = live ? k : smooth(73, 87, h);
+          const angle = 1.457 * (1 - arc);
+          const radius = 3.03 - 0.209 * arc - 0.355 * linger;
           const eye = poolPoint(
-            -0.064 + 0.071 * k,
-            0.537 - 0.076 * k + 0.71 * up,
-            -2.821 + 0.355 * k + 0.47 * up
+            -radius * sin(angle) + arc * (-0.064 + 0.071 * linger),
+            0.366 + 0.171 * arc + 0.095 * sin(Math.PI * arc) - 0.076 * linger + 0.71 * up,
+            -radius * cos(angle) + 0.47 * up
           );
-          const aim = poolPoint(-0.011 - 0.112 * pan, 0.047 + 0.146 * pan, -0.047)
+          const glance = live ? 1 : smooth(65.4, 76.9, h);
+          const aim = poolPoint(1.273, 0.597, -0.53)
+            .lerp(poolPoint(-0.011 - 0.112 * pan, 0.047 + 0.146 * pan, -0.047), glance)
             .sub(eye)
             .normalize()
             .lerp(
@@ -374,7 +402,7 @@ export function afterRain({ scene, route, crew, events, maps, u, compact, map })
                 .normalize(),
               up
             );
-          return view(eye, eye.clone().add(aim), 24.1 - 5.63 * k + 8.15 * pan - 8.13 * up);
+          return view(eye, eye.clone().add(aim), 33 - 8.9 * arc - 5.63 * linger + 8.15 * pan - 8.13 * up);
         }
         case 'carriage': {
           const p = rider.getWorldPosition(V());

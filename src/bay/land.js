@@ -135,6 +135,7 @@ const evening = {
   river: [-2.711, 0.243],
   rain: [-2.825, 0.162],
   apples: [1.893, 0.296],
+  beacon: [1.716, 0.148],
   depot: [1.672, 0.185],
   cinema: [-1.738, 0.145],
   paint: [-1.992, 0.198],
@@ -148,7 +149,7 @@ export function daylight(u, story, t) {
   const morning = story === 'paint' ? smooth(159, 168, t) : 0;
   const dim = live ? 0.5 - 0.5 * Math.cos(cycle) : smooth(18, 158, t) * (1 - morning);
   const polar = story === 'aurora';
-  const fireside = story === 'depot' || story === 'cinema';
+  const fireside = story === 'beacon' || story === 'depot' || story === 'cinema';
   const night = live
     ? Math.max(smooth(0.62, 0.992, dim), u.mirrorNight.value)
     : story === 'paint'
@@ -289,10 +290,24 @@ void main(){
   #ifndef DISTANT
     float road=abs(ds.x+bypass);
     float verge=abs(ds.x);
-    float shoulder=min(road,verge+.165*bypass)+.71*(flecks-.55)+.3*(pebble.r-.53);
-    vec3 dust=texture2D(earth,vec2(.219*ds.x,.153*ds.y)).rgb;
-    float rut=exp(-pow(min(abs(road-.879),abs(verge-.879))*2.97,2.));
-    vec3 track=mix(dust,pebble,.278+.23*flecks)*(1.09-.187*rut);
+    float shoulder=min(road,verge+.165*bypass)+.91*(flecks-.55)+.414*(pebble.r-.53)+.267*(dapple-.46);
+    vec3 dust=texture2D(earth,vec2(.219*ds.x,.153*ds.y)+.043*grain.rg).rgb;
+    // The compressed lanes follow the wheels. Loose gravel and grass come
+    // through along their edges. Both blend into the worn parking spur.
+    float spacing=.867+.137*(wide-.53)+.189*(dapple-.47);
+    float lane=min(abs(road-spacing),abs(verge-spacing))+.107*(flecks-.49);
+    float rut=1.-smoothstep(.067,.477,lane);
+    vec3 track=mix(dust,pebble,.253+.28*flecks)*(1.04-.23*rut);
+    if(shoulder<3.86){
+      vec3 grit=texture2D(earth,st*mat2(.416,.719,-.719,.416)).rgb;
+      float wear=smoothstep(.32,.68,.622*dapple+.42*flecks);
+      float ridge=smoothstep(.29,.57,lane+.16*(grain.g-.49));
+      float shoots=smoothstep(.57,.915,wide+.16*wear+.118*(pebble.g-.53));
+      track*=.787+.381*dapple+.312*(grain.r-.44)+1.085*(grit.r-.553)*(1.-.537*rut);
+      track*=mix(vec3(.899,.944,.979),vec3(1.061,1.012,.874),wear);
+      track=mix(track,scrub, (.78*shoots*ridge+.23*wear*smoothstep(1.55,3.2,shoulder))*(1.-snow));
+      track+=vec3(.039,.032,.029)*smoothstep(.125,.247,lane)*(1.-smoothstep(.255,.38,lane))*wear;
+    }
     track=mix(track,vec3(.761,.719,.671)*(.84+.26*grain.r-.21*rut),.863*snow);
     // A band of local paving belongs to the towers from every viewpoint.
     float gilded=1.-smoothstep(42.,95.,length(st-vec2(197.,-56.)));
@@ -316,7 +331,7 @@ void main(){
     }
     float island=(1.-smoothstep(.17,.715,abs(ds.x+2.31)+.33*(flecks-.5)))*smoothstep(4.5,5.25,bypass);
     track=mix(track,mix(pebble,dust,.25)*vec3(1.,.97,.85),.76*smoothstep(1.88,4.3,bypass)*(1.-smoothstep(1.18,2.06,verge)));
-    c=mix(c,track,(1.-smoothstep(2.42,3.39,shoulder))*(1.-.93*island));
+    c=mix(c,track,(1.-smoothstep(2.06,3.31,shoulder))*(1.-.93*island));
     c*=mix(1.,contactShadow(underCar(st)),1.-smoothstep(3.,4.,abs(ds.x)));
     float occl=treeShade(shadowCoordinatesFor(p),1.53);
     field*=1.-.65*occl;

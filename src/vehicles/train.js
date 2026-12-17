@@ -25,6 +25,8 @@ const axle = [0, 0, H],
   boiler = [H, 0, 0],
   rim = [0, H, 0];
 const spacing = 8.44;
+const wheelRadius = 0.599;
+const throwRadius = 0.205;
 
 function engine(parent, m) {
   const g = group(parent);
@@ -217,7 +219,7 @@ function wheels(parent, m, z, r, powered) {
   disk(cast, m.under, [0, 0, 0], 0.104, 1.897, axle, undefined, 12);
   for (const s of sides) {
     const x = s * 0.743;
-    disk(cast, m.graphite, [x, 0, 0], r, 0.155, axle, undefined, 28);
+    disk(cast, m.graphite, [x, 0, 0], r, 0.155, axle, undefined, 48);
     disk(cast, m.under, [s * 0.675, 0, 0], r + 0.033, 0.037, axle, undefined, 28);
     ring(cast, m.zinc, [s * 0.836, 0, 0], r - 0.041, 0.033, rim, 28);
     ring(cast, powered ? m.redPaint : m.steel, [s * 0.842, 0, 0], r - 0.086, 0.029, rim, 28);
@@ -236,13 +238,58 @@ function wheels(parent, m, z, r, powered) {
       }
     disk(cast, powered ? m.gold : m.steel, [s * 0.86, 0, 0], r * 0.267, 0.106, axle, undefined, 14);
     if (powered) {
-      disk(cast, m.redPaint, [s * 0.926, 0.205, 0], 0.091, 0.122, axle);
-      disk(cast, m.gold, [s * 1.022, 0.205, 0], 0.072, 0.061, axle, undefined, 12);
+      const crank = group(cast, null, [s > 0 ? H : 0, 0, 0]);
+      disk(crank, m.redPaint, [s * 0.926, throwRadius, 0], 0.091, 0.122, axle);
+      disk(crank, m.gold, [s * 1.022, throwRadius, 0], 0.072, 0.061, axle, undefined, 12);
+      disk(crank, m.iron, [s * 0.878, -0.317, 0], 0.144, 0.057, axle, undefined, 18);
     }
   }
   assemble(cast, 'Wheelset', false);
-  return (meters) => {
+  return (meters, rail, station) => {
+    // Let each coach axle turn into the bend. The three coupled driving axles stay rigid.
+    if (!powered && rail) {
+      const point = parent.worldToLocal(rail.at(station - z));
+      const dir = parent.worldToLocal(rail.at(station - z + 0.34)).sub(point);
+      pair.position.copy(point);
+      pair.position.y += r;
+      pair.rotation.y = Math.atan2(-dir.x, -dir.z);
+    } else {
+      pair.position.set(0, r, z);
+      pair.rotation.y = 0;
+    }
+    pair.rotation.order = 'YXZ';
     pair.rotation.x = -meters / r;
+  };
+}
+
+// The cranks on opposite sides are a quarter turn apart. A sliding bearing
+// at cylinder height constrains each main rod to its actual length.
+function linkage(loco, m, side) {
+  const x = side * 1.114,
+    length = 1.38;
+  const coupling = group(loco);
+  block(coupling, m.zinc, [side * 0.961, 0, 0], [0.066, 0.084, 2.533], 0.027);
+  disk(coupling, m.iron, [side * 1.077, 0, 0], 0.089, 0.15, axle);
+  disk(coupling, m.gold, [side * 1.169, 0, 0], 0.057, 0.041, axle, undefined, 12);
+  assemble(coupling, 'Coupling rod', false);
+  const cross = group(loco);
+  disk(cross, m.chrome, [0, 0, -0.386], 0.041, 0.775, boiler);
+  block(cross, m.iron, [0, 0, 0], [0.149, 0.167, 0.162], 0.023);
+  disk(cross, m.gold, [side * 0.084, 0, 0], 0.052, 0.051, axle, undefined, 12);
+  assemble(cross, 'Crosshead', false);
+  const main = bar(loco, m.chrome, [x, 0, 0], [x, length, 0], 0.049, 0.061);
+  main.name = 'Connecting rod';
+  main.castShadow = true;
+  return (angle) => {
+    const a = angle + (side > 0 ? H : 0);
+    const y = wheelRadius + throwRadius * Math.cos(a),
+      z = throwRadius * Math.sin(a);
+    coupling.position.set(0, y, z);
+    const dy = 0.84 - y,
+      dz = -Math.sqrt(length * length - dy * dy);
+    cross.position.set(x, 0.84, z + dz);
+    main.position.set(x, y + dy / 2, z + dz / 2);
+    main.rotation.x = Math.atan2(dz, dy);
   };
 }
 
@@ -289,7 +336,7 @@ function tea(parent, m) {
   );
   for (const y of [0.033, 0.089]) oval(seat, m.gold, [0, y, 0.048], [0.008, 0.009, 0.006], null, 8);
 }
-function coach(parent, m, first, art) {
+function coach(parent, m, first, art, serving) {
   const g = group(parent);
   block(g, m.under, [0, 0.721, 0], [2.042, 0.415, 8.82], 0.066);
   block(g, m.wine, [0, 1.251, 0], [2.511, 0.849, 8.859], 0.068);
@@ -307,7 +354,10 @@ function coach(parent, m, first, art) {
       block(wall, m.enamel, [z - 0.83, 2.34, 0], [0.197, 1.372, 0.121]);
       frame(wall, m.enamel, [z, 2.314, 0], 1.61, 1.367, 0.122, 0.104, 0.121);
       frame(wall, m.gold, [z, 2.316, -0.072 * side], 1.424, 1.19, 0.084, 0.031, 0.034);
-      block(wall, m.window, [z, 2.316, 0], [1.37, 1.153, 0.016]);
+      if (serving && side > 0 && !i) {
+        const sash = block(parent, m.window, [x, 2.316, 0], [0.016, 1.153, 1.37]);
+        sash.name = 'Buffet sash';
+      } else block(wall, m.window, [z, 2.316, 0], [1.37, 1.153, 0.016]);
       frame(wall, m.gold, [z, 1.292, -0.043 * side], 1.563, 0.528, 0.084, 0.016, 0.018);
       block(wall, m.walnut, [z, 1.714, 0.069 * side], [1.516, 0.082, 0.211], 0.014);
       if (first && (side > 0 || i >= 1)) {
@@ -508,20 +558,14 @@ export function buildTrain(vehicle, m, route, maps, scene, uniforms) {
     oval(controls, m.walnut, [0.921 + dx, 2.161, -0.318], [0.044, 0.069, 0.045]);
   }
   assemble(controls, 'Driver controls', false);
-  coach(vehicle, m, true, maps.train);
+  coach(vehicle, m, true, maps.train, route.serving);
   coach(rear, m, false);
   const axles = [];
   for (const coach of [vehicle, rear])
     for (const z of [-3.578, -2.386, 2.386, 3.578]) axles.push(wheels(coach, m, z, 0.395, false));
   for (const z of [-2.764, 2.666]) axles.push(wheels(loco, m, z, 0.393, false));
-  const wheelRadius = 0.599;
   for (const z of [-1.226, 0, 1.226]) axles.push(wheels(loco, m, z, wheelRadius, true));
-  const drive = group(loco);
-  for (const s of sides) {
-    block(drive, m.zinc, [s * 0.961, 0, 0], [0.066, 0.084, 2.533], 0.027);
-    bar(drive, m.chrome, [s * 0.961, 0, -1.226], [s * 0.961, 0.08, -2.391], 0.046);
-  }
-  assemble(drive, 'Polished connecting rods', false);
+  const links = sides.map((s) => linkage(loco, m, s));
   const smoke = plume(scene, route, uniforms, loco);
   const inverse = new T.Quaternion();
   const align = (part, at) => {
@@ -550,12 +594,11 @@ export function buildTrain(vehicle, m, route, maps, scene, uniforms) {
     }
     align(rear, meters - 9.455);
     const engine = travel - reverse;
-    for (const [i, spin] of axles.entries()) spin(i < 8 ? meters : engine);
-    drive.position.set(
-      0,
-      wheelRadius + 0.205 * Math.cos(-engine / wheelRadius),
-      0.205 * Math.sin(-engine / wheelRadius)
-    );
+    for (const [i, spin] of axles.entries()) {
+      if (i < 8) spin(meters, route.track, i < 4 ? meters : meters - 9.455);
+      else spin(engine, roll < 1 ? route.track : null, travel + spacing);
+    }
+    for (const move of links) move(-engine / wheelRadius);
     if (roll > 0) {
       const lamp = loco.localToWorld(new T.Vector3(0, 2, -3.62)),
         dir = loco.getWorldDirection(new T.Vector3());

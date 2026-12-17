@@ -1,12 +1,12 @@
 import * as T from '../../vendor/three.module.min.js';
 import { smooth } from '../routes.js';
 import { balloon } from '../world/alpine.js';
-import { assemble, bar, group, mesh, oval, paint, ring, V } from './workshop.js';
+import { assemble, bar, disk, group, mesh, oval, paint, ring, star, V } from './workshop.js';
 import { fireflies } from '../world/fireflies.js';
 import { heartOutline } from './plush.js';
 
 // The folded edges meet at the two ends of the keel. The paper has a blue reverse.
-function boat(vehicle) {
+export function paperHull(vehicle) {
   const paper = group(vehicle, [0.212, 1.115, 0.851], [0, -0.22, 0.057]);
   const stock = paint(0xffefd2, 0.93, 0, { vertexColors: true, side: T.DoubleSide, emissive: 0xffc971 });
   stock.onBeforeCompile = (shader) => {
@@ -60,6 +60,48 @@ function boat(vehicle) {
   const seal = paint(0xf33124, 0.83, 0, { side: T.DoubleSide, emissive: 0xf32a0f });
   mesh(paper, seal, new T.ShapeGeometry(heartOutline(0.013)), [0.006, 0.082, -0.015], [0.18, Math.PI, 0]);
   assemble(paper, 'Folded river boat', false);
+  return { paper, stock, seal };
+}
+
+// These small objects share the long shelf with the family print. They are
+// separate from the baked cab so the original light atlas still fits.
+export function shelf(vehicle, m, saved) {
+  if (!saved?.length) return;
+  const stand = group(vehicle, [0.038, 1.41, -1.698], [0, -0.076, 0]);
+  const gold = paint(0xf4ad3b, 0.39, 0.147, { emissive: 0xd77922, emissiveIntensity: 0.267 });
+  for (const [i, id] of ['bread', 'brook', 'beacon'].entries()) {
+    if (!saved.includes(id)) continue;
+    const x = (i - 1) * 0.101;
+    disk(stand, m.walnut, [x, 0.005, 0], 0.044, 0.01, null, 0.047, 21);
+    disk(stand, m.brass, [x, 0.011, 0], 0.044, 0.003, null, 0.044, 21);
+    if (id === 'bread') {
+      oval(stand, m.orange, [x, 0.034, 0], [0.043, 0.023, 0.032], null, 21);
+      for (const j of [-1, 0, 1])
+        oval(
+          stand,
+          m.cream,
+          [x + 0.018 * j, 0.047 - 0.002 * j * j, 0.019],
+          [0.0039, 0.004, 0.015],
+          [0.412, 0.348, 0],
+          10
+        );
+    } else if (id === 'beacon') {
+      star(stand, m.brass, [x, 0.055, 0], 0.046, 0.012);
+      star(stand, gold, [x, 0.055, 0.006], 0.039, 0.009);
+      ring(stand, m.brass, [x, 0.108, 0], 0.009, 0.002, null, 12);
+    }
+  }
+  assemble(stand, 'From the bakery, mill and lighthouse', false);
+  if (saved.includes('brook')) {
+    const { paper } = paperHull(vehicle);
+    paper.position.set(0.038, 1.423, -1.698);
+    paper.rotation.set(0, Math.PI - 0.086, 0);
+    paper.scale.setScalar(0.274);
+  }
+}
+
+function boat(vehicle) {
+  const { stock, seal } = paperHull(vehicle);
   const tide = { value: new T.Vector2() };
   return {
     uniforms: { tide },

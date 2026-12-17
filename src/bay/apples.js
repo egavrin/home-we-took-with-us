@@ -42,12 +42,15 @@ function orchardFloor(stage, m, maps, port) {
     for (let i = 0; i < 23; i++) {
       const x = 10.74 - i * 0.982;
       block(g, m.brown, [x, -0.32, s * 7.921], [0.942, 0.405, 0.136]);
-      if (i % 3 || (s > 0 && x < -2.115 && x > -4.793)) continue;
+      if (i % 3 || (s > 0 && ((x < -2.115 && x > -4.793) || (x > 0.312 && x < 2.948)))) continue;
       block(g, m.leather, [x, 0.553, s * 7.903], [0.127, 1.26, 0.115]);
     }
     for (const y of [0.363, 0.977]) {
       bar(g, m.teal, [-10.89, y, s * 7.909], [s > 0 ? -4.793 : 10.78, y, s * 7.909], 0.04);
-      if (s > 0) bar(g, m.teal, [-2.115, y, s * 7.909], [10.78, y, s * 7.909], 0.04);
+      if (s > 0) {
+        bar(g, m.teal, [-2.115, y, s * 7.909], [0.312, y, s * 7.909], 0.04);
+        bar(g, m.teal, [2.948, y, s * 7.909], [10.78, y, s * 7.909], 0.04);
+      }
     }
     surface(g, grass, 17, 28, (u, v) => {
       const x = 5.163 + u * 5.985 + 0.165 * sin(37 * v) + 0.219 * sin(7 * v);
@@ -150,7 +153,7 @@ function steam(parent, u, positions) {
   return assemble(curls, 'Steam in evening light');
 }
 
-function takeaway(camper, m, maps, u) {
+function takeaway(camper, m, maps, u, rolls) {
   const g = group(camper, [0.006, 1.154, 0.44], [0, 0.075, 0]);
   block(g, m.leather, [0, 0, 0], [0.736, 0.052, 0.429], 0.024);
   const cloth = paint(0xdd7a52, 0.89, 0, { map: maps.check });
@@ -158,11 +161,11 @@ function takeaway(camper, m, maps, u) {
   const ink = paint(0xfff6d2, 0.913, 0, { map: study('apples'), side: T.DoubleSide });
   block(g, m.cream, [0.161, 0.049, -0.009], [0.287, 0.008, 0.204], 0.004, [0, 0.016, 0]);
   mesh(g, ink, new T.PlaneGeometry(0.276, 0.189), [0.16, 0.0538, -0.012], [-H, 0, PI]);
-  pie(g, m, -0.14, 0.047, 0.021, 0.94);
+  pie(g, m, -0.14, 0.047, 0.021, 0.94, rolls);
   fruit(g, m, [0.291, 0.098, 0.119], 0.987);
   shade(g, m, 0.291, 0.045, 0.119, 0.162, 0.148);
   cup(g, m, [0.054, 0.047, 0.104], m.teal);
-  assemble(g, 'A pie for the road', false);
+  assemble(g, rolls ? 'Fresh rolls for the road' : 'A pie for the road', false);
   steam(g, u, [
     [0.054, 0.151, 0.104, 0.146],
     [-0.194, 0.126, 0.024, 0.131]
@@ -216,6 +219,9 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
     [1.436, 1.144, 1.477, 0.161],
     [-0.944, 1.123, 1.387, 0.185]
   ]);
+  const pastryLight = new T.PointLight(0xffcb8b, 0, 3.63, 1.77);
+  pastryLight.position.set(-0.37, 2.411, 1.544);
+  stage.add(pastryLight);
   const shadow = shade(stage, m, -2, 0.006, 2, 0.361, 0.283);
   const baker = person(stage, {
     name: 'Baker',
@@ -246,7 +252,7 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
   const basket = group(stage);
   crate(basket, m, 0, -0.121, 0, 9);
   assemble(basket, 'Box from the orchard', false);
-  const apple = assemble(fruit(stage, m, [0, 0, 0], 1.463), 'Last apple on the branch', false);
+  const apple = assemble(fruit(stage, m, [0, 0, 0], 1.277), 'Last apple on the branch', false);
   const service = group(stage);
   pie(service, m, 0, 0, 0, 0.931);
   assemble(service, 'Apple pie on enamel', false);
@@ -318,7 +324,10 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
     0.797,
     [126.5, 127.61, 0.011]
   );
-  const cookie = route.id === 'apples' ? takeaway(crew.subject.camper, m, maps, u) : null;
+  const cookie =
+    route.id === 'apples' || route.id === 'bread'
+      ? takeaway(crew.subject.camper, m, maps, u, route.id === 'bread')
+      : null;
   const left = V(0, 0, 0),
     right = V(0, 0, 0);
   const palm = (who, s) => stage.worldToLocal(who.hands[s].getWorldPosition(s ? right : left));
@@ -335,13 +344,14 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
     weatherFloor(u.snow.value, fall > 0.182);
     branches(u.season.value);
     leaves(time, fall * u.breeze.value);
-    if (cookie) cookie.visible = t > 139;
+    if (cookie) cookie.visible = route.id === 'bread' ? time > 138 : t > 139;
     for (const actor of [harvest, lad, baker]) actor.root.userData.offDuty = !open;
     basket.visible = apple.visible = service.visible = open;
     const ready = smooth(52, 59.86, t);
     blind.rotation.x =
       1.26 * (1 - (open ? ready : 0)) + 0.027 * u.breeze.value * sin(u.windTime.value * 0.716);
     curls.visible = open && ready > 0.67;
+    pastryLight.intensity = open ? 1.98 * ready : 0;
     shadow.visible = open && t >= 67 && t < 82;
     if (!open) return;
     const set = smooth(39.8, 43.5, t),
@@ -374,12 +384,52 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
       0.013 + 0.736 * reachUp - 0.109 * reach,
       0.227 + 0.273 * reach + 0.205 * reachUp + 0.057 * hold
     ];
+    const pace = walkBoy(lad.root, t);
+    const roll = smooth(67.04, 77.96, t);
+    const onStone = V(-1.85 + 1.421 * roll, 0.067, 2.326 + 2.393 * roll);
+    const lifted = smooth(81.67, 84.61, t);
+    const meet = smooth(95.34, 97.4, t);
+    const pass = smooth(97.52, 99.61, t);
+    const setDown = smooth(99.92, 102.24, t);
+    // One trajectory from the paving to the counter. Both hands follow it during the exchange.
+    const carried = V(0.113, 0.714 + 0.014 * sin(pace.stride * 2) * pace.walk, 0.234)
+      .applyQuaternion(lad.root.quaternion)
+      .add(lad.root.position);
+    const shared = onStone
+      .clone()
+      .lerp(carried, lifted)
+      .lerp(V(0.488, 1.239, 1.656), smooth(91.4, 95.27, t))
+      .lerp(V(0.511, 1.267, 1.582), meet)
+      .lerp(V(0.545, 1.252, 1.486), pass)
+      .lerp(V(0.766, 1.111, 1.302), setDown);
+    shared.y += 0.034 * sin(PI * setDown);
+    const together = meet - pass;
+    const resting = 1 - lifted + setDown;
+    const support = (side, weight) => ({
+      point: shared
+        .clone()
+        .add(
+          V(
+            (0.014 + 0.024 * resting) * side,
+            -0.07 + 0.015 * together + 0.042 * resting,
+            side * (0.023 + 0.036 * together + 0.03 * resting)
+          )
+        ),
+      weight,
+      cup: true
+    });
     lad.pose(time, {
-      ...walkBoy(lad.root, t),
+      ...pace,
+      leftContact: support(1, smooth(78.1, 80.33, t) - smooth(97.47, 98.87, t)),
+      rightContact: {
+        point: shared.clone().add(V(-0.066, -0.035, 0.019)),
+        weight: smooth(83.8, 86.26, t) - smooth(95.47, 97.52, t),
+        cup: true
+      },
       reach: Math.max(reach, smooth(78.28, 79.85, t) - smooth(99.06, 101.11, t), hold),
       tray: hold,
       crouch: reach,
-      lean: 0.413 * reach,
+      lean: 0.413 * reach + 0.103 * offer,
       nod: 0.787 * reach - 0.246 * offer + 0.124 * hold,
       left: grasp(-1),
       right: grasp(1),
@@ -389,9 +439,10 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
       tray = smooth(103.58, 105.55, t) - smooth(113.452, 115.61, t),
       serve = smooth(105.64, 110.29, t) - smooth(112.39, 114.17, t);
     baker.pose(time, {
-      nod: 0.322,
+      rightContact: support(-1, smooth(93.7, 97.1, t) - smooth(102.26, 103.71, t)),
+      nod: 0.322 + 0.117 * sin(PI * pass),
       tray,
-      turn: -0.359 + 0.216 * sin(t * 0.561),
+      turn: -0.359 + 0.216 * sin(t * 0.561) + 0.602 * accept,
       lean: 0.26 * (accept + serve),
       right: [
         0.207 - 0.283 * accept - 0.094 * tray,
@@ -409,8 +460,6 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
     const drop = fallTime ** 2 - 0.065 * Math.sin(Math.PI * smooth(16.263, 16.56, t));
     const inBox = basket.localToWorld(V(-0.188, 0.148, 0.083));
     apple.position.set(-5.788, 2.207, 2.84).lerp(stage.worldToLocal(inBox), drop);
-    const roll = smooth(67.04, 77.96, t);
-    const onStone = V(-1.85 + 1.421 * roll, 0.077, 2.326 + 2.393 * roll);
     if (t > 67) {
       const edge = smooth(66.946, 67.551, t);
       apple.position.lerp(V(-1.85, 0.827, 2.229), edge);
@@ -420,11 +469,7 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
     }
     apple.rotation.z = -0.194 - 36.786 * roll;
     const hand = palm(lad, 0).clone();
-    apple.position.lerp(hand, smooth(80.11, 81.29, t));
-    const passed = smooth(96.16, 98.61, t);
-    apple.position.lerp(palm(baker, 1), passed);
-    apple.position.y += 0.076 * sin(PI * passed);
-    apple.position.lerp(V(0.768, 1.132, 1.303), smooth(99.79, 102.243, t));
+    if (t >= 80.33) apple.position.copy(shared);
     shadow.position.set(apple.position.x, 0.006, apple.position.z);
     shadow.scale.setScalar(1 - smooth(0.118, 0.48, apple.position.y));
     // The baker lifts the plate, holds it level until both pairs of hands meet,
@@ -512,5 +557,5 @@ export function appleTrain({ scene, map, port, route, maps, u, events, crew }) {
         );
     }
   }
-  return { stage, update, frame, lad, harvest, blind, coach, baker, m };
+  return { stage, update, frame, lad, harvest, blind, coach, baker, curls, m, pastryLight };
 }

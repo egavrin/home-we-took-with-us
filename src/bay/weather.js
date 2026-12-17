@@ -102,7 +102,7 @@ export function weather(scene, u, compact, seed, route, map) {
   const { id, endless } = route;
   const snowy = endless || id === 'depot' || route.subject === 'train';
   const flakes = snowy && flurries(scene, u, compact, id === 'aurora');
-  const drops = (endless || id === 'rain' || id === 'paint') && drizzle(u, compact);
+  const drops = (endless || id === 'rain' || id === 'paint' || id === 'brook') && drizzle(u, compact);
   if (drops) scene.add(drops);
   const offset = (seed / 4294967296) * Math.PI * 2;
   const season = u.season.value;
@@ -120,7 +120,7 @@ export function weather(scene, u, compact, seed, route, map) {
       u.haze.value = 0.59 - 0.461 * smooth(11, 54, t);
       return;
     }
-    if (id === 'rain' || id === 'paint') {
+    if (id === 'rain' || id === 'paint' || id === 'brook') {
       u.rain.value = 0.94 * (1 - smooth(18, 53, t));
       u.overcast.value =
         id === 'rain'
@@ -176,7 +176,13 @@ export function weather(scene, u, compact, seed, route, map) {
     u.haze.value +=
       season.y * (0.14 + 0.321 * (1 - smooth(0, 76, hour) + smooth(422, 480, hour))) + 0.12 * season.w;
     u.wet.value = (1 - chill) * shower * smooth(25, 52, x) * (1 - smooth(length, length + 63, x));
-    const showers = season.w * (smooth(257, 297, hour) - smooth(312, 325, hour));
+    const millRain = season.x * (smooth(125, 149, hour) - smooth(158, 183, hour));
+    const showers = season.w * (smooth(257, 297, hour) - smooth(312, 325, hour)) + 0.66 * millRain;
+    u.wet.value = Math.max(
+      u.wet.value,
+      millRain,
+      season.x * (smooth(149, 173, hour) - smooth(196, 240, hour))
+    );
     u.rain.value = Math.max(u.rain.value, 0.745 * showers);
     u.overcast.value = Math.max(u.overcast.value, 0.842 * showers);
     u.wet.value = Math.max(

@@ -4,7 +4,6 @@ import {
   group,
   block,
   ring,
-  tube,
   disk,
   bar,
   oval,
@@ -16,6 +15,7 @@ import {
 } from '../camper/workshop.js';
 import { cushion } from '../vehicles/berth.js';
 import { smooth, randomStream } from '../routes.js';
+import { lightHouse } from './harbor.js';
 import { palace } from './towers.js';
 import { jellyLamp } from './tide.js';
 
@@ -28,6 +28,33 @@ const dome = () =>
     envMapIntensity: 1.381
   });
 const rise = (t) => smooth(155.1, 165.48, t);
+
+function nightlight(parent, m) {
+  const base = group(parent, [-0.294, 1.103, 0.535], [0, Math.PI + 0.21, 0]);
+  const beam = lamp(0xffe6a3, 0xffbd52);
+  const chalk = paint(0xffefcf, 0.65);
+  const red = paint(0xad3827, 0.56);
+  const dark = paint(0x224357, 0.49, 0.2);
+  disk(base, m.walnut, [0, 0.017, 0], 0.103, 0.034, null, 0.115, 32);
+  ring(base, m.brass, [0, 0.032, 0], 0.101, 0.004, [H, 0, 0], 32);
+  const tower = group(base, [0, 0.039, 0]);
+  tower.scale.setScalar(0.0162);
+  lightHouse(tower, {
+    stone: m.brass,
+    trimStone: chalk,
+    chalk,
+    oxide: red,
+    charcoal: dark,
+    iron: dark,
+    oak: m.walnut,
+    brass: m.brass,
+    lamp: beam
+  });
+  assemble(base, 'The lighthouse in miniature', false);
+  return (t) => {
+    beam.emissiveIntensity = 0.12 + 2.67 * rise(t);
+  };
+}
 
 function city(parent, m) {
   const lantern = group(parent, [-0.294, 1.103, 0.535], [0, Math.PI + 0.21, 0]);
@@ -291,15 +318,18 @@ export function camperGift(vehicle, cabin, m, id) {
   const cloud = id === 'balloon';
   vehicle.userData.mobile = cloud;
   if (!cloud) cushion(cabin.parts[1], m, false);
-  const render = cloud ? mobile(vehicle, m) : city(vehicle, m);
-  const light = { value: new T.Vector4(-0.294, cloud ? 1.713 : 1.261, cloud ? 0.881 : 0.535, 0) };
+  const beacon = id === 'beacon';
+  const render = cloud ? mobile(vehicle, m) : beacon ? nightlight(vehicle, m) : city(vehicle, m);
+  const light = {
+    value: new T.Vector4(-0.294, cloud ? 1.713 : beacon ? 1.417 : 1.261, cloud ? 0.881 : 0.535, 0)
+  };
   return {
     uniforms: { smallLight: light },
     fragment: `
     uniform vec4 smallLight;
     vec3 keepsakeLight(vec3 local){
       vec3 delta=local-smallLight.xyz;
-      vec3 c=smallLight.y>1.5?vec3(1.,.616,.183):vec3(.129,1.,.553);
+      vec3 c=smallLight.y>1.4?vec3(1.,.616,.183):vec3(.129,1.,.553);
       return c*smallLight.w*.096/(.038+dot(delta,delta));
     }`,
     update(t) {

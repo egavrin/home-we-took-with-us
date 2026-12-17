@@ -366,7 +366,14 @@ export function buildBody(vehicle, m, u, surfaceHeight) {
   const body = group(vehicle);
   block(body, m.under, [0, 0.583, 0], [1.51, 0.21, 4.344], 0.034);
   block(body, m.walnut, [0, 0.711, 0], [1.802, 0.079, 4.383], 0.023);
-  for (const z of AXLES) bar(body, m.under, [-0.965, WHEEL, z], [0.965, WHEEL, z], 0.089);
+  const axles = AXLES.map((z) => {
+    const beam = disk(vehicle, m.under, [0, WHEEL, z], 0.089, 1.93);
+    beam.name = 'Live axle';
+    beam.castShadow = true;
+    return beam;
+  });
+  const up = new T.Vector3(0, 1, 0);
+  vehicle.userData.level = new T.Quaternion();
   for (const s of SIDES) sidePanel(body, m, s);
   nose(body, m);
   rear(body, m);
@@ -388,10 +395,13 @@ export function buildBody(vehicle, m, u, surfaceHeight) {
     }
   prototype.position.set(0.018, 1.046, 2.437);
   vehicle.add(prototype);
-  return (meters, steer = 0, t) => {
+  return (meters, steer, t, speed, acceleration) => {
     wipe(t);
+    // Keep the seat camera on the road tangent while the sprung body loads up on turns.
+    vehicle.userData.level.copy(vehicle.quaternion);
+    vehicle.rotation.x += T.MathUtils.clamp(0.0048 * acceleration, -0.009, 0.009);
+    vehicle.rotation.z = T.MathUtils.clamp(0.0021 * steer * speed * speed, -0.017, 0.017);
     for (const { tire, axis, sign, damper, front } of rolling) {
-      // Only unsprung parts follow the small bumps. The cabin stays on the smooth road centreline.
       contact
         .set(axis.position.x, 0, axis.position.z)
         .applyQuaternion(vehicle.quaternion)
@@ -400,7 +410,15 @@ export function buildBody(vehicle, m, u, surfaceHeight) {
       axis.position.y = WHEEL + travel;
       damper.scale.y = 1 - travel / 0.23;
       tire.rotation.z = (-sign * meters) / WHEEL;
-      if (front) axis.rotation.y = sign * H - steer;
+      if (front)
+        axis.rotation.y =
+          sign * H - Math.atan2(Math.sin(steer), Math.cos(steer) - sign * 0.325 * Math.sin(steer));
+    }
+    for (const [i, beam] of axles.entries()) {
+      const left = rolling[i].axis.position,
+        right = rolling[i + 2].axis.position;
+      beam.position.copy(left).lerp(right, 0.5);
+      beam.quaternion.setFromUnitVectors(up, contact.subVectors(right, left).normalize());
     }
   };
 }

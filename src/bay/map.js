@@ -185,6 +185,9 @@ export function breathing(t) {
   return smooth(0.803, 0.993, Math.cos((t - 159.7) * 0.0371));
 }
 export const DAY = tau / 0.01291;
+export const MORNING = 48;
+const rollsIn = 74,
+  rollsOut = 132;
 // The village follows the sun. Its high point drifts a little against the timetable.
 export function hourAngle(t) {
   return 0.41 + t * (tau / DAY) + 0.24 * sin(t * 0.00419) - 0.16 * sin(t * 0.00791);
@@ -212,7 +215,7 @@ export function pierFlyby(map, start) {
 }
 
 // Integral of smoothstep. Joining two legs leaves both speed and acceleration at zero.
-function leg(elapsed, duration, rise, fall) {
+export function leg(elapsed, duration, rise, fall) {
   const length = duration - 0.5 * (rise + fall);
   if (elapsed < rise) return (rise * ramp(elapsed / rise)) / length;
   if (elapsed > duration - fall) return 1 - (fall * ramp((duration - elapsed) / fall)) / length;
@@ -366,9 +369,9 @@ function mailRun(paths, day, sightings) {
       const toStation = travel - rest;
       if (elapsed < 399.1) {
         const season = day(n * DAY + 1) % 4;
-        if (season === 1 || season === 2) {
-          const arrival = season === 1 ? 184 : 182,
-            departure = season === 1 ? 254 : 373;
+        if (season === 1 || season === 2 || season === 3) {
+          const arrival = season === 3 ? MORNING + rollsIn : season === 1 ? 184 : 182,
+            departure = season === 3 ? MORNING + rollsOut : season === 1 ? 254 : 373;
           if (elapsed < arrival) return start + platform * leg(elapsed - 35, arrival - 35, 9, 10);
           return (
             start + platform + (toStation - platform) * leg(elapsed - departure, 399.1 - departure, 9, 8)
@@ -650,12 +653,17 @@ export function bay(route = 'world', seed = 0, visit = 0) {
     glade -
     164 * (1 - leg(t - 1, 45, 9, 13)) +
     (road.station(stops.sunset) - glade) * leg(t - 62, 71, 10, 14);
+  drives.beacon = (t) => road.station(stops.sunset) - 301 * (1 - leg(t - 1, 132, 11, 24));
+  drives.brook = (t) => road.station(stops.sunset) - 194 * (1 - leg(t - 1, 39, 8, 11));
   drives.cinema = (t) => road.station(stops.sunset) - 103.6 * (1 - leg(t - 1, 26, 6, 9));
   drives.rain = (t) => riverside - approach * (1 - leg(t - 2, 52, 10, 14));
   // These excursions run between mail deliveries. The train, launch and plane
   // have already handed the parcel to the family on the hill.
   const afterPost = [
     'apples',
+    'bread',
+    'brook',
+    'beacon',
     'depot',
     'cinema',
     'paint',
@@ -701,17 +709,21 @@ export function bay(route = 'world', seed = 0, visit = 0) {
       if (drives[story]) return drives[story](t);
       if (story === 'balloon') return drives.sunset(t);
       if (story === 'wings') return road.station(stops.sunset);
-      if (story === 'apples' || story === 'depot') return road.station(stops.lake);
+      if (story === 'apples' || story === 'bread' || story === 'depot') return road.station(stops.lake);
       return camper(t);
     }
+    if (id === 'boat' && story === 'brook') return paths.boat.landing - 233 * (1 - leg(t - 2, 83, 9.5, 14));
     if (id === 'boat' && story === 'cinema')
       return paths.boat.landing - 145.381 * (1 - leg(t - 1, 57.8, 8, 11));
     if (story === 'wings') {
       if (id === 'dive') return paths.dive.station(2 / 6) + 0.493 * (t - 65);
       if (id === 'boat') return paths.boat.station(19 / 25) + 1.373 * (t - 78);
     }
+    if (id === 'train' && story === 'beacon') return WESTERN_BEND + (t - 126) * 4;
     if (id === 'train' && story === 'rain') return (t - 95) * 2.21;
     if (id === 'train' && story === 'depot') return station - 121 * (1 - leg(t - 1, 31, 5, 12));
+    if (id === 'train' && story === 'bread')
+      return station - 329 * (1 - leg(t - 3, rollsIn - 3, 10, 12)) + 138 * leg(t - rollsOut, 33, 7, 9);
     if (id === 'train' && story === 'apples')
       return station - 323 * (1 - leg(t - 2, 49, 9, 12)) + 162 * leg(t - 121, 30, 7, 9);
     const target = journeys[story];
@@ -757,7 +769,7 @@ export function bay(route = 'world', seed = 0, visit = 0) {
     const s = meters(id, t, story),
       path = paths[id],
       point = path.at(s);
-    if (id === 'camper' && (story === 'apples' || story === 'depot')) {
+    if (id === 'camper' && (story === 'apples' || story === 'bread' || story === 'depot')) {
       const yaw = yard.angle - 1.446;
       return { point: yard.car.clone(), forward: new Vector3(-sin(yaw), 0, -cos(yaw)), meters: s, bend: 0 };
     }
@@ -792,6 +804,20 @@ export function bay(route = 'world', seed = 0, visit = 0) {
   return {
     paths,
     day,
+    // These are completion times in the bay, independent of the selected camera.
+    keepsakeAt(t) {
+      const hour = t % DAY;
+      switch (day(t) % 4) {
+        case 0:
+          return hour >= 264 ? 'brook' : null;
+        case 2:
+          return hour >= 157 ? 'beacon' : null;
+        case 3:
+          return hour >= MORNING + 123 ? 'bread' : null;
+        default:
+          return null;
+      }
+    },
     yard,
     airStop,
     workshop,

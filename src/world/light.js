@@ -17,6 +17,20 @@ float treeShade(vec3 uv, float blur){
 }
 `;
 
+// The lantern shaft, window reflections and passing pool of light all use one bearing.
+export const harbourLight = /* glsl */ `
+uniform vec4 harbourRay;
+float passingLight(vec3 world){
+  if(harbourRay.z<=.001) return 0.;
+  vec3 d=world-vec3(-99.,29.44,26.);
+  float along=dot(d.xz,harbourRay.xy);
+  float across=dot(d.xz,vec2(harbourRay.y,-harbourRay.x));
+  float width=1.16+.066*max(0.,along);
+  float circle=length(vec2(across, .65*(d.y+.099*along)))/width;
+  return harbourRay.z*(1.-smoothstep(.07,1.08,circle))*smoothstep(2.,11.,along)*(1.-smoothstep(202.,246.,along));
+}
+`;
+
 export const bayAir = /* glsl */ `
 uniform float seconds,night,overcast,haze;
 vec3 airlight(vec3 c,vec3 p){

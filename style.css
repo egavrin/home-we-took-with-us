@@ -45,7 +45,8 @@ button {
 button:focus {
   outline: none;
 }
-button:focus-visible {
+button:focus-visible,
+#soundscape:focus-within {
   outline: max(3px, 0.21vw) solid #ffd283;
   outline-offset: max(3px, 0.29vw);
 }
@@ -215,7 +216,7 @@ h1 svg {
   pointer-events: none;
   transition: opacity 0.65s;
 }
-#controls button {
+#controls :is(button, label) {
   width: var(--size);
   height: var(--size);
   display: flex;
@@ -230,10 +231,25 @@ h1 svg {
     background 0.3s,
     color 0.3s;
 }
-#controls button[aria-pressed="true"] {
+#controls button[aria-pressed="true"],
+#soundscape:has(option:not(:first-child):checked) {
   background: #f6dbac;
   border-color: #fae3c3;
   color: #233442;
+}
+#soundscape {
+  position: relative;
+  flex-shrink: 0;
+}
+#mix {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
 }
 #controls #leave {
   margin-right: auto;
@@ -357,13 +373,14 @@ body:not([data-phase="home"]) #controls {
   right: max(3.32vw, env(safe-area-inset-right));
   gap: clamp(6px, 0.72vw, 20px);
 }
-body:not([data-phase="home"]) #controls button {
+body:not([data-phase="home"]) #controls :is(button, label) {
   background: #18171180;
   border-color: #fff0d85e;
   width: clamp(38px, 3.04vw, 68px);
   height: clamp(38px, 3.04vw, 68px);
 }
-body:not([data-phase="home"]) #controls button[aria-pressed="true"] {
+body:not([data-phase="home"]) #controls button[aria-pressed="true"],
+body:not([data-phase="home"]) #soundscape:has(option:not(:first-child):checked) {
   background: #f3d9abc9;
 }
 #camera {
@@ -395,7 +412,7 @@ body.listening #ready {
 body.listening #controls {
   transition: none;
 }
-[data-phase="ended"] #controls button:not(#leave) {
+[data-phase="ended"] #controls :is(button:not(#leave), label) {
   display: none;
 }
 [data-phase="ended"] #controls {
@@ -433,6 +450,7 @@ body.listening.quiet #controls:not(:focus-within):not(:hover) {
   .routes button:hover::before {
     transform: scale(1.026);
   }
+  #controls #soundscape:hover,
   #controls button:hover,
   body:not([data-phase="home"]) #controls button:hover {
     background: #f7d8a32b;
@@ -529,7 +547,7 @@ body.listening.quiet #controls:not(:focus-within):not(:hover) {
   [data-route="lake"]::before {
     background-image: url("assets/selector/lake.webp");
   }
-  #controls button:not(#leave) {
+  #controls :is(button:not(#leave), label) {
     min-width: 36px;
     min-height: 36px;
   }
@@ -546,7 +564,7 @@ body.listening.quiet #controls:not(:focus-within):not(:hover) {
     width: 9.36dvh;
   }
   .brand span {
-    max-width: 17em;
+    max-width: 9.7em;
   }
   .routes {
     height: 73%;
@@ -581,6 +599,19 @@ body.listening.quiet #controls:not(:focus-within):not(:hover) {
   h1 {
     top: 17.2%;
     font-size: 3.78vw;
+  }
+}
+@media (max-width: 375px) {
+  .brand img { display: none; }
+  body:not([data-phase="home"]) #controls {
+    gap: clamp(2px, calc((100vw - 314px) / 7), 6px);
+    left: max(2.5vw, env(safe-area-inset-left));
+    right: max(2.5vw, env(safe-area-inset-right));
+  }
+  body:not([data-phase="home"]) #controls :is(button, label) {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -626,6 +657,12 @@ h1 {top: 14.4%; font-size:min(3.96vw, 6.96dvh)}
 .routes [data-route=world] i svg {width:75%;height:75%;stroke-width:1.84}
 [data-route="rain"]::before {background-image:url("assets/selector/rain.webp")}
 [data-route="wings"]::before {background-image:url("assets/selector/wings.webp")}
+#chapters {grid-template-rows:minmax(0,1fr);}
+#chapters button {font-size:2.1vw;line-height:1.13;text-wrap:balance;white-space:normal;}
+#chapters button::after {background:linear-gradient(0deg,#07141cea,transparent 37%);}
+[data-route="bread"]::before {background-image:url("assets/selector/bread.webp")}
+[data-route="brook"]::before {background-image:url("assets/selector/brook.webp")}
+[data-route="beacon"]::before {background-image:url("assets/selector/beacon.webp")}
 [data-route="apples"]::before {background-image:url("assets/selector/apples.webp")}
 [data-route="depot"]::before {background-image:url("assets/selector/depot.webp")}
 [data-route="cinema"]::before {background-image:url("assets/selector/cinema.webp")}
@@ -655,8 +692,10 @@ body.listening #seats {display:none;}
   #pages button[aria-pressed=false]:hover, #seats button[aria-pressed=false]:hover {background:#ffffff1a;}
 }
 @media (max-aspect-ratio:1/1) {
-  #pages {top:19.2%;font-size:min(3.35vw,20px)}
-  #pages button {padding:.75em .83em;}
+  #pages {top:19.2%;font-size:min(3.16vw,20px)}
+  #pages button {padding:.8em .65em;}
+  #chapters {grid-template-columns:1fr;grid-template-rows:repeat(3,minmax(0,1fr));}
+  #chapters button {font-size:min(5.35vw,3.35dvh);line-height:1.2;}
   h1 {top:12%; font-size:min(6.6vw,4.7dvh)}
   .routes {top:24.7%;height:71.1%;}
   .routes [data-route=emerald] {font-size:min(3.65vw,2.7dvh)}
@@ -669,7 +708,7 @@ body.listening #seats {display:none;}
 @media (max-height:610px) and (orientation:landscape) {
   #pages {top:26.3%;font-size:clamp(11px,2.84dvh,15px);}
   #pages button {padding:.47em 1.1em;}
-  h1 {top:15.2%;font-size:6.7dvh}
+  h1 {top:16.5%;font-size:6.7dvh}
   .routes {top:33%;height:62%;}
 }
 @media (max-width:860px) {
@@ -677,6 +716,19 @@ body.listening #seats {display:none;}
   #seats {gap:0;bottom:max(3dvh,env(safe-area-inset-bottom));}
   #seats svg {width:min(6.35vw,25px);height:min(6.35vw,25px)}
   #seats span {display:none}
+}
+@media (max-width: 375px) {
+  .brand img { display: none; }
+  body:not([data-phase="home"]) #controls {
+    gap: clamp(2px, calc((100vw - 314px) / 7), 6px);
+    left: max(2.5vw, env(safe-area-inset-left));
+    right: max(2.5vw, env(safe-area-inset-right));
+  }
+  body:not([data-phase="home"]) #controls :is(button, label) {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {#seats {transition:none}}
 

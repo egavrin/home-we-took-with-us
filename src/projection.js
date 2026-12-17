@@ -62,7 +62,7 @@ export function projection(renderer, camera, quad, view) {
   layer.layers.enable(3);
   return {
     show([a, b, weight], t, look, drawing = 0) {
-      view(a, t, look);
+      view(a, t, look, b && weight > 0.62);
       if ((!b || !weight) && !drawing) return;
       const { width, height } = renderer.domElement;
       const frame = previous.value;
@@ -72,7 +72,7 @@ export function projection(renderer, camera, quad, view) {
       }
       if (b && weight) {
         renderer.copyFramebufferToTexture(previous.value);
-        view(b, t, look);
+        view(b, t, look, weight < 0.38);
         pencil.value = 0;
         mixRatio.value = 1 - weight;
         renderer.render(layer, camera);

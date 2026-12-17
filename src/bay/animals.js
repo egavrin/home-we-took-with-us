@@ -29,6 +29,7 @@ export function animal(parent, type) {
       wag = 0,
       hop = 0,
       lap = 0,
+      pawHeight = null,
       tilt = 0,
       rest = 0,
       sit = 0
@@ -54,6 +55,21 @@ export function animal(parent, type) {
       if (dog) {
         play('lie', t / 3.57, rest > 0 ? Math.min(1, rest / 0.711) : 0);
         play('bow', t / 0.684, drinking);
+        if (pawHeight) {
+          const base = root.getWorldPosition(V());
+          for (const leg of ['Front_Paw_R', 'Front_Paw_L', 'Hind_Paw_R', 'Hind_Paw_L']) {
+            const paw = j[leg];
+            const at = paw.getWorldPosition(V());
+            const lift = at.y - base.y - 0.038;
+            const stance = 1 - smooth(0.012, 0.067, lift);
+            // Move the pastern in its parent's frame. Preserve the lift of the stride clip.
+            at.y += (pawHeight(at) - base.y - 0.65 * lift) * stance;
+            const pastern = paw.parent;
+            pastern.position.copy(
+              pastern.parent.worldToLocal(at).sub(paw.position.clone().applyQuaternion(pastern.quaternion))
+            );
+          }
+        }
       }
       const look = (1 - drinking) * (1 - rest);
       j.Neck1.rotateX((nod * 0.32 - 0.057 + (cat ? 0 : crouch * 0.42)) * look);

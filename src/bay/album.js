@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three.module.min.js';
 import { smooth, randomStream } from '../routes.js';
-import { block, bar, group, oval, mesh, disk, paint, assemble, HALF_PI, TAU } from '../camper/workshop.js';
+import { actor } from './cast.js';
+import { block, bar, group, mesh, surface, paint, assemble, HALF_PI, TAU } from '../camper/workshop.js';
 const { sin, cos } = Math;
 import { rigPoint } from './fleet.js';
 
@@ -195,32 +196,70 @@ export function study(subject) {
   return tex;
 }
 
-function sleeve(parent, child, maps) {
-  const g = group(parent),
-    scale = child ? 0.74 : 1;
-  const skin = paint(child ? 0xf9bc91 : 0xe6a075, 0.656);
-  const knit = paint(child ? 0xc9453d : 0x295771, 0.948, 0, { normalMap: maps.fleece });
-  const cuff = paint(0xffcc88, 0.883, 0, { normalMap: maps.fleece });
-  oval(g, skin, [0, 0, 0.026], [0.041, 0.016, 0.053]);
-  for (let i = -1.5; i < 2; i++) {
-    const z = -0.007 + Math.abs(i) * 0.0057;
-    oval(g, skin, [i * 0.016, 0.001, z], [0.0096, 0.0099, 0.035 - i * 0.003], [0.15, -i * 0.054, 0], 13);
+// A small contact patch follows the fingers. The sun's 28 m map cannot resolve a fingertip.
+function imprint(hand) {
+  const size = 48,
+    pixels = new Uint8Array(size * size * 4);
+  const position = hand.geometry.attributes.position;
+  for (let i = 0; i < position.count; i++) {
+    const h = position.getY(i);
+    if (h > 0.024) continue;
+    const u = (position.getX(i) / 0.188 + 0.5) * size,
+      v = (0.5 - (position.getZ(i) - 0.012) / 0.226) * size;
+    const radius = 1.81 + h * 174;
+    for (let x = Math.max(0, Math.floor(u - radius)); x < Math.min(size, u + radius); x++) {
+      for (let y = Math.max(0, Math.floor(v - radius)); y < Math.min(size, v + radius); y++) {
+        const a = 3 + 4 * (y * size + x);
+        pixels[a] = Math.max(
+          pixels[a],
+          (1 - Math.hypot(u - x - 0.5, v - y - 0.5) / radius) * (205 - h * 6470)
+        );
+      }
+    }
   }
-  oval(g, skin, [0.036, -0.007, 0.014], [0.014, 0.012, 0.029], [0.136, -0.332, 0.02], 13);
-  bar(g, knit, [0, 0.004, 0.058], [0, 0.11, 0.467], 0.047, 0.083, 23);
-  for (let i = 0; i < 4; i++)
-    disk(
-      g,
-      i === 2 ? cuff : knit,
-      [0, 0.004 + 0.0019 * i, 0.063 + i * 0.009],
-      0.052,
-      0.011,
-      [1.34, 0, 0],
-      0.052,
-      25
-    );
+  const stamp = new T.DataTexture(pixels, size, size);
+  stamp.magFilter = stamp.minFilter = T.LinearFilter;
+  stamp.needsUpdate = true;
+  return stamp;
+}
+
+function sleeve(parent, child, maps) {
+  const hand = actor(parent, 'turnPage', child ? 'Small red cuff' : 'Blue cuff');
+  const g = hand.root,
+    cloth = group(g);
+  const scale = child ? 0.729 : 1;
   g.scale.setScalar(scale);
-  return assemble(g, child ? 'Small red cuff' : 'Blue cuff', false);
+  if (!child) g.scale.x = -scale;
+  const wool = { map: maps.knit, bumpMap: maps.knit, bumpScale: 0.00162, side: T.DoubleSide };
+  const knit = paint(child ? 0xb33e36 : 0x295771, 0.913, 0, wool),
+    cuff = paint(0xffda9b, 0.943, 0, wool);
+  const band = (m, from, to, turns, start, end) => {
+    surface(cloth, m, 72, turns, (u, v) => {
+      const a = TAU * u,
+        t = from + (to - from) * v;
+      const rib = 0.00128 * cos(24 * a + 3.1 * t);
+      const wrinkle =
+        0.0037 * sin(t * 91 + 2 * sin(3 * a + 5 * t)) + 0.00197 * cos(t * 202 + 2.6 * cos(a * 3));
+      const r = start + (end - start) * v + rib + (wrinkle - rib) * smooth(0.131, 0.153, t);
+      return [
+        r * cos(a),
+        0.034 + 0.382 * (t - 0.073) + r * 0.853 * sin(a),
+        t - 0.0077 * sin(a),
+        u * 2,
+        t * 9
+      ];
+    });
+  };
+  band(knit, 0.062, 0.064, 2, 0.014, 0.031);
+  band(knit, 0.064, 0.082, 3, 0.031, 0.039);
+  band(knit, 0.082, 0.093, 2, 0.039, 0.0373);
+  band(cuff, 0.093, 0.099, 2, 0.0373, 0.0374);
+  band(knit, 0.099, 0.131, 3, 0.0374, 0.038);
+  band(knit, 0.131, 0.432, 51, 0.038, 0.071);
+  assemble(cloth, 'Knitted sleeve', false);
+  const shade = new T.MeshBasicMaterial({ map: imprint(hand.mesh), transparent: true, depthWrite: false });
+  const print = mesh(g, shade, new T.PlaneGeometry(0.188, 0.226), [0, 0.00027, 0.012], [-HALF_PI, 0, 0]);
+  return { g, print, scale, joints: hand.joints };
 }
 
 export function drawingTable(camper, maps, subject) {
@@ -228,7 +267,7 @@ export function drawingTable(camper, maps, subject) {
   const paper = paint(0xffe6bc, 0.924),
     board = paint(0x714124, 0.78, 0, { map: maps.oak });
   const tray = group(desk);
-  block(tray, board, [0, 0, 0.012], [0.564, 0.026, 0.388], 0.013);
+  block(tray, board, [0, 0, 0.012], [0.59, 0.026, 0.478], 0.013);
   const gold = paint(0xc1934b, 0.347, 0.51);
   const tin = paint(0x2d7278, 0.417, 0.218);
   block(tray, tin, [0.229, 0.028, 0.02], [0.092, 0.036, 0.348], 0.012);
@@ -251,7 +290,7 @@ export function drawingTable(camper, maps, subject) {
       1
     );
   assemble(tray, 'Travel pencil box and sketch board', false);
-  const sheet = group(desk, [-0.032, 0.023, 0.013]);
+  const sheet = group(desk, [-0.032, 0.02162, 0.013]);
   block(sheet, paper, [0, 0, 0], [0.386, 0.002, 0.259], 0.0006);
   const card = paint(0xfff8ea, 0.953, 0, { map: study(subject), side: T.DoubleSide });
   const picture = mesh(
@@ -262,40 +301,57 @@ export function drawingTable(camper, maps, subject) {
     [-HALF_PI, 0, Math.PI]
   );
   picture.receiveShadow = true;
-  const mother = sleeve(desk, false, maps),
-    child = sleeve(desk, true, maps);
+  const flip = subject === 'rain';
+  const mother = flip && sleeve(desk, false, maps);
+  const child = flip && sleeve(desk, true, maps);
   const local = (x, y, z) => rigPoint(camper, x, y, z);
   return {
     desk,
     update(t) {
       desk.visible = t >= 140;
-      const flip = subject === 'rain';
-      const first = flip ? smooth(150.23, 153.4, t) : 0;
-      const last = flip ? smooth(155.99, 159.28, t) : 0;
-      const angle = Math.PI * (flip ? 1 - first + last : 0) + 0.034 * sin(t * 0.4);
+      if (!flip || !desk.visible) return;
+      const first = smooth(150.23, 153.4, t),
+        last = smooth(155.99, 159.28, t);
+      const angle = Math.PI * (1 - first + last);
       sheet.rotation.y = angle;
-      sheet.position.y = 0.024 + 0.034 * (sin(Math.PI * first) + sin(Math.PI * last));
-      sheet.position.x = -0.032 - 0.042 * (sin(Math.PI * first) + sin(Math.PI * last));
+      // Slide the corner around the pencil box without raising the paper.
+      sheet.position.x = -0.032 - 0.036 * (sin(Math.PI * first) + sin(Math.PI * last));
       function touch(arm, s, a, b) {
-        const hold = smooth(a - 1.11, a, t) - smooth(b, b + 1.347, t);
-        arm.visible = hold > 0.001;
-        if (!arm.visible) return;
-        const x = s * (0.157 * cos(angle) + 0.035 * sin(angle)),
-          z = s * (0.035 * cos(angle) - 0.157 * sin(angle));
-        arm.position.set(
-          sheet.position.x + x + 0.57 * s * (1 - hold),
-          sheet.position.y + 0.017 + 0.14 * (1 - hold),
-          sheet.position.z + z
+        const hold = smooth(a - 1.383, a, t) - smooth(b, b + 1.414, t);
+        const { g, scale, joints, print } = arm;
+        g.visible = hold > 0.001;
+        if (!g.visible) return;
+        const x = s * 0.112,
+          z = -0.016;
+        const yaw = (s > 0 ? Math.PI : 0) + 0.352 * cos(angle);
+        const lift = 0.119 * (1 - hold);
+        // Keep the centre of the pressed pads on one spot through the turn.
+        const reach = s > 0 ? 0.043 : 0.0483,
+          across = 0.0235 * s;
+        g.rotation.y = yaw;
+        g.position.set(
+          sheet.position.x +
+            x * cos(angle) +
+            z * sin(angle) -
+            across * scale * cos(yaw) +
+            reach * scale * sin(yaw),
+          sheet.position.y + 0.00122 + lift,
+          sheet.position.z +
+            z * cos(angle) -
+            x * sin(angle) +
+            across * scale * sin(yaw) +
+            reach * scale * cos(yaw) -
+            0.383 * s * (1 - hold)
         );
-        arm.rotation.y = s * 1.498 + 0.181 * sin(t * 1.1);
+        for (let i = 0; i < 5; i++) {
+          joints['Digit' + i].rotation.x = (0.204 + 0.046 * sin(i + 1.34 * t)) * (1 - hold);
+          joints['Digit' + i + 'Tip'].rotation.x = -(0.432 + 0.042 * i) * (1 - hold);
+        }
+        print.position.y = 0.00027 - lift / scale;
+        print.material.opacity = 0.67 * hold ** 16;
       }
-      if (flip) {
-        touch(mother, -1, 150.23, 153.4);
-        touch(child, 1, 155.99, 159.28);
-      } else {
-        mother.visible = false;
-        child.visible = false;
-      }
+      touch(mother, -1, 150.23, 153.4);
+      touch(child, 1, 155.99, 159.28);
     },
     frame(t, view) {
       const k = smooth(146.1, 161, t);

@@ -2,6 +2,7 @@ import * as T from '../../vendor/three.module.min.js';
 import { lastLight } from '../camper/last-light.js';
 import { camperGift, souvenir } from './gift.js';
 import { buildBody } from '../camper/coachwork.js';
+import { shelf } from '../camper/keepsakes.js';
 import { buildCabin } from '../camper/cabin.js';
 import { finishes } from '../camper/materials.js';
 import { shadeCamper } from '../camper/shading.js';
@@ -103,6 +104,7 @@ export function fleet(scene, map, route, maps, u, sea) {
     windows = {};
   const trainRoute = {
     ...routes.train,
+    serving: route.id === 'bread' || route.endless,
     track: map.paths.train,
     yard: map.yard,
     station: (t) => map.meters('train', t, route.id)
@@ -126,12 +128,15 @@ export function fleet(scene, map, route, maps, u, sea) {
           obj,
           m,
           u,
-          route.id === 'apples' || route.id === 'depot' ? () => map.yard.car.y : map.roadSurface
+          route.id === 'apples' || route.id === 'bread' || route.id === 'depot'
+            ? () => map.yard.car.y
+            : map.roadSurface
         );
         const cabin = buildCabin(obj, m, views, { id: name, gallery: route.gallery });
+        shelf(obj, m, route.keepsakes);
         interior.push(...cabin.parts);
         if (cabinId === name) {
-          const gift = ['balloon', 'emerald', 'world'].includes(route.id)
+          const gift = ['balloon', 'emerald', 'beacon', 'world'].includes(route.id)
             ? camperGift(obj, cabin, m, route.id)
             : null;
           settle = lastLight(obj, cabin, maps, m.light, { ...route, map }, gift);
@@ -142,7 +147,7 @@ export function fleet(scene, map, route, maps, u, sea) {
         turns[name] = buildTrain(obj, m, trainRoute, views, scene, u);
         break;
       case 'boat':
-        turns[name] = buildLaunch(obj, m, routes.boat, views, u);
+        turns[name] = buildLaunch(obj, m, routes.boat, views, u, route.id === 'brook' || route.endless);
         break;
       case 'balloon':
         turns[name] = aerostat(obj, m, photo);
@@ -191,12 +196,13 @@ export function fleet(scene, map, route, maps, u, sea) {
       if (id === 'plane') g.rotation.copy(flightAngle({ forward, point, bend }));
       else g.rotation.set(id === 'balloon' ? 0 : Math.asin(forward.y), yaw, 0, 'YXZ');
       if (id === 'boat') {
+        const speed = map.meters(id, t + 0.5) - map.meters(id, t - 0.5);
+        // Water at the stern left the propeller several seconds before this frame.
+        u.speed.value = smooth(0.03, 5.03, speed);
+        u.propWash.value = smooth(0.03, 5.03, (meters - map.meters(id, t - 4.1)) / 4.1);
         sea.floatHull(g, -yaw, u.warmth.value);
-        u.speed.value = smooth(
-          0.03,
-          3.8,
-          map.meters(id, t + 0.5, route.id) - map.meters(id, t - 0.5, route.id)
-        );
+        g.rotation.x += 0.013 * u.speed.value + 0.021 * (u.speed.value - u.propWash.value);
+        g.rotation.z -= T.MathUtils.clamp(0.054 * speed * speed * bend, -0.024, 0.024);
         u.launch.value.copy(g.position);
         u.beam.value.set(-forward.z, forward.x);
         u.curve.value = bend;
@@ -210,15 +216,33 @@ export function fleet(scene, map, route, maps, u, sea) {
       } else if (id === 'camper') {
         u.car.value.copy(point);
         u.course.value.set(-forward.z, forward.x);
+        const before = meters - map.meters(id, t - 0.48);
+        const after = map.meters(id, t + 0.32) - meters;
+        const speed = (before + after) / 0.8;
+        const acceleration = (after / 0.32 - before / 0.48) / 0.4;
+        turns.camper(meters, -Math.atan(bend * 2.706), t, speed, acceleration);
+        continue;
       } else if (id === 'plane') {
-        const speed = map.meters('plane', t + 0.5, route.id) - map.meters('plane', t - 0.5, route.id);
-        u.plane.value.copy(point);
-        u.heading.value.set(-forward.z, forward.x);
-        u.thrust.value = smooth(2, 14, speed) * (1 - smooth(0.04, 1.31, point.y));
+        const speed = map.meters(id, t + 0.5) - map.meters(id, t - 0.5);
+        const wet = 1 - smooth(0.042, 0.353, point.y);
+        const skimming = smooth(0.42, 14, speed);
+        if (wet > 0) sea.floatPontoons(g, -yaw, u.warmth.value, wet, skimming);
+        u.plane.value.copy(g.position);
+        u.heading.value.set(-forward.z, forward.x).normalize();
+        u.thrust.value = skimming * wet;
+        // A lift-off must leave its last two streaks of foam behind on the water.
+        const trail = (age) => {
+          if (point.y > 21) return 0;
+          const past = map.meters(id, t - age);
+          const immersion = 1 - smooth(0.042, 0.353, map.paths.plane.at(past).y);
+          return immersion * smooth(0.42, 14, (meters - past) / age);
+        };
+        u.floatWake.value.set(wet, trail(0.4), trail(0.95), trail(1.63));
+        turns.plane(meters, speed);
+        continue;
       }
       if (id === 'dive') u.capsule.value.copy(point);
-      if (id === 'plane' && route.endless) turns[id](meters / 18);
-      else if (id === 'plane' || id === 'balloon' || id === 'dive') turns[id](t);
+      if (id === 'balloon' || id === 'dive') turns[id](t);
       else turns[id](meters, -Math.atan(bend * 2.7), t);
     }
     const lightTime = route.endless ? 130 + 35 * smooth(0.54, 1, u.warmth.value) : t;

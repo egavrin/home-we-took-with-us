@@ -14,7 +14,7 @@ import {
   TAU
 } from '../camper/workshop.js';
 import { randomStream } from '../routes.js';
-const { sin, cos } = Math;
+const { sin, cos, PI } = Math;
 const both = [-1, 1];
 
 // The counter, orchard and tea tray all use the same local materials.
@@ -45,6 +45,12 @@ export function pantry(maps, shade) {
     dark: enamel(0x333739, 0.482),
     brass: enamel(0xf5b95a, 0.61),
     brown: paint(0xd0803c, 0.72, 0, { map: maps.oak }),
+    crust: paint(0xd3762c, 0.542, 0, {
+      map: maps.gravel,
+      bumpMap: maps.gravel,
+      bumpScale: 0.0026,
+      side: T.DoubleSide
+    }),
     dough: paint(0xffbd66, 0.629, 0, {
       map: maps.gravel,
       bumpMap: maps.gravel,
@@ -90,13 +96,65 @@ export function fruit(root, m, at, scale = 1, gold = false) {
   return g;
 }
 
-export function pie(root, m, x, y, z, size = 1) {
+// A glazed, scored top with a paler seam just above the baking sheet.
+export function bun(root, m, x, y, z) {
+  const g = group(root, [x, y, z]);
+  surface(g, m.crust, 21, 10, (u, v) => {
+    const a = TAU * u,
+      r = sin(PI * v) * (1 + 0.045 * sin(a * 5 + 2 * v));
+    return [0.087 * r * sin(a), 0.041 - 0.042 * cos(PI * v), 0.064 * r * cos(a)];
+  });
+  for (const i of [-1, 0, 1]) {
+    const x = i * 0.037;
+    tube(
+      g,
+      m.dough,
+      [
+        [-0.012 + x, 0.069 - i * i * 0.003, -0.032],
+        [x, 0.083 - i * i * 0.004, -0.003],
+        [0.012 + x, 0.07 - i * i * 0.005, 0.03]
+      ],
+      0.0048,
+      false,
+      8,
+      5
+    );
+  }
+  for (let i = 0; i < 17; i++) {
+    const a = i * 2.39,
+      r = Math.sqrt(i + 1) * 0.172;
+    oval(
+      g,
+      i % 3 ? m.cream : m.leather,
+      [0.081 * r * sin(a), 0.041 + 0.042 * Math.sqrt(1 - r * r), 0.058 * r * cos(a)],
+      [0.0014, 0.0011, 0.0034],
+      [0.4 * r * cos(a), a, -0.55 * r * sin(a)],
+      5
+    );
+  }
+  return g;
+}
+
+export function pie(root, m, x, y, z, size = 1, rolls = false) {
   const g = group(root, [x, y, z]);
   g.scale.setScalar(size);
   shade(g, m, 0, 0, 0, 0.473, 0.469);
   disk(g, m.cream, [0, 0.009, 0], 0.176, 0.016, null, 0.136, 48);
   ring(g, m.teal, [0, 0.017, 0], 0.159, 0.003, [H, 0, 0], 48);
   ring(g, m.brass, [0, 0.017, 0], 0.148, 0.0019, [H, 0, 0], 48);
+  if (rolls) {
+    for (const [x, z, r] of [
+      [-0.066, 0.041, -0.06],
+      [0.071, 0.035, 0.16],
+      [-0.003, -0.069, -0.46]
+    ]) {
+      const loaf = bun(g, m, x, 0.019, z);
+      loaf.rotation.y = r;
+      loaf.scale.setScalar(0.813);
+      shade(g, m, x, 0.018, z, 0.147, 0.117);
+    }
+    return g;
+  }
   disk(g, m.dough, [0, 0.034, 0], 0.135, 0.038, null, 0.127, 40);
   oval(g, m.jam, [0, 0.047, 0], [0.131, 0.024, 0.131], null, 24);
   for (let i = 0; i < 41; i++) {

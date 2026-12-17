@@ -1,4 +1,5 @@
 import * as T from '../../vendor/three.module.min.js';
+import { smooth } from '../routes.js';
 import {
   assemble,
   group,
@@ -297,7 +298,10 @@ export function aircraft(root, m, maps, photo) {
     oval(hub, blade, [0.018, 1.18, 0], [0.062, 0.129, 0.033]);
   }
   assemble(rotor, 'Propeller', false);
-  return (t) => (rotor.rotation.z = 3.92 * t);
+  return (meters, speed) => {
+    rotor.rotation.z = 0.315 + 0.261 * meters;
+    blade.opacity = 0.964 - 0.797 * smooth(0.18, 5.3, speed);
+  };
 }
 
 export function aerostat(root, m, photo) {

@@ -104,7 +104,7 @@ export function actor(parent, type, name = type, shades) {
     side: T.DoubleSide,
     vertexColors: true,
     alphaTest: shades ? 0.32 : 0,
-    map: maps[texture]
+    map: maps[texture] ?? null
   });
   const mesh = new T.SkinnedMesh(geometry, material);
   mesh.bind(new T.Skeleton(bones), new T.Matrix4());

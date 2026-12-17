@@ -263,7 +263,7 @@ function breath(root, u, { whale, calf }, r) {
 function lightSweep(root, u, map) {
   const g = group(root, [-99, map.height(-99, 26) + 16.43, 26]);
   const beam = new T.Mesh(
-    new T.ConeGeometry(5.89, 92, 28, 1, true),
+    new T.ConeGeometry(14.86, 220, 28, 1, true),
     new T.ShaderMaterial({
       uniforms: u,
       transparent: true,
@@ -276,18 +276,24 @@ function lightSweep(root, u, map) {
       fragmentShader: `
       varying vec3 world,norm;
       varying vec2 st;
+      uniform vec4 harbourRay;
       uniform float warmth,night,haze;
       void main(){
         float rim=abs(dot(normalize(world-cameraPosition),normalize(norm)));
-        float shaft=smoothstep(.38,.873,warmth)*smoothstep(.015,.462,rim)*pow(st.y,2.686);
-        gl_FragColor=vec4(1.,.839,.504,(.114+.021*night+.297*haze)*shaft);
+        float shaft=smoothstep(.38,.873,warmth)*smoothstep(.003,.166,rim)*pow(st.y,2.473);
+        // Keep the near clip plane from cutting the beam across the whole picture.
+        float nearFade=smoothstep(.15,8.5,length(world-cameraPosition));
+        gl_FragColor=vec4(1.,.839,.504,(.092+.061*night+.215*haze)*shaft*harbourRay.w*nearFade);
       }`
     })
   );
-  beam.rotation.x = -H + 0.089;
-  beam.position.set(0, -4.08, 45.78);
+  beam.rotation.x = -H + 0.099;
+  beam.position.set(0, -10.87, 109.46);
   g.add(beam);
-  return (t) => (g.rotation.y = 0.158 * t - 0.53);
+  return (t, angle = 0.158 * t - 0.53, power = 1, strength = 0.62 * u.night.value) => {
+    g.rotation.y = angle;
+    u.harbourRay.value.set(Math.sin(angle), Math.cos(angle), power * strength, power);
+  };
 }
 
 function starSeeds(parent, u, r, compact) {
@@ -358,6 +364,7 @@ export function wonders(scene, map, u, port, wildlife, compact) {
   return {
     sloop,
     cutter,
+    lamp,
     flock: flock.flock,
     formation: flock.formation,
     update(t, tideTime) {

@@ -91,7 +91,11 @@ export function person(parent, style) {
       tray = 0,
       reach = 1,
       left = null,
-      right = null
+      right = null,
+      leftContact = null,
+      rightContact = null,
+      footTargets = null,
+      floorAt = null
     } = {}
   ) {
     reset();
@@ -117,6 +121,12 @@ export function person(parent, style) {
         .set(s * 0.273, -0.152 + breath, 0.099 + 0.108 * crouch)
         .lerp(hand.position, walk);
       if (target) goal.lerp(V(...target), reach);
+      // Contacts are in the shared stage, independent of a moving shoulder or a bowed chest.
+      const contact = s === 1 ? rightContact : leftContact;
+      if (contact?.weight) {
+        const world = root.parent.localToWorld(contact.point.clone());
+        goal.lerp(body.worldToLocal(world), contact.weight);
+      }
       if (hello) goal.lerp(V(0.449 + 0.118 * sin(5.96 * t), 0.921 + 0.031 * cos(t * 5.96), 0.257), hello);
       bend(upper, lower, V(s * 0.219, 0.461, 0), goal, 0.322, V(s * 0.51, -0.75, -1));
       // Bend the fingers around a held handle. The unrotated grip also carries paper and kite props.
@@ -130,21 +140,24 @@ export function person(parent, style) {
         hand.quaternion.slerp(up, hello);
       }
       const touch = s === 1 ? stroke : pet;
-      if (touch || tray) {
+      const cup = contact?.cup ? contact.weight : 0;
+      const flatness = Math.max(tray, cup);
+      if (touch || flatness) {
         const flat = new T.Quaternion().setFromEuler(
-          new T.Euler(-Math.PI / 2, 0, ((tray ? -s : s) * Math.PI) / 2, 'ZXY')
+          new T.Euler(-Math.PI / 2, 0, ((flatness ? -s : s) * Math.PI) / 2, 'ZXY')
         );
-        hand.quaternion.slerp(flat, touch || tray);
+        if (cup) flat.premultiply(body.quaternion.clone().invert());
+        hand.quaternion.slerp(flat, touch || flatness);
       }
       if (close) {
         hand.position.sub(
-          V(-s * 0.026 * (1 - tray), -0.036, 0)
+          V(-s * 0.026 * (1 - flatness), -0.036, 0)
             .applyQuaternion(hand.quaternion)
             .multiplyScalar(close)
         );
         bend(upper, lower, V(s * 0.219, 0.461, 0), hand.position, 0.322, V(s * 0.51, -0.75, -1));
       }
-      const flex = close * (1 - 0.83 * touch - 0.922 * tray);
+      const flex = close * (1 - 0.83 * touch - 0.922 * tray - 0.62 * cup);
       fingers.rotation.z = -s * (0.93 * flex - 0.156 * hello);
       tips.rotation.z = -s * (1.24 * flex + 0.084 * tray);
       thumb.rotation.x = 0.162 + 0.805 * flex;
@@ -159,6 +172,23 @@ export function person(parent, style) {
       foot.position.x += s * 0.067 * sit;
       foot.position.z += 0.492 * sit;
       foot.rotation.x += 0.27 * sit;
+      if (footTargets) {
+        // Contacts live on the stage. Solve the knees after the tread or pedal has moved.
+        foot.position
+          .copy(footTargets[s > 0 ? 1 : 0])
+          .sub(root.position)
+          .applyQuaternion(root.quaternion.clone().invert())
+          .divideScalar(root.scale.x);
+        foot.rotation.set(0, 0, 0);
+      }
+      if (floorAt) {
+        const pos = foot.position
+          .clone()
+          .multiply(root.scale)
+          .applyQuaternion(root.quaternion)
+          .add(root.position);
+        foot.position.y += (floorAt(pos) - root.position.y) / root.scale.y;
+      }
       const socket = body.position.clone().add(V(0.102 * s, -0.008, 0));
       const ankle = V(0, 0.073, 0).applyQuaternion(foot.quaternion).add(foot.position);
       bend(thigh, shin, socket, ankle, 0.385, V(s * 0.165, 0, 1));

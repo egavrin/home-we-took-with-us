@@ -510,6 +510,7 @@ function batches(scene, u, compact) {
     tile.bounds.expandByPoint(v.set(x, y, z));
     batch.count++;
   }
+  const bounds = new T.Sphere();
   function finish() {
     for (const batch of layers.values()) {
       const { geo, range, shadow, mirror, count } = batch;
@@ -536,18 +537,27 @@ function batches(scene, u, compact) {
       else if (mirror) mesh.layers.enable(1);
       scene.add(mesh);
       batch.mesh = mesh;
+      // The forest floor has dense fern and moss meshes. A tile at the edge
+      // of the lens can contain hundreds of plants outside the view.
+      if (!shadow && geo.index.count >= 156) {
+        const extent = geo.boundingSphere.clone().expandByPoint(point(0, 0, 0));
+        const k = geo.attributes.pigment.getW(0);
+        // Keep space for recession in the shader on rocks and undergrowth.
+        extent.radius += k < 0 || (k >= 2 && k < 3.5) ? 1.18 : 0.132;
+        batch.extent = extent;
+      }
       for (const tile of batch.tiles.values()) {
         tile.values = new Float32Array(tile.values);
         tile.sphere = tile.bounds.getBoundingSphere(new T.Sphere());
         tile.sphere.radius += Math.max(4.31, geo.boundingSphere.radius * 1.932);
       }
     }
-    return (camera, reflection = false) => {
+    return (camera, reflection = false, level = 0) => {
       reflected.value = reflection;
       viewer.value.copy(camera.position);
-      if (reflection) viewer.value.y = -viewer.value.y;
+      if (reflection) viewer.value.y = 2 * level - viewer.value.y;
       sight.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      for (const { mesh, range, shadow, mirror, tiles } of layers.values()) {
+      for (const { mesh, range, shadow, mirror, tiles, extent } of layers.values()) {
         // Cast once in the first pass. The main view reuses the same canopy map.
         if (reflection ? !mirror && !shadow : shadow) continue;
         const array = mesh.instanceMatrix.array;
@@ -555,8 +565,23 @@ function batches(scene, u, compact) {
         for (const { values, sphere } of tiles.values()) {
           if (sphere.distanceToPoint(shadow ? u.vehicle.value : camera.position) > range) continue;
           if (!shadow && !sight.intersectsSphere(sphere)) continue;
-          array.set(values, n);
-          n += values.length;
+          if (!extent) {
+            array.set(values, n);
+            n += values.length;
+            continue;
+          }
+          for (let offset = 0; offset < values.length; offset += 16) {
+            mat.fromArray(values, offset);
+            const d = v.setFromMatrixPosition(mat).distanceToSquared(viewer.value);
+            if (d > (range + 0.01) ** 2) continue;
+            // Far silhouettes sink below the hillside during the fade.
+            if (range < 330 || d < (0.59 * range) ** 2) {
+              bounds.copy(extent).applyMatrix4(mat);
+              if (!sight.intersectsSphere(bounds)) continue;
+            }
+            mat.toArray(array, n);
+            n += 16;
+          }
         }
         mesh.count = n / 16;
         mesh.visible = n > 0;
@@ -849,6 +874,92 @@ export function grove(scene, map, u, port, compact, data, ground) {
         add(heather, q, y - 0.164, v, 0.712 + r() * 0.856, a, 233, true);
     }
   }
+  // Colonies of bedstraw, oat grass and low scrub follow the soil on the
+  // cut bank. An independent seed keeps the old trees and the animal paths.
+  const wind = randomStream(30912),
+    ears = new Growth(wind);
+  for (let i = 0; i < 8; i++) {
+    const a = 2.4 * i + wind(),
+      foot = radial(wind() * 0.297, -0.016, a);
+    const lean = radial(0.138 + 0.168 * wind(), 0.34 + 0.42 * wind(), a);
+    const colour = tint([0.779, 0.653, 0.274], 0.54 + 0.53 * wind());
+    const stem = foot.clone().add(lean);
+    const side = radial(0.0043, 0.001, a + 1.57);
+    ears.leaf(foot, lean, side, colour, 4);
+    for (let n = 0; n < 3; n++) {
+      const node = stem.clone().addScaledVector(lean, -0.17 + n * 0.08);
+      ears.leaf(
+        node,
+        radial(0.017 + 0.046 * wind(), 0.092 + n * 0.007, a + n * 2.39),
+        radial(0.014, 0, a + 1.51 + n * 2.39),
+        tint(colour, 1.28),
+        5
+      );
+    }
+  }
+  const plumes = ears.finish(),
+    white = wildflowers(wind, 0, compact ? 2 : 4);
+  const grassland = sward(randomStream(1526), [0.434, 0.509, 0.209], compact ? 12 : 22);
+  function verge(x, y, z, height, angle) {
+    // Gaps between drifts of flowers should reveal individual oat heads
+    // and grass blades instead of repeating a photographed clump.
+    const patch = relief(x * 0.072 - z * 0.068, z * 0.151 + x * 0.046);
+    const plant = patch > 0.596 ? tuft : patch > 0.469 ? plumes : grassland;
+    const h = (0.722 + 0.378 * relief(0.882 * x, 0.887 * z)) * height;
+    if (plant === tuft) add(tuft, x, y - 0.088, z, h, angle, compact ? 42 : 81);
+    else add(plant, x, y - 0.035, z, h * (plant === plumes ? 0.748 : 1.027), angle, compact ? 34 : 68);
+  }
+  const road = map.paths.camper;
+  for (let dist = 0.3; dist < road.length; dist += 1.17 + wind() * 2.9) {
+    const p = road.at(dist),
+      a = bearing(p.x, p.z);
+    const side = wind() < 0.57 ? 1 : -1;
+    const run = side * (4.073 + wind() ** 1.52 * 9.711 + (side === 1 ? 0 : turnout(a)));
+    const spot = polar(a, roadRadius(a) + run, 0);
+    const { x, z } = spot,
+      y = ground(x, z);
+    if (y < 0.493 || clear(x, z) < 0.116 || occupied(x, z, 0.51) || nearHerd(x, z, 7.8)) continue;
+    const crest = Math.max(0, y - p.y);
+    const crag = crest > 1.17 && wind() < 0.48;
+    const light = relief(x * 0.087, z * 0.083);
+    const spread = 0.58 + 0.688 * light;
+    if (crag) {
+      const rock = wood.stones[Math.floor(wind() * wood.stones.length)];
+      const size = (0.408 + wind() ** 1.191 * 1.35) * smooth(0.14, 1.639, clear(x, z));
+      add(
+        rock,
+        x,
+        y - 0.109 * size,
+        z,
+        point(size * 1.431, size * 1.092, size),
+        a + wind() * 1.834,
+        stoneRange,
+        true
+      );
+      shade(bank, x, z, 2.13 * size, 0.85, 1);
+    }
+    const open = light > 0.499 && crest < 1.486;
+    const green = open ? plumes : light < 0.456 ? blades : grassland;
+    const tilt = wind() * tau;
+    for (let i = 0; i < (compact ? 5 : 10); i++) {
+      const angle = tilt + 2.403 * i,
+        offset = 0.31 + Math.sqrt(i) * 0.461;
+      const xx = x + offset * Math.sin(angle),
+        zz = z + offset * Math.cos(angle),
+        yy = ground(xx, zz);
+      if (yy < 0.289 || clear(xx, zz) < 0.032) continue;
+      const scale = spread * (0.516 + wind() * 0.819);
+      if (!i && !open) {
+        add(heather, xx, yy - 0.118, zz, scale * (crag ? 0.739 : 0.498), angle, 130, true);
+        shade(bank, xx, zz, 1.608 * scale, 0.56, 1);
+      } else if (i === 2 && light > 0.41 && light < 0.679) {
+        add(white, xx, yy - 0.039, zz, scale * 0.78, angle, compact ? 28 : 51);
+      } else if (!open && i === 3 && crest > 0.887) {
+        add(wood.ferns[light > 0.41 ? 0 : 1], xx, yy - 0.048, zz, scale * 1.4, angle, herbRange);
+      } else add(green, xx, yy - 0.048, zz, scale, angle, compact ? 34 : 68);
+    }
+  }
+
   const forest = (x, z, y, rise) => {
     const seed = r();
     const scale = 0.53 + 1.08 * r();
@@ -858,7 +969,7 @@ export function grove(scene, map, u, port, compact, data, ground) {
     else if (seed < 0.458)
       add(wood.ferns[seed < 0.372 ? 0 : 1], x, y - 0.021, z, scale * 1.526, r() * tau, herbRange);
     else if (seed < 0.632) add(ferns, x, y - 0.067, z, scale, r() * tau, compact ? 24 : 48);
-    else add(tuft, x, y - 0.113, z, scale * 1.13, r() * tau, compact ? 38 : 77);
+    else verge(x, y, z, scale * 1.13, r() * tau);
   };
   for (const name of ['camper', 'train']) {
     const road = map.paths[name],
@@ -878,13 +989,13 @@ export function grove(scene, map, u, port, compact, data, ground) {
           const d = sign * (edge + wider - 0.387 + (i === 0 ? 0 : 4.82 * r() ** 2));
           const x = p.x - f.z * d + (r() - 0.5) * 0.59,
             z = p.z + f.x * d + (r() - 0.5) * 0.59;
-          const y = map.height(x, z);
+          const y = ground(x, z);
           if (y < 0.36 || resting.some(([a, b, w]) => Math.hypot(x - a, z - b) < w)) continue;
           if (i === 0) {
-            add(tuft, x, y - 0.099, z, 0.416 + spread * 0.983, r() * tau, compact ? 42 : 81);
+            verge(x, y, z, 0.416 + spread * 0.983, r() * tau);
             if (!rail) add(blades, x, y - 0.037, z, 0.587 + 0.725 * r(), r() * tau, compact ? 20 : 37);
           } else if (Math.abs(d) < edge + 0.15 || r() < 0.47) {
-            add(tuft, x, y - 0.098, z, 0.58 + 0.91 * r(), r() * tau, compact ? 43 : 91);
+            verge(x, y, z, 0.58 + 0.91 * r(), r() * tau);
             if (!rail && r() < 0.06) add(flowers, x, y, z, 0.839 + 0.443 * r(), r() * tau, compact ? 22 : 47);
           } else if (clear(x, z) > 0.35) forest(x, z, y, spread);
         }

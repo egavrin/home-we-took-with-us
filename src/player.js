@@ -1,4 +1,4 @@
-import { DURATION, routes, CABIN_FADE } from './routes.js';
+import { DURATION, routes, CABIN_FADE, VIEW_BLEND } from './routes.js';
 import { pictures, makeRenderer, createTrip } from './scene.js';
 import { soundtrack } from './sound.js';
 
@@ -9,33 +9,42 @@ const { body } = document,
 const cards = [...document.querySelectorAll('[data-route]')];
 const pages = [...document.querySelectorAll('[data-page]')];
 const seats = [...document.querySelectorAll('[data-subject]')];
-// Only two local values travel between visits. A missing or blocked store still
-// leaves an in-memory album for this window. Never persist an image or a voice.
+// Only day and story identifiers travel between visits. Storage can be blocked.
+// The in-memory album still works, and no drawing or recording goes into it.
 const albumKey = 'home.bay.album';
+const keepsakes = ['bread', 'brook', 'beacon'];
 const sketches = ['rain', 'wings', 'apples', 'depot', 'paint'];
 let album = { next: 0, sketch: null };
 function openAlbum() {
   try {
     const saved = JSON.parse(localStorage.getItem(albumKey));
-    if (Number.isSafeInteger(saved?.next) && saved.next >= 0 && saved.next <= 1000000)
+    if (Number.isSafeInteger(saved?.next) && saved.next >= 0 && saved.next <= 1000000) {
       album = { next: saved.next, sketch: sketches.includes(saved.sketch) ? saved.sketch : null };
+      if (Array.isArray(saved.keepsakes)) {
+        const known = keepsakes.filter((id) => saved.keepsakes.includes(id));
+        if (known.length) album.keepsakes = known;
+      }
+    }
   } catch {
     /* Private browsing can disable storage. */
   }
 }
 function remember(trip, t) {
   const { route, movie } = trip;
+  if (t < (route.endless ? 35 : 158)) return;
+  const item = route.endless ? movie.keepsakeAt(t) : route.id;
+  const fresh = keepsakes.includes(item) && !album.keepsakes?.includes(item);
   if (route.endless) {
-    if (t < 35) return;
     const day = movie.calendarDay(t);
-    if (day === trip.savedDay) return;
+    if (day === trip.savedDay && !fresh) return;
     trip.savedDay = day;
     album.next = day >= 1000000 ? 1 : day + 1;
   } else {
-    if (t < 158 || trip.savedDay !== undefined || !sketches.includes(route.id)) return;
+    if (trip.savedDay !== undefined || (!fresh && !sketches.includes(route.id))) return;
     trip.savedDay = 0;
-    album.sketch = route.id;
+    if (sketches.includes(route.id)) album.sketch = route.id;
   }
+  if (fresh) album.keepsakes = [...(album.keepsakes ?? []), item];
   try {
     localStorage.setItem(albumKey, JSON.stringify(album));
   } catch {
@@ -82,9 +91,11 @@ function changeView(index, subject) {
   else if (!subject)
     subject = active.subject === 'auto' ? active.movie.subjectAt(active.audio.time()) : active.subject;
   if (index === active.camera && subject === active.subject) return;
-  active.transition = playing()
-    ? { from: active.camera, subject: active.subject, time: active.audio.time() }
-    : null;
+  const time = active.audio.time();
+  if (!playing()) active.transition = null;
+  else if (!active.transition || time >= active.transition.time + VIEW_BLEND) {
+    active.transition = { from: active.camera, subject: active.subject, time, to: index, target: subject };
+  }
   active.subject = subject;
   if (subject) selectSeat(subject);
   active.camera = index;
@@ -162,7 +173,20 @@ function draw() {
     if (Math.abs(look.x) + Math.abs(look.y) < 0.00001) look.x = look.y = 0;
   }
   look.time = t;
-  active.held = movie.draw(t, camera, look, active.transition, active.subject);
+  // Finish the current move, then go directly to the last seat requested during it.
+  const move = active.transition;
+  if (move && t >= move.time + VIEW_BLEND && (move.to !== camera || move.target !== active.subject)) {
+    active.transition = {
+      from: move.to,
+      subject: move.target,
+      time: move.time + VIEW_BLEND,
+      to: camera,
+      target: active.subject
+    };
+  }
+  const cut = active.transition;
+  active.held = movie.draw(t, cut?.to ?? camera, look, cut, cut?.target ?? active.subject, audio.spatial);
+  if (movie.hearing) audio.hear(movie.hearing, t);
   remember(active, t);
 }
 function refresh() {
@@ -193,7 +217,12 @@ function leave() {
 async function start(card) {
   if (active) return;
   const selected = routes[card.dataset.route];
-  const route = { ...selected, visit: selected.endless ? album.next : 0, sketch: album.sketch };
+  const route = {
+    ...selected,
+    visit: selected.endless ? album.next : 0,
+    sketch: album.sketch,
+    keepsakes: album.keepsakes
+  };
   $('error').hidden = true;
   const trip = {
     card,
@@ -227,6 +256,7 @@ async function start(card) {
     }));
     audio.narrate(pressed('voice'));
     audio.mute(pressed('mute'));
+    audio.mix($('mix').value, pressed('listen'));
     const [begin, maps] = await Promise.all([audio.prepare().finally(advance), pictures(route, advance)]);
     if (active !== trip) return;
     trip.preparePicture = () => createTrip(renderer, route, maps, compact);
@@ -287,6 +317,7 @@ function toggle(id) {
     active?.audio.mute(value);
   } else {
     body.classList.toggle('listening', value);
+    active?.audio.mix($('mix').value, value);
     $('listen').title = value ? 'Показать поездку' : 'Только звук';
     refresh();
   }
@@ -311,6 +342,18 @@ for (const seat of seats) seat.onclick = () => visit(seat.dataset.subject);
 $('seats').addEventListener('click', (e) => {
   if (e.detail && $('seats').contains(document.activeElement)) document.activeElement.blur();
 });
+function soundChoice() {
+  const selector = $('mix');
+  const label = selector.selectedOptions[0].textContent;
+  $('soundscape').title = label;
+  $('soundscape')
+    .querySelector('use')
+    .setAttribute('href', '#mix-' + selector.value);
+  $('notice').textContent = label;
+  active?.audio.mix(selector.value, pressed('listen'));
+  wake();
+}
+$('mix').onchange = soundChoice;
 for (const id of ['voice', 'mute', 'listen']) $(id).onclick = () => toggle(id);
 $('full').onclick = fullscreen;
 $('leave').onclick = leave;
@@ -335,6 +378,11 @@ window.addEventListener('pointerdown', wake);
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
   wake();
+  if (
+    e.target === $('mix') &&
+    (e.key.startsWith('Arrow') || ['Home', 'End', 'PageUp', 'PageDown'].includes(e.key))
+  )
+    return;
   if (!active && ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'].includes(e.key)) {
     e.preventDefault();
     const visible = cards.filter((card) => !card.parentNode.hidden);
@@ -378,7 +426,11 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyA') $('listen').click();
   else if (e.code === 'KeyM') $('mute').click();
   else if (e.code === 'KeyN') $('voice').click();
-  else if (active && ['KeyV', 'ArrowRight', 'ArrowLeft'].includes(e.code)) {
+  else if (e.code === 'KeyS') {
+    const selector = $('mix');
+    selector.selectedIndex = (selector.selectedIndex + 1) % selector.options.length;
+    soundChoice();
+  } else if (active && ['KeyV', 'ArrowRight', 'ArrowLeft'].includes(e.code)) {
     e.preventDefault();
     const i = seats.findIndex((s) => s.dataset.subject === active.subject);
     visit(seats[(i + (e.code === 'ArrowLeft' ? -1 : 1) + seats.length) % seats.length].dataset.subject);

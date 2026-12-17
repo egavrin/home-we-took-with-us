@@ -2,6 +2,7 @@ export const DURATION = 180;
 export const PARKED = 150;
 export const STILL = 171.2;
 export const CABIN_FADE = PARKED + 4.2;
+export const VIEW_BLEND = 1.23;
 export const clamp = (x) => Math.max(0, Math.min(1, x));
 
 export function smooth(a, b, x) {
@@ -44,6 +45,23 @@ function voyage(id, subject, arrived, gallery, print) {
   };
 }
 export const routes = {
+  beacon: {
+    ...voyage('beacon', 'camper', 'Огонёк у окна', ['birds', 'flower'], 'river'),
+    departure: 'sunset',
+    arrival: 'sunset-end',
+    skyMap: 'afterlight'
+  },
+  brook: {
+    ...voyage('brook', 'boat', 'Наш бумажный кораблик', ['bouquet', 'sunset'], 'river'),
+    departure: 'rain',
+    arrival: 'boat-end',
+    skyMap: 'sea-clouds'
+  },
+  bread: {
+    ...voyage('bread', 'camper', 'Завтрак в пути', ['bouquet', 'flower'], 'forest'),
+    departure: 'apples',
+    arrival: 'apples-end'
+  },
   depot: { ...voyage('depot', 'camper', 'Паровоз дома', ['birds', 'flower'], 'train') },
   apples: { ...voyage('apples', 'camper', 'Пирог к чаю', ['bouquet', 'sunset'], 'forest') },
   cinema: {

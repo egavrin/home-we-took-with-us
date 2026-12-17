@@ -85,7 +85,7 @@ function workshop(root, m, u, maps) {
   for (let z = -5.58; z > -19.9; z -= 0.562) block(timber, m.dark, [0, -0.2, z], [2.5, 0.161, 0.219]);
   for (const s of sides) {
     block(timber, m.iron, [s * 0.744, -0.128, -12.591], [0.174, 0.097, 14.61]);
-    block(timber, m.silvery, [s * 0.744, -0.062, -12.591], [0.085, 0.102, 14.61]);
+    block(timber, m.silvery, [s * 0.744, -0.051, -12.591], [0.085, 0.102, 14.61]);
     block(timber, pine, [s * 5.079, 2.14, -14.55], [0.247, 4.67, 11.44]);
     block(timber, oak, [s * 5.139, 4.56, -14.68], [0.442, 0.38, 12.117]);
     for (let i = 0; i < 6; i++) {
